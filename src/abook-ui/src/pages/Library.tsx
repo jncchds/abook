@@ -20,7 +20,10 @@ export default function Library() {
   const [books, setBooks] = useState<PublicBookItem[]>([])
   const [totalPages, setTotalPages] = useState(1)
   const [totalCount, setTotalCount] = useState(0)
-  const [loading, setLoading] = useState(false)
+  // The query of the list shown: it is loading while that is not the current one.
+  const [loadedQuery, setLoadedQuery] = useState<string | null>(null)
+  const query = JSON.stringify({ appliedFilters, page, signedIn: !!user })
+  const loading = isPublicMode !== null && (isPublicMode || !!user) && loadedQuery !== query
 
   useEffect(() => {
     getPublicConfig()
@@ -35,7 +38,6 @@ export default function Library() {
     if (isPublicMode === null) return
     if (!isPublicMode && !user) return // login prompt will show
 
-    setLoading(true)
     const params: Record<string, string | number> = { page }
     if (appliedFilters.author) params.author = appliedFilters.author
     if (appliedFilters.genre) params.genre = appliedFilters.genre
@@ -48,8 +50,8 @@ export default function Library() {
         setTotalCount(r.data.totalCount)
       })
       .catch(console.error)
-      .finally(() => setLoading(false))
-  }, [isPublicMode, user, appliedFilters, page])
+      .finally(() => setLoadedQuery(query))
+  }, [isPublicMode, user, appliedFilters, page, query])
 
   const handleApplyFilters = (e: React.FormEvent) => {
     e.preventDefault()

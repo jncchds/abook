@@ -4,7 +4,7 @@ import { VitePWA } from 'vite-plugin-pwa'
 import fs from 'fs'
 import path from 'path'
 
-const appVersion = fs.readFileSync(path.resolve(__dirname, '../../VERSION'), 'utf-8').trim()
+const appVersion = fs.readFileSync(path.resolve(import.meta.dirname, '../../VERSION'), 'utf-8').trim()
 
 // https://vite.dev/config/
 export default defineConfig({
@@ -53,6 +53,18 @@ export default defineConfig({
   build: {
     outDir: '../ABook.Api/wwwroot',
     emptyOutDir: true,
+    rolldownOptions: {
+      output: {
+        // Libraries in chunks of their own: they change far less often than the app, so they stay cached across releases.
+        codeSplitting: {
+          groups: [
+            { name: 'react', test: /node_modules[\\/](react|react-dom|react-router|react-router-dom|scheduler)[\\/]/ },
+            { name: 'markdown', test: /node_modules[\\/](react-markdown|remark-.*|rehype-.*|micromark.*|mdast-.*|hast-.*|unified|unist-.*|vfile.*|property-information|.*-to-.*)[\\/]/ },
+            { name: 'vendor', test: /node_modules[\\/]/ },
+          ],
+        },
+      },
+    },
   },
   server: {
     proxy: {

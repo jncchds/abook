@@ -15,6 +15,10 @@ export default defineConfig([
       reactHooks.configs.flat.recommended,
       reactRefresh.configs.vite,
     ],
+    rules: {
+      // Provider files export their hook next to the provider component.
+      'react-refresh/only-export-components': ['error', { allowExportNames: ['useAuth', 'useBookContext'] }],
+    },
     languageOptions: {
       ecmaVersion: 2020,
       globals: globals.browser,

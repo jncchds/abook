@@ -1,5 +1,11 @@
 # Release Notes
 
+## v0.5.10 — 2026-11-29
+
+- chore(deps): **libraries upgraded** — Microsoft.Extensions.AI 11.0.1, OpenAI 2.15.0, OllamaSharp 5.5.2, ModelContextProtocol.AspNetCore 2.4.0, SkiaSharp 4.158.0, test SDK 18 / xunit runner 3; React 19.3, React Router 7.18, axios 1.21, Vite 8.4, vite-plugin-pwa 2, ESLint 10, typescript-eslint 8.74. The Docker image builds the UI on Node 24 (Node 20 is out of support). Unused `zustand` and the obsolete `@types/react-router-dom` are gone. EF Core / ASP.NET stay on 10 (LTS) — 11 needs .NET 11
+- chore(ui): **lint is clean** — effects that set state right away now derive it instead (library and public book loading, the profile name, the book chat's pending messages), notification permission follows the browser's changes, and the Vite config no longer uses `__dirname`
+- perf(ui): **pages load when first opened** and the libraries sit in chunks of their own (React, Markdown, the rest), so the first download is about a fifth of what it was and a release only re-downloads the app's own code
+
 ## v0.5.9 — 2026-11-29
 
 - feat(telegram): **lock the Story Bible and write chapters from the book's topic** — `/lock` and a 🔒 button on the status card; `/write` (the next unwritten chapter), `/write N [instructions]` (writes Chapter N, or rewrites it from its outline) and a ✍️ Write Chapter N button on the status card. Before, a Write card only came after an outline was added or changed in the chat. Writes go through the book chat (a Write suggestion applied at once), with its usual check and follow-ups

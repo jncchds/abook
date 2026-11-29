@@ -349,6 +349,8 @@ export function BookContextProvider({ bookId, children }: { bookId: number; chil
     }
   }, [bookId, clearStreams, writeStream])
 
+  // syncRunState awaits the server before it sets any state.
+  // eslint-disable-next-line react-hooks/set-state-in-effect
   useEffect(() => { void syncRunState() }, [syncRunState])
 
   // ── Book chat (Interactive books) ─────────────────────────────────────────────

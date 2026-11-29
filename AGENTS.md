@@ -184,7 +184,7 @@ Docker Compose runs: **ASP.NET app (with React static files baked in) + PostgreS
 
 ### Phase 5: Docker & Integration — *depends on Phases 3 & 4*
 18. Finalize multi-stage Dockerfile:
-    - Stage 1: Build React (`node:20-alpine`, `npm run build`)
+    - Stage 1: Build React (`node:24-alpine`, `npm run build`)
     - Stage 2: Build .NET (`mcr.microsoft.com/dotnet/sdk:10.0`, `dotnet publish`)
     - Stage 3: Runtime (`mcr.microsoft.com/dotnet/aspnet:10.0`, copy published + wwwroot)
 19. Finalize `docker-compose.yml`:
@@ -267,7 +267,7 @@ Docker Compose runs: **ASP.NET app (with React static files baked in) + PostgreS
 - `src/abook-ui/src/hooks/useBookHub.ts`, `useAuth.tsx`
 - `src/abook-ui/src/hooks/useNotifications.ts` — browser Notification API wrapper; opt-in preference in localStorage; `notify()` fires only when tab is hidden
 - `src/abook-ui/src/App.tsx` — Two-layout routing: `BookListLayout` for `/`, `/settings`, `/presets`, `/admin/users`; `BookLayout` for `/books/:bookId/*` sub-routes (param is `bookId`); `LibraryLayout` for `/library/*` routes (index=Library list, `:bookId`=redirect to first chapter, `:bookId/chapters/:chapterId`=chapter view); `/login` outside auth guard; unauthenticated users redirected to `/library` instead of `/login`; mounts `<PwaUpdatePrompt />`
-- `Dockerfile` — Multi-stage build (Node 20 + .NET 10 SDK + .NET 10 runtime)
+- `Dockerfile` — Multi-stage build (Node 24 + .NET 10 SDK + .NET 10 runtime)
 - `docker-compose.yml` — App + PostgreSQL (pgvector/pgvector:pg16)
 - `.dockerignore`
 
@@ -431,7 +431,7 @@ the- **Agent error logging & UI notifications**: `IBookNotifier` gains `NotifyAg
 - **`PhaseActionBar` `onHistory` prop**: optional `() => void`; when provided, renders a "📜 History" ghost button between the Complete/Reopen button and the Archive button. Default `clearLabel` changed from `'🗑 Clear'` to `'🗄 Archive'`.
 - **`QuestionAgent.AskSingleOptionalAsync`**: thin wrapper around `AskUserAndWaitAsync(..., isOptional: true)` for a single optional question.
 - **MCP tools are organized in two tiers**: `UserMcpTools` for user-level operations (profile, LLM config, presets, `generate_book`); `BookMcpTools` / `ContentMcpTools` / `AgentMcpTools` for per-book operations. `generate_book` creates a book and immediately fires `StartWorkflowAsync` in background — single tool for end-to-end book generation.
-- **MCP server embedded in `ABook.Api`**: `ModelContextProtocol.AspNetCore 1.2.0` package; `AddMcpServer().WithHttpTransport().WithTools<T>()` registration; mounted at `/mcp` via `app.MapMcp("/mcp").RequireAuthorization(...)`
+- **MCP server embedded in `ABook.Api`**: `ModelContextProtocol.AspNetCore 2.4.0` package; `AddMcpServer().WithHttpTransport().WithTools<T>()` registration; mounted at `/mcp` via `app.MapMcp("/mcp").RequireAuthorization(...)`
 - **JWT authentication (v0.3.0, replaced cookie auth)**:
   - **Access token** — HS256 JWT (`JwtTokenService.CreateAccessToken`), 15 min by default (`Jwt__AccessTokenMinutes`), claims written with the full `ClaimTypes.NameIdentifier/Name/Role` URIs and `MapInboundClaims = false`, so controllers read the same claims as before. The SPA keeps it in memory only (`api.ts` session store) and sends `Authorization: Bearer`. SignalR passes it as `?access_token=` (`OnMessageReceived`, `/hubs` only) via `accessTokenFactory`.
   - **Refresh token** — 32 random bytes in the httpOnly, `SameSite=Strict` cookie `abook_refresh`, `Path=/api/auth`, 30 days by default (`Jwt__RefreshTokenDays`). The `RefreshTokens` table stores only its SHA-256 hash. `POST /api/auth/refresh` rotates it (old row revoked, `ReplacedByHash` set). Presenting a revoked token signs the user out everywhere (theft detection), except within 30 s of its rotation (parallel tabs), when an access token is returned without rotating again. Logout revokes the row; an admin password change revokes all of the user's rows. Expired/revoked rows older than 7 days are deleted at startup.

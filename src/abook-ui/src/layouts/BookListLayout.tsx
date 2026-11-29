@@ -1,4 +1,4 @@
-import { useEffect, useState } from 'react'
+import { Suspense, useEffect, useState } from 'react'
 import { useNavigate, useLocation, Outlet } from 'react-router-dom'
 import type { Book } from '../api'
 import { getBooks, authLogout } from '../api'
@@ -54,7 +54,7 @@ export default function BookListLayout() {
       </Sidebar>
       <main className="app-main">
         <ServerWarnings />
-        <Outlet context={{ books, setBooks }} />
+        <Suspense fallback={<div className="loading">Loading…</div>}><Outlet context={{ books, setBooks }} /></Suspense>
       </main>
     </div>
   )

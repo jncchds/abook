@@ -1,5 +1,5 @@
 # ── Stage 1: Build React UI ───────────────────────────────────────────────────
-FROM node:20-alpine AS ui-build
+FROM node:24-alpine AS ui-build
 WORKDIR /ui
 COPY src/abook-ui/package*.json ./
 RUN npm ci

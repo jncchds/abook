@@ -19,19 +19,21 @@ export default function LibraryLayout() {
   const id = bookId ? Number(bookId) : null
   const currentChapterId = chapterId ? Number(chapterId) : null
 
-  const [book, setBook] = useState<PublicBookDetail | null>(null)
-  const [bookLoading, setBookLoading] = useState(false)
+  // The book last loaded, with its id: it is loading while that is not the id in the URL.
+  const [loaded, setLoaded] = useState<{ id: number; book: PublicBookDetail | null } | null>(null)
   const [showExportMenu, setShowExportMenu] = useState(false)
   const exportMenuRef = useRef<HTMLDivElement>(null)
 
   useEffect(() => {
-    if (!id) { setBook(null); return }
-    setBookLoading(true)
+    if (!id) return
+    let live = true
     getPublicBook(id)
-      .then(r => setBook(r.data))
-      .catch(() => setBook(null))
-      .finally(() => setBookLoading(false))
+      .then(r => r.data, () => null)
+      .then(b => { if (live) setLoaded({ id, book: b }) })
+    return () => { live = false }
   }, [id])
+  const book = id !== null && loaded?.id === id ? loaded.book : null
+  const bookLoading = id !== null && loaded?.id !== id
 
   useEffect(() => {
     if (!showExportMenu) return

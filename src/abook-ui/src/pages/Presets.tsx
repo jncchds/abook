@@ -31,21 +31,31 @@ export default function Presets() {
 
   // Model fetching — same pattern as BookSettings LLM config form
   const [models, setModels] = useState<ProviderModel[]>([])
-  const [modelsLoading, setModelsLoading] = useState(false)
+  const [modelsLoading, setModelsLoading] = useState(() => MODEL_LIST_PROVIDERS.has(emptyForm.provider))
   const [modelsError, setModelsError] = useState<string | null>(null)
 
-  const fetchModels = () => {
-    const prov = form.provider
-    setModelsError(null)
-    if (!MODEL_LIST_PROVIDERS.has(prov)) { setModels([]); return }
-    setModelsLoading(true)
-    getModels(form.endpoint || DEFAULT_ENDPOINTS[prov], prov, form.apiKey ?? undefined)
+  /** The request part of fetchModels (state set only when it answers). */
+  const loadModels = (f: PresetInput) =>
+    getModels(f.endpoint || DEFAULT_ENDPOINTS[f.provider], f.provider, f.apiKey ?? undefined)
       .then(r => setModels(r.data))
       .catch(err => { setModels([]); setModelsError(modelsErrorMessage(err)) })
       .finally(() => setModelsLoading(false))
+
+  const fetchModels = (f: PresetInput = form) => {
+    setModelsError(null)
+    if (!MODEL_LIST_PROVIDERS.has(f.provider)) { setModels([]); setModelsLoading(false); return }
+    setModelsLoading(true)
+    loadModels(f)
+  }
+
+  /** Sets the form; the model list follows its provider. */
+  const resetForm = (next: PresetInput) => {
+    setForm(next)
+    if (next.provider !== form.provider) fetchModels(next)
   }
 
   useEffect(() => {
+    if (MODEL_LIST_PROVIDERS.has(emptyForm.provider)) loadModels(emptyForm)
     getPresets().then(r => setPresets(r.data)).catch(err => console.error('Failed to load presets', err))
     getDefaultPreset().then(r => setDefaultPresetId(r.data.presetId)).catch(err => console.error('Failed to load default preset', err))
   }, [])
@@ -54,8 +64,6 @@ export default function Presets() {
     await setDefaultPreset(id)
     setDefaultPresetId(id)
   }
-
-  useEffect(() => { fetchModels() }, [form.provider])
 
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault()
@@ -66,7 +74,7 @@ export default function Presets() {
       const created = await createPreset(form)
       setPresets(ps => [...ps, created.data])
     }
-    setForm({ ...emptyForm })
+    resetForm({ ...emptyForm })
     setEditingId(null)
     setSaved(true)
     setTimeout(() => setSaved(false), 2000)
@@ -74,7 +82,7 @@ export default function Presets() {
 
   const handleEdit = (preset: LlmPreset) => {
     setEditingId(preset.id)
-    setForm({
+    resetForm({
       name: preset.name,
       provider: preset.provider,
       modelName: preset.modelName,
@@ -94,13 +102,13 @@ export default function Presets() {
     if (!confirm('Delete this preset?')) return
     await deletePreset(id)
     setPresets(ps => ps.filter(p => p.id !== id))
-    if (editingId === id) { setEditingId(null); setForm({ ...emptyForm }) }
+    if (editingId === id) { setEditingId(null); resetForm({ ...emptyForm }) }
   }
 
   const handleCancel = () => {
     setEditingId(null)
     setShowForm(false)
-    setForm({ ...emptyForm })
+    resetForm({ ...emptyForm })
   }
 
   const fetchedModelNames = models.map(m => m.name)
@@ -138,8 +146,8 @@ export default function Presets() {
             <select value={form.provider} onChange={e => {
               const prov = e.target.value
               const defaultEndpoint = DEFAULT_ENDPOINTS[prov] ?? ''
-              setForm(f => ({ ...f, provider: prov, endpoint: f.endpoint && (DEFAULT_ENDPOINTS[f.provider] === f.endpoint) ? defaultEndpoint : f.endpoint }))
               setModels([])
+              resetForm({ ...form, provider: prov, endpoint: form.endpoint && (DEFAULT_ENDPOINTS[form.provider] === form.endpoint) ? defaultEndpoint : form.endpoint })
             }}>
               {PROVIDERS.map(p => <option key={p} value={p}>{PROVIDER_LABELS[p]}</option>)}
             </select>
@@ -172,7 +180,7 @@ export default function Presets() {
                 <button
                   type="button"
                   className="btn-secondary btn-sm"
-                  onClick={fetchModels}
+                  onClick={() => fetchModels()}
                   disabled={modelsLoading}
                 >{modelsLoading ? '…' : '↺ Refresh'}</button>
               )}

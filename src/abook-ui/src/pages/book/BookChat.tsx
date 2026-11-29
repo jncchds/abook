@@ -264,10 +264,12 @@ export default function BookChat() {
   const stickToBottom = useRef(true)
 
   // Show the chat as it was last seen right away; the server's copy replaces it when it loads.
-  useEffect(() => {
+  const [chatFor, setChatFor] = useState(`${userId}:${bookId}`)
+  if (chatFor !== `${userId}:${bookId}`) {
+    setChatFor(`${userId}:${bookId}`)
     setChat(readChatCache(userId, bookId))
     setOlder([])
-  }, [userId, bookId])
+  }
 
   const requestSeq = useRef(0)
   // A failed load is retried (5 s, 10 s, 20 s … up to a minute) until one succeeds; its error then goes away.
@@ -296,8 +298,11 @@ export default function BookChat() {
     }
   }, [userId, bookId])
 
+  // load awaits the server before it sets any state.
+  // eslint-disable-next-line react-hooks/set-state-in-effect
   useEffect(() => { void load() }, [load, bookChatVersion])
   // A run that ends (Stop, failure) without a chat event still changes "busy".
+  // eslint-disable-next-line react-hooks/set-state-in-effect
   useEffect(() => { void load() }, [load, isRunning])
   useEffect(() => {
     if (loadFailures === 0) return
@@ -364,8 +369,8 @@ export default function BookChat() {
   const replyArrived = !!heldReply && (
     messages.some(m => m.id > heldReply.afterId && (m.role !== 'Author' || m.status === 'Failed')) ||
     (!isRunning && !!chat && !chat.busy))
-  useEffect(() => { if (authorArrived) setPendingAuthor(null) }, [authorArrived])
-  useEffect(() => { if (replyArrived) setHeldReply(null) }, [replyArrived])
+  if (authorArrived) setPendingAuthor(null)
+  if (replyArrived) setHeldReply(null)
   const showPendingAuthor = !!pendingAuthor && !authorArrived
   const showHeldReply = !!heldReply && !replyArrived
 

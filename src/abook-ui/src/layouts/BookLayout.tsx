@@ -1,4 +1,4 @@
-import { useState, useRef, useEffect } from 'react'
+import { Suspense, useState, useRef, useEffect } from 'react'
 import { useParams, useNavigate, useLocation, Outlet, Navigate } from 'react-router-dom'
 import { BookContextProvider, useBookContext } from '../contexts/BookContext'
 import Sidebar, { SidebarBtn, SidebarDivider } from '../components/Sidebar'
@@ -209,7 +209,7 @@ function BookLayoutInner() {
     <div className="app-layout">
       <BookSidebar />
       <main className={`app-main${isChatView ? ' view-chat' : ''}${isStudio ? ' view-studio' : ''}`}>
-        <Outlet />
+        <Suspense fallback={<div className="loading">Loading…</div>}><Outlet /></Suspense>
       </main>
     </div>
   )

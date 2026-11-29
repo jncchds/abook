@@ -18,8 +18,13 @@ export function useNotifications() {
 
   // Keep permission state in sync (e.g. user revokes in browser settings)
   useEffect(() => {
-    if (!supported) return
-    setPermission(Notification.permission as NotificationPermissionState)
+    if (!supported || !navigator.permissions?.query) return
+    let status: PermissionStatus | null = null
+    const sync = () => setPermission(Notification.permission as NotificationPermissionState)
+    navigator.permissions.query({ name: 'notifications' })
+      .then(s => { status = s; s.addEventListener('change', sync) })
+      .catch(() => {})
+    return () => status?.removeEventListener('change', sync)
   }, [supported])
 
   const requestPermission = async (): Promise<NotificationPermission> => {

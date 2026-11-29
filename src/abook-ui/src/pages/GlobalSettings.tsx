@@ -16,13 +16,16 @@ export default function GlobalSettings() {
   const [pullModel, setPullModel] = useState('')
   const [pullStatus, setPullStatus] = useState('')
 
-  const [displayName, setDisplayName] = useState('')
+  const nameOf = (u: typeof user) => u?.displayName ?? u?.username ?? ''
+  const [displayName, setDisplayName] = useState(() => nameOf(user))
   const [profileSaved, setProfileSaved] = useState(false)
   const [profileError, setProfileError] = useState('')
-
-  useEffect(() => {
-    setDisplayName(user?.displayName ?? user?.username ?? '')
-  }, [user])
+  // A changed user (signed in, profile reloaded) resets the field.
+  const [nameFor, setNameFor] = useState(user)
+  if (user !== nameFor) {
+    setNameFor(user)
+    setDisplayName(nameOf(user))
+  }
   const abortRef = useRef<AbortController | null>(null)
 
   const [presets, setPresets] = useState<LlmPreset[]>([])
