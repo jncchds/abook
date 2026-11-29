@@ -125,16 +125,73 @@ public class BookChatService(
         if (proposals.Count == 0) return new(BookChatResult.NotFound, "None of these changes can be applied (any more).");
         if (IsBusy(bookId)) return Busy();
 
+        var executor = scope.ServiceProvider.GetRequiredService<ProposalExecutor>();
+        var chosen = proposals.Count;
+        proposals = (await executor.WithEarlierPlacementsAsync(bookId, proposals)).ToList();
+        var alsoNote = proposals.Count > chosen
+            ? "Also applying the moves and inserts listed before it in that reply, so the order comes out as proposed: " +
+              string.Join("; ", proposals.Skip(chosen).Select(p => p.Label)) + "."
+            : null;
+
         if (!force)
         {
-            var stale = await scope.ServiceProvider.GetRequiredService<ProposalExecutor>().FindStaleAsync(bookId, proposals);
+            var stale = await executor.FindStaleAsync(bookId, proposals);
             if (stale.Count > 0)
                 return new(BookChatResult.Stale,
                     "Changed since it was proposed — applying it overwrites that change.",
                     Stale: stale.Select(p => new StaleProposal(p.Id, p.Label)).ToList());
         }
         var applyIds = proposals.Select(p => p.Id).ToList();
-        return Start(bookId, (o, c) => o.ApplyProposalsAsync(bookId, applyIds, c));
+        var started = Start(bookId, (o, c) => o.ApplyProposalsAsync(bookId, applyIds, c));
+        return started.Result == BookChatResult.Started && alsoNote is not null ? started with { Message = alsoNote } : started;
+    }
+
+    /// <summary>
+    /// ✍️ Writes (or rewrites from its outline) one chapter through the book chat: a "Write Chapter N" suggestion is
+    /// posted and applied at once, so the chapter goes through the chat's full cycle (written, summarized, checked, the
+    /// fixes offered) and the premise and Story Bible lock as with any chapter write.
+    /// </summary>
+    public Task<BookChatOutcome> WriteChapterAsync(int bookId, int chapterId, string? instructions = null) =>
+        ProposeAndApplyAsync(bookId, async repo =>
+        {
+            var chapter = await repo.GetChapterAsync(bookId, chapterId);
+            if (chapter is not { IsArchived: false }) return (null, "That chapter isn't in the book any more.");
+            var written = chapter.Content.Trim().Length > 0;
+            return (new RawChatAction(BookChatActions.WriteChapter,
+                (written ? "Rewrite" : "Write") + $" Chapter {chapter.Number}: {chapter.Title}", chapter.Number, null, [],
+                string.IsNullOrWhiteSpace(instructions) ? null : instructions.Trim(), null, null, null, null, null), null);
+        }, written => written ? "✍️ The author asked to rewrite this chapter." : "✍️ The author asked to write this chapter.");
+
+    /// <summary>✍️ Writes every chapter of a section not written yet, one after another — the chat's write_section.</summary>
+    public Task<BookChatOutcome> WriteSectionAsync(int bookId, int sectionId) =>
+        ProposeAndApplyAsync(bookId, async repo =>
+        {
+            var section = await repo.GetSectionAsync(bookId, sectionId);
+            if (section is not { IsArchived: false }) return (null, "That section isn't in the book any more.");
+            var own = (await repo.GetChaptersAsync(bookId)).Where(c => c.SectionId == sectionId).ToList();
+            if (own.All(c => c.Content.Trim().Length > 0))
+                return (null, $"Every chapter of Section {section.Number} is written — rewrite them one by one instead.");
+            if (own.Count == 1 && section.PlannedChapters > 1)
+                return (null, $"Section {section.Number} is planned for {section.PlannedChapters} chapters — break it down first.");
+            return (new RawChatAction(BookChatActions.WriteSection, $"Write Section {section.Number}: {section.Title}",
+                null, null, [], null, null, null, null, null, section.Number), null);
+        }, _ => "✍️ The author asked to write this section.");
+
+    private async Task<BookChatOutcome> ProposeAndApplyAsync(int bookId,
+        Func<IBookRepository, Task<(RawChatAction? Action, string? Refusal)>> make, Func<bool, string> content)
+    {
+        using var scope = scopeFactory.CreateScope();
+        var repo = scope.ServiceProvider.GetRequiredService<IBookRepository>();
+        if (await RequireInteractiveAsync(repo, bookId) is { } refused) return refused;
+        if (IsBusy(bookId)) return Busy();
+        var (action, refusal) = await make(repo);
+        if (action is null) return new(BookChatResult.Invalid, refusal);
+        var message = await scope.ServiceProvider.GetRequiredService<BookChatAgent>()
+            .ProposeAsync(bookId, content(action.Label.StartsWith("Rewrite", StringComparison.Ordinal)), [action]);
+        var ids = message.Proposals.Where(ProposalExecutor.CanApply).Select(p => p.Id).ToList();
+        if (ids.Count == 0) return new(BookChatResult.Invalid, "That can't be written now.", message.Id);
+        var started = Start(bookId, (o, c) => o.ApplyProposalsAsync(bookId, ids, c));
+        return started.Result == BookChatResult.Started ? started with { MessageId = message.Id } : started;
     }
 
     /// <summary>

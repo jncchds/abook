@@ -130,6 +130,23 @@ public class TelegramFormatTests
     }
 
     [Fact]
+    public void StatusKeyboard_InteractiveBooks_LockThenWriteTheNextChapter()
+    {
+        var open = View(BookMode.Interactive, null);
+        Assert.Contains("9:lock", Buttons(TelegramAccessLevel.Participate, open));
+        Assert.DoesNotContain("9:lock", Buttons(TelegramAccessLevel.Read, open));
+
+        var locked = open with { Book = new Book { Id = 1, Mode = BookMode.Interactive, StoryBibleLockedAt = DateTime.UtcNow } };
+        locked.Chapters[0].Content = "Written.";
+        var buttons = Buttons(TelegramAccessLevel.Participate, locked);
+        Assert.DoesNotContain("9:lock", buttons);
+        Assert.Contains("9:wrch:2", buttons);   // Chapter 1 is written: Chapter 2 comes next
+
+        var busy = locked with { Run = new AgentRunStatus(AgentRole.BookChat, RunStates.Running, null) };
+        Assert.DoesNotContain("9:wrch:2", Buttons(TelegramAccessLevel.Participate, busy));
+    }
+
+    [Fact]
     public void StatusCard_ShowsProgressAndEscapesTheTitle()
     {
         var view = View(BookMode.Autonomous, new AgentRunStatus(AgentRole.Writer, RunStates.Running, 2)) with

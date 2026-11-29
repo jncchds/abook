@@ -86,6 +86,34 @@ public class ProposalExecutor(
         p.Status is ChatProposalStatus.Pending or ChatProposalStatus.Failed or ChatProposalStatus.Queued
         || (p.Status == ChatProposalStatus.Applied && BookChatActions.IsStep(p.Type));
 
+    /// <summary>
+    /// Proposals that place a chapter or section (right after another one, or at the end): what they give depends on the
+    /// order they run in, so a reply's placements run in the order the reply lists them.
+    /// </summary>
+    public static bool IsPlacement(ChatProposal p) =>
+        p.Type is BookChatActions.MoveChapter or BookChatActions.MoveSection or BookChatActions.AddChapter or BookChatActions.AddSection;
+
+    /// <summary>
+    /// <paramref name="proposals"/> plus the open placements listed before one of them in the same reply (not of another
+    /// alternative): the chat numbers a reply's actions against the book before it, and its moves and inserts only give
+    /// the order it meant when they run in its order — applying a later one alone could put chapters elsewhere.
+    /// </summary>
+    public async Task<IReadOnlyList<ChatProposal>> WithEarlierPlacementsAsync(int bookId, IReadOnlyList<ChatProposal> proposals)
+    {
+        var result = proposals.ToList();
+        foreach (var group in proposals.Where(IsPlacement).GroupBy(p => p.MessageId))
+        {
+            if (await repo.GetChatMessageAsync(bookId, group.Key) is not { } message) continue;
+            var last = group.Max(p => p.Ordinal);
+            var options = proposals.Where(p => p.MessageId == group.Key).Select(p => p.OptionGroup).ToHashSet();
+            result.AddRange(message.Proposals.Where(o =>
+                IsPlacement(o) && o.Ordinal < last && o.Status == ChatProposalStatus.Pending
+                && (o.OptionGroup is null || options.Contains(o.OptionGroup))
+                && result.All(r => r.Id != o.Id)));
+        }
+        return result;
+    }
+
     /// <summary>Writing and revising a chapter each go through a full cycle — written, checked, reviewed — one chapter at a time.</summary>
     public static bool IsCycle(string type) => type is BookChatActions.WriteChapter or BookChatActions.ReviseChapter;
 
@@ -132,7 +160,9 @@ public class ProposalExecutor(
 
     private async Task ApplyBatchAsync(int bookId, IReadOnlyList<int> proposalIds, CancellationToken ct)
     {
-        var proposals = (await repo.GetProposalsAsync(bookId, proposalIds)).Where(CanApply).ToList();
+        // In reply order: a reply's inserts and moves are numbered against the book before it and placed one after another.
+        var proposals = (await repo.GetProposalsAsync(bookId, proposalIds)).Where(CanApply)
+            .OrderBy(p => p.MessageId).ThenBy(p => p.Ordinal).ToList();
         if (proposals.Count == 0) return;
 
         await RejectOtherOptionsAsync(bookId, proposals);

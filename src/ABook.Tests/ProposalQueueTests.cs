@@ -28,6 +28,10 @@ public class ProposalQueueTests
                 .Where(p => p.CreatedAt >= (DateTime)args![1]! && p.Status is ChatProposalStatus.Pending or ChatProposalStatus.Failed)
                 .ToList()),
             nameof(IBookRepository.UpdateProposalAsync) => Task.CompletedTask,
+            nameof(IBookRepository.GetChatMessageAsync) => Task.FromResult<BookChatMessage?>(new BookChatMessage
+            {
+                Id = (int)args![1]!, BookId = 1, Proposals = Proposals.Where(p => p.MessageId == (int)args[1]!).ToList(),
+            }),
             _ => throw new NotSupportedException(method.Name),
         };
     }
@@ -57,6 +61,34 @@ public class ProposalQueueTests
     {
         Id = id, BookId = 1, Type = BookChatActions.PatchChapter, Label = $"Fix {id}", Status = status, CreatedAt = T0.AddMinutes(5),
     };
+
+    private static ChatProposal Placement(int id, int ordinal, string type = BookChatActions.MoveChapter,
+        ChatProposalStatus status = ChatProposalStatus.Pending, string? option = null) => new()
+    {
+        Id = id, BookId = 1, MessageId = 7, Ordinal = ordinal, Type = type, Label = $"Move {id}", Status = status, OptionGroup = option,
+    };
+
+    [Fact]
+    public async Task Placement_AppliedAlone_BringsTheEarlierOpenPlacementsOfItsReply()
+    {
+        // A reply: move (0), outline edit (1), insert (2), rejected move (3), option-B move (4), move (5), move (6).
+        var proposals = new[]
+        {
+            Placement(1, 0), Placement(2, 1, BookChatActions.UpdateChapterOutline), Placement(3, 2, BookChatActions.AddChapter),
+            Placement(4, 3, status: ChatProposalStatus.Rejected), Placement(5, 4, option: "B"), Placement(6, 5), Placement(7, 6),
+        };
+        var executor = Create(proposals);
+        var applying = await executor.WithEarlierPlacementsAsync(1, [proposals[5]]);
+        // The earlier open placements come along — not the outline edit, the rejected one, another alternative or later ones.
+        Assert.Equal([6, 1, 3], applying.Select(p => p.Id));
+    }
+
+    [Fact]
+    public async Task NonPlacement_AppliedAlone_StaysAlone()
+    {
+        var proposals = new[] { Placement(1, 0), Placement(2, 1, BookChatActions.UpdateChapterOutline) };
+        Assert.Equal([2], (await Create(proposals).WithEarlierPlacementsAsync(1, [proposals[1]])).Select(p => p.Id));
+    }
 
     [Fact]
     public async Task Queued_WaitsWhileThePreviousChapterIsNotWrittenYet()

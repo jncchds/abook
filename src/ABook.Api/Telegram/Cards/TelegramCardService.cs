@@ -283,6 +283,17 @@ public sealed partial class TelegramCardService(
                 s.Awaiting = s.Kind == "chapter" ? "title" : "name";
                 s.BaseHash = "new";
                 return "Reply to the card with the name.";
+            case "ins":   // ➕ a chapter right before ("before") or after ("after") the chapter shown
+            {
+                if (s.Kind != "chapter" || s.ItemId is not int nearId) return null;
+                if (s.Draft.Count > 0) { s.Note = "💾 Save or ↩️ discard your changes first."; return null; }
+                s.GoTo("chapter");
+                s.InsertNearChapterId = nearId;
+                s.InsertBefore = arg == "before";
+                s.Awaiting = "title";
+                s.BaseHash = "new";
+                return "Reply to the card with the title.";
+            }
             case "addin":   // ➕ a chapter at the end of the section shown
             {
                 if (s.Kind != "section" || s.ItemId is not int sectionId) return null;
@@ -308,9 +319,9 @@ public sealed partial class TelegramCardService(
                 return await StartRunAsync(ctx, "write");
             case "check":
                 return await StartRunAsync(ctx, "check");
-            case "wsec":   // ✍️ the section as Write Book writes it (Autonomous books)
+            case "wsec":   // ✍️ the section as Write Book writes it (Interactive books: through the book chat)
             case "csec":   // 🔍 each written chapter of the section
-                return StartSectionRun(ctx, write: op == "wsec");
+                return await StartSectionRunAsync(ctx, write: op == "wsec");
             case "lock":   // 🔒 Interactive books: premise and Story Bible become canon, writing starts
             {
                 var outcome = await chat.LockBibleAsync(ctx.Book!.Id);
@@ -355,11 +366,12 @@ public sealed partial class TelegramCardService(
 
     /// <summary>
     /// What only Control may do from a card: the book's own settings, archiving and bringing back, restoring a version,
-    /// starting a chapter run. Everything else a card does (content fields, adding items, clarifications, downloads)
-    /// is Participate — like writing in the book chat and applying what it suggests.
+    /// moving, breaking down and checking. Everything else a card does (content fields, adding and inserting items,
+    /// writing and rewriting chapters and sections, locking the Story Bible, clarifications, downloads) is Participate —
+    /// like writing in the book chat and applying what it suggests.
     /// </summary>
     public static bool NeedsControlFor(string kind, string op) =>
-        op is "restore" or "arch" or "unarch" or "write" or "check" or "mv" or "brk" or "wsec" or "csec" or "lock"
+        op is "restore" or "arch" or "unarch" or "check" or "mv" or "brk" or "csec"
         || (kind == "book" && op is "ed" or "set" or "save" or "save!" or "undo");
 
     // ── Saving ────────────────────────────────────────────────────────────────
@@ -479,11 +491,34 @@ public sealed partial class TelegramCardService(
     {
         if (ctx.State.ItemId is int id)
             return (await content.UpdateChapterOutlineAsync(ctx.Book!.Id, id, ctx.State.Draft, AgentCreatedBy.Telegram)).Note;
-        // A new chapter goes at the end of the section it was added from, or at the end of the book as a section of its own.
-        var change = await content.AddChapterAsync(ctx.Book!.Id, ctx.State.Draft, ctx.State.SectionId);
+        // A new chapter goes next to the chapter it was inserted from, at the end of the section it was added from, or at
+        // the end of the book as a section of its own.
+        var change = ctx.State.InsertNearChapterId is int nearId
+            ? await InsertNearAsync(ctx.Book!.Id, nearId, ctx.State.InsertBefore, ctx.State.Draft)
+            : await content.AddChapterAsync(ctx.Book!.Id, ctx.State.Draft, ctx.State.SectionId);
         ctx.State.ItemId = change.ChapterId;
         ctx.State.SectionId = null;
+        ctx.State.InsertNearChapterId = null;
+        ctx.State.InsertBefore = false;
         return change.Note;
+    }
+
+    /// <summary>
+    /// ➕ Before / after a chapter: in its section when that section has several chapters (the section grows), otherwise
+    /// as a section of its own right before or after it.
+    /// </summary>
+    private async Task<ContentChange> InsertNearAsync(int bookId, int nearId, bool before, IReadOnlyDictionary<string, string> fields)
+    {
+        var chapters = (await repo.GetChaptersAsync(bookId)).Where(c => !c.IsArchived).OrderBy(c => c.Number).ToList();
+        var i = chapters.FindIndex(c => c.Id == nearId);
+        if (i < 0) throw new InvalidOperationException("That chapter isn't in the book any more.");
+        var near = chapters[i];
+        var previous = i > 0 ? chapters[i - 1] : null;
+        var shared = near.SectionId is int sid && chapters.Count(c => c.SectionId == sid) > 1;
+        if (shared)
+            return await content.InsertChapterAsync(bookId,
+                before ? (previous?.SectionId == near.SectionId ? previous!.Id : null) : near.Id, fields, sectionId: near.SectionId);
+        return await content.InsertChapterAsync(bookId, before ? previous?.Id : near.Id, fields);
     }
 
     /// <summary>Editing is refused while an agent works on the book (except while it waits for an answer).</summary>
@@ -690,6 +725,15 @@ public sealed partial class TelegramCardService(
     {
         if (ctx.State.ItemId is not int chapterId) return null;
         var bookId = ctx.Book!.Id;
+        // Interactive books write in the book chat: a Write suggestion applied at once, with the chat's follow-ups.
+        if (what == "write" && ctx.Book.Mode == BookMode.Interactive)
+        {
+            var outcome = await chat.WriteChapterAsync(bookId, chapterId);
+            ctx.State.Note = outcome.Result == BookChatResult.Started
+                ? "✍️ Writing the chapter in the book chat — follow it in the book's topic."
+                : "⚠️ " + outcome.Message;
+            return null;
+        }
         var result = what == "write"
             ? runner.TryStart(bookId, AgentRole.Writer, chapterId, (o, c) => o.StartWritingAsync(bookId, chapterId, c))
             : runner.TryStart(bookId, AgentRole.ContinuityChecker, chapterId, (o, c) => o.StartContinuityCheckAsync(bookId, chapterId, c));
@@ -700,16 +744,19 @@ public sealed partial class TelegramCardService(
     }
 
     /// <summary>
-    /// The section card's runs: write it as Write Book does (broken down first when planned; Autonomous books only), or
-    /// check each written chapter of it.
+    /// The section card's runs: write it as Write Book does (broken down first when planned; Interactive books: the
+    /// book chat's write_section), or check each written chapter of it.
     /// </summary>
-    private string? StartSectionRun(Ctx ctx, bool write)
+    private async Task<string?> StartSectionRunAsync(Ctx ctx, bool write)
     {
         if (ctx.State.Kind != "section" || ctx.State.ItemId is not int sectionId) return null;
         var book = ctx.Book!;
         if (write && book.Mode == BookMode.Interactive)
         {
-            ctx.State.Note = "💬 This is an Interactive book: its chapters are written in the book chat.";
+            var outcome = await chat.WriteSectionAsync(book.Id, sectionId);
+            ctx.State.Note = outcome.Result == BookChatResult.Started
+                ? "✍️ Writing the section in the book chat, one chapter after another — follow it in the book's topic."
+                : "⚠️ " + outcome.Message;
             return null;
         }
         var bookId = book.Id;

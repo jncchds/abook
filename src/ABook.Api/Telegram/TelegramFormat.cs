@@ -152,12 +152,25 @@ public static partial class TelegramFormat
         else if (binding.Level == TelegramAccessLevel.Control && v.Run is { IsActive: true })
             rows.Add([new TgButton("⏹ Stop", Callback(b, "stop"), Style: "danger")]);
 
+        // Interactive books, while idle: lock the foundation, then write the next chapter not written yet.
+        if (binding.Level >= TelegramAccessLevel.Participate && v.Book.Mode == BookMode.Interactive && v.Run is not { IsActive: true })
+        {
+            if (v.Book.StoryBibleLockedAt is null)
+                rows.Add([new TgButton("🔒 Lock bible & start writing", Callback(b, "lock"))]);
+            else if (NextUnwritten(v.Chapters) is { } next)
+                rows.Add([new TgButton(Clip($"✍️ Write Chapter {next.Number}: {next.Title}", 60), Callback(b, "wrch", next.Id), Style: "success")]);
+        }
+
         var row = new List<TgButton> { new("🔄 Refresh", Callback(b, "refresh")) };
         if (binding.Level >= TelegramAccessLevel.Participate)
             row.Add(new TgButton("📦 Export", Callback(b, "export")));
         rows.Add(row);
         return rows;
     }
+
+    /// <summary>The first active chapter with no prose yet — what an Interactive book writes next.</summary>
+    public static Chapter? NextUnwritten(IEnumerable<Chapter> chapters) =>
+        chapters.Where(c => !c.IsArchived && string.IsNullOrWhiteSpace(c.Content)).OrderBy(c => c.Number).FirstOrDefault();
 
     private static string Bar(int done, int total)
     {

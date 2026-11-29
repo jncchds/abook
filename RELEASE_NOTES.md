@@ -1,5 +1,13 @@
 # Release Notes
 
+## v0.5.9 — 2026-11-29
+
+- feat(telegram): **lock the Story Bible and write chapters from the book's topic** — `/lock` and a 🔒 button on the status card; `/write` (the next unwritten chapter), `/write N [instructions]` (writes Chapter N, or rewrites it from its outline) and a ✍️ Write Chapter N button on the status card. Before, a Write card only came after an outline was added or changed in the chat. Writes go through the book chat (a Write suggestion applied at once), with its usual check and follow-ups
+- feat(telegram): **Participate can lock the bible and write / rewrite** — on the book, chapter and section cards too; in Interactive books the chapter card's ✍️ Write and the section card's ✍️ Write section now write through the book chat (Write section was hidden for them). Moving, breaking down, checking, archiving and settings stay Control
+- feat(telegram): **➕ Insert before / after** on chapter cards (Participate) — a new chapter right next to it, inside its section when that has several chapters, otherwise as a section of its own
+- fix(book chat): **moves and inserts of one reply keep the order the chat proposed** — its chapter numbers all mean the book before the reply (now said in the prompt), the batch runs in reply order, and applying one move or insert alone also applies the open ones listed before it, so applying them one by one in another order can no longer put chapters elsewhere
+- fix(book chat): its tip to lock the Story Bible now names where to do it (the web button, or `/lock` / 🔒 in Telegram)
+
 ## v0.5.8 — 2026-11-04
 
 - fix: **long LLM calls no longer stop at 100 seconds on the OpenAI and Google AI Studio providers** — they ignored the configured timeout and used the OpenAI SDK's built-in 100 s, so a long chapter write or continuity pass could be cut off mid-stream and fail the run. They now use the preset's timeout, or 300 s when none is set (as OpenAI-compatible does)

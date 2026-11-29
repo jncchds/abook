@@ -463,12 +463,15 @@ public class BookContentService : AgentBase
     /// <summary>
     /// Adds an outline-only chapter right after <paramref name="afterChapterId"/> (null = at the start): in the anchor's
     /// section with <paramref name="sameSection"/>, otherwise as a new section of its own after the anchor's section.
+    /// With <paramref name="sectionId"/> it goes into that section instead: after the anchor (which must be in it), or
+    /// first in it when the anchor is null.
     /// </summary>
     public async Task<ContentChange> InsertChapterAsync(int bookId, int? afterChapterId, IReadOnlyDictionary<string, string> fields,
-        bool sameSection = false)
+        bool sameSection = false, int? sectionId = null)
     {
         if (afterChapterId is int afterId) await LoadActiveChapterAsync(bookId, afterId);
-        var chapter = new Chapter { BookId = bookId };
+        if (sectionId is int sid) await LoadActiveSectionAsync(bookId, sid);
+        var chapter = new Chapter { BookId = bookId, SectionId = sectionId };
         ApplyOutline(chapter, fields);
         chapter = await Repo.InsertChapterAsync(chapter, afterChapterId, sameSection);
         if (chapter.Title.Length == 0)

@@ -16,6 +16,9 @@ public sealed class CardState
     public int? ItemId { get; set; }
     /// <summary>A new chapter being added: the section it goes into (at its end); null = a new section at the end.</summary>
     public int? SectionId { get; set; }
+    /// <summary>A new chapter being inserted: the chapter it goes right before (<see cref="InsertBefore"/>) or after.</summary>
+    public int? InsertNearChapterId { get; set; }
+    public bool InsertBefore { get; set; }
     /// <summary>main, versions, version, archived, presets, full.</summary>
     public string View { get; set; } = "main";
     /// <summary>The field the next reply to the card fills.</summary>
@@ -53,6 +56,8 @@ public sealed class CardState
         VersionId = null;
         Focus = null;
         SectionId = null;
+        InsertNearChapterId = null;
+        InsertBefore = false;
     }
 }
 

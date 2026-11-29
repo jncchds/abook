@@ -131,16 +131,18 @@ public class TelegramProposalDetailsTests
     [InlineData("book", "save", true)]
     [InlineData("char", "arch", true)]
     [InlineData("chapter", "restore", true)]
-    [InlineData("chapter", "write", true)]
+    [InlineData("chapter", "write", false)] // writing and rewriting: like applying the chat's Write
+    [InlineData("chapter", "ins", false)]   // inserting a chapter before / after
+    [InlineData("chapter", "check", true)]
     [InlineData("section", "save", false)]  // a section's plan: content
     [InlineData("section", "addin", false)] // adding a chapter to it
-    [InlineData("section", "mv", true)]     // structure and runs
+    [InlineData("section", "mv", true)]     // structure and checks
     [InlineData("section", "brk", true)]
     [InlineData("section", "arch", true)]
     [InlineData("chapter", "mv", true)]
-    [InlineData("section", "wsec", true)]   // section runs
+    [InlineData("section", "wsec", false)]  // writing the section
     [InlineData("section", "csec", true)]
-    [InlineData("book", "lock", true)]      // locking the bible starts the writing stage
+    [InlineData("book", "lock", false)]     // locking the bible starts the writing stage, as writing a chapter does
     public void CardActions_ControlOnlyForSettingsArchivingRestoringAndRuns(string kind, string op, bool control) =>
         Assert.Equal(control, ABook.Api.Telegram.Cards.TelegramCardService.NeedsControlFor(kind, op));
 

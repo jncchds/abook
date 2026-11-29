@@ -982,6 +982,10 @@ public static class PromptTemplates
             - New chapters normally go at the end. A chapter not written yet may be inserted earlier (add_chapter with
               "chapter" = the chapter it goes after, 0 = at the start), moved (move_chapter) or removed (archive_chapter);
               later chapters are renumbered. Written chapters are never moved, and only the last one can be removed.
+            - Every chapter and section number in a reply — in "chapter", "section" and "after" — means the book as it
+              stands now, before any action of the reply: do not renumber after your own earlier inserts, moves or
+              removals. Inserts and moves are carried out in the order you list them, so list them in the order that
+              gives the result you mean (e.g. to reorder chapters 3, 4, 5 into 5, 3, 4: move_chapter 5 after 2).
             - The book is planned in sections — the parts of its story — and each section holds one or more chapters.
               Chapters are numbered through the whole book; a section is "Section N", given in the "section" key. A new part
               of the story is add_section: one chapter that holds the section's plan, with "chapters" = how many chapters it
@@ -1095,8 +1099,9 @@ public static class PromptTemplates
     private const string BookChatFoundationRules =
         """
         - The book is in its foundation stage: settle the premise and the Story Bible with the author (update_premise,
-          update_story_bible). When they feel settled, suggest that the author press "Lock bible & start writing" — from
-          then on they cannot change. Writing the first chapter locks them too.
+          update_story_bible). When they feel settled, suggest that the author lock them — the "Lock bible & start
+          writing" button in abook's book chat, or /lock (or the 🔒 button on the status card) in Telegram — from then on
+          they cannot change. Writing the first chapter locks them too.
         """;
 
     public const string BookChatBibleLockedRules =

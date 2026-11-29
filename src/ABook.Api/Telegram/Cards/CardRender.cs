@@ -243,7 +243,7 @@ public sealed partial class TelegramCardService
         rows.Add([B(ctx, "📚 Chapters", "nav", "chapters"), B(ctx, "❓ Clarifications", "nav", "clars")]);
         if (book.Mode == BookMode.Interactive && !(await repo.GetChatMessagesAsync(book.Id, null, 1)).Any(m => m.Role != BookChatRole.Event))
             rows.Add([B(ctx, "💬 Start the book chat", "kick", style: "success")]);
-        else if (book.Mode == BookMode.Interactive && !BookContentService.IsBibleLocked(book) && ctx.CanControl)
+        else if (book.Mode == BookMode.Interactive && !BookContentService.IsBibleLocked(book))
             rows.Add([B(ctx, "🔒 Lock bible & start writing", "lock")]);
         rows.Add([B(ctx, "⬇️ EPUB", "exp", "epub"), B(ctx, "FB2", "exp", "fb2"), B(ctx, "HTML", "exp", "html"), B(ctx, "🗂 Metadata", "exp", "metadata")]);
         var last = new List<TgButton>();
@@ -418,9 +418,12 @@ public sealed partial class TelegramCardService
                 chapter = s.ItemId is int id ? await repo.GetChapterAsync(bookId, id) : null;
                 if (chapter is not null) { saved = BookContentRender.Fields(chapter); archived = chapter.IsArchived; }
                 var target = chapter is null && s.SectionId is int sid ? await repo.GetSectionAsync(bookId, sid) : null;
+                var near = chapter is null && s.InsertNearChapterId is int nid ? await repo.GetChapterAsync(bookId, nid) : null;
                 heading = chapter is null
                     ? "<h3>📚 New chapter</h3><p><i>" +
-                      (target is null ? "Added after the last one, as a section of its own." : $"Added at the end of Section {target.Number}: {H(Clip(target.Title, 80))}.") +
+                      (near is not null ? $"Inserted {(s.InsertBefore ? "before" : "after")} Chapter {near.Number}: {H(Clip(near.Title, 80))} — later chapters are renumbered."
+                       : target is null ? "Added after the last one, as a section of its own."
+                       : $"Added at the end of Section {target.Number}: {H(Clip(target.Title, 80))}.") +
                       "</i></p>"
                     : $"<h3>📚 Chapter {chapter.Number}: {H(chapter.Title)}</h3><p>{chapter.Status}" +
                       (string.IsNullOrWhiteSpace(chapter.Content) ? " · not written yet" : $" · {N(CountWords(chapter.Content))} words") +
@@ -441,12 +444,10 @@ public sealed partial class TelegramCardService
         {
             var actions = new List<TgButton>();
             if (!string.IsNullOrWhiteSpace(chapter.Content)) actions.Add(B(ctx, "📄 File", "file"));
-            if (ctx.CanControl)
-            {
-                actions.Add(B(ctx, string.IsNullOrWhiteSpace(chapter.Content) ? "✍️ Write" : "✍️ Rewrite", "write"));
-                if (!string.IsNullOrWhiteSpace(chapter.Content)) actions.Add(B(ctx, "🔍 Check", "check"));
-            }
-            if (actions.Count > 0) rows.Add(actions);
+            actions.Add(B(ctx, string.IsNullOrWhiteSpace(chapter.Content) ? "✍️ Write" : "✍️ Rewrite", "write"));
+            if (ctx.CanControl && !string.IsNullOrWhiteSpace(chapter.Content)) actions.Add(B(ctx, "🔍 Check", "check"));
+            rows.Add(actions);
+            rows.Add([B(ctx, "➕ Insert before", "ins", "before"), B(ctx, "➕ Insert after", "ins", "after")]);
             if (ctx.CanControl)
                 rows.Add([B(ctx, "⬆️ Move up", "mv", "up"), B(ctx, "⬇️ Move down", "mv", "down")]);
         }
@@ -538,20 +539,21 @@ public sealed partial class TelegramCardService
         if (!archived)
         {
             rows.Add([B(ctx, "➕ Chapter in this section", "addin")]);
+            // The section as Write Book writes it (Interactive books: through the book chat), and a check of each
+            // written chapter (Autonomous books).
+            var runs = new List<TgButton>();
+            var interactive = ctx.Book!.Mode == BookMode.Interactive;
+            if (interactive ? active.Any(c => string.IsNullOrWhiteSpace(c.Content)) : active.Any(c => c.Status != ChapterStatus.Done))
+                runs.Add(B(ctx, "✍️ Write section", "wsec"));
+            if (ctx.CanControl && !interactive && active.Any(c => c.Status is ChapterStatus.Done or ChapterStatus.Review))
+                runs.Add(B(ctx, "🔍 Check section", "csec"));
+            if (runs.Count > 0) rows.Add(runs);
             if (ctx.CanControl)
             {
                 var controls = new List<TgButton> { B(ctx, "⬆️ Move up", "mv", "up"), B(ctx, "⬇️ Move down", "mv", "down") };
                 rows.Add(controls);
                 if (active.Count > 0 && active.All(c => string.IsNullOrWhiteSpace(c.Content)))
                     rows.Add([B(ctx, "⋔ Break down (planner decides)", "brk"), B(ctx, "⋔ into 2", "brk", 2), B(ctx, "3", "brk", 3)]);
-                // Autonomous books: the section as Write Book writes it, or a check of each written chapter.
-                if (ctx.Book!.Mode == BookMode.Autonomous)
-                {
-                    var runs = new List<TgButton>();
-                    if (active.Any(c => c.Status != ChapterStatus.Done)) runs.Add(B(ctx, "✍️ Write section", "wsec"));
-                    if (active.Any(c => c.Status is ChapterStatus.Done or ChapterStatus.Review)) runs.Add(B(ctx, "🔍 Check section", "csec"));
-                    if (runs.Count > 0) rows.Add(runs);
-                }
             }
         }
         var last = new List<TgButton>();
