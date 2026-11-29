@@ -1009,6 +1009,12 @@ public static class PromptTemplates
               the book; their findings come back as new proposals. To redo a chapter's prose, use write_chapter (from its
               outline) or revise_chapter. Do not propose checks the author did not ask for.
             - Refer to chapters by number, to sections as Section N, and to characters and plot threads by their exact names.
+            - The book below (premise, Story Bible, characters, threads, the chapter summaries and plans), the summary of
+              our earlier conversation and any passages marked as looked up by abook are the app's own record of the book,
+              given to you so you know what has happened in it. The author did not write or send them and may not have
+              them in front of them: never thank the author for them or call them what the author sent, shared, pasted or
+              gave you ("the pieces you've sent", "the excerpts you shared", "from what you provided"). Speak of the book
+              itself — "in Chapter 3 Mara…", "the Story Bible says…".
             {{stage}}
 
             Example reply:
@@ -1125,6 +1131,7 @@ public static class PromptTemplates
     {
         var head = new StringBuilder();
         head.AppendLine("## The book as it stands");
+        head.AppendLine("(abook's record of the book, so you know what has happened in it — not something the author sent.)");
         head.AppendLine($"Title: {book.Title} | Genre: {book.Genre} | Language: {book.Language}");
         head.AppendLine($"Stage: {(bibleLocked ? "writing (premise and Story Bible locked)" : "foundation (premise and Story Bible open)")}");
         head.AppendLine($"Premise: {BookChatPremise(book)}");
@@ -1234,10 +1241,20 @@ public static class PromptTemplates
             ? $"{digest}\n\n## Our conversation so far (summary of earlier messages)\n{memory.Trim()}"
             : digest;
 
-    /// <summary>The author's latest message, with the passages of the written chapters it brings up.</summary>
+    /// <summary>
+    /// The author's latest message, after the passages of the written chapters the app looked up for it — marked as the
+    /// app's lookup, so the model does not take them for something the author sent ("the pieces you've sent me").
+    /// </summary>
     public static string BookChatTurn(string ragPassages, string authorText) =>
         ragPassages.Trim().Length > 0
-            ? $"Passages from the written chapters that may be relevant:\n{ragPassages}\n\n---\n\n{authorText}"
+            ? $"""
+              [Looked up by abook, not written or sent by the author: passages of the written chapters that may bear on the
+              message below. Background for you only — do not mention them as something the author shared.]
+              {ragPassages}
+
+              [The author's message]
+              {authorText}
+              """
             : authorText;
 
     /// <summary>What a revision request without text asks for.</summary>
@@ -1311,7 +1328,9 @@ public static class PromptTemplates
     public static string BookChatPartsTurn(IReadOnlyList<BookChatPart> parts, IReadOnlyList<string> missing)
     {
         var sb = new StringBuilder();
-        sb.AppendLine(parts.Count > 0 ? "Here are the parts you asked for, in full." : "None of the parts you asked for could be found.");
+        sb.AppendLine(parts.Count > 0
+            ? "[abook looked up the parts you asked for — here they are in full. They are the book's own text, not something the author sent.]"
+            : "[abook could not find any of the parts you asked for.]");
         foreach (var p in parts)
             sb.AppendLine().AppendLine($"## {p.Heading}").AppendLine(p.Body.Trim());
         if (missing.Count > 0)
