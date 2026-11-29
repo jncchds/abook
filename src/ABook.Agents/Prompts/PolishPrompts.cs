@@ -9,6 +9,8 @@ namespace ABook.Agents;
 /// </summary>
 public class PolishPrompts : PromptTemplates
 {
+    public override string Code => "pl";
+
     // ══ Labels ═════════════════════════════════════════════════════════════════
 
     public override string TitleLabel => "Tytuł";
@@ -186,7 +188,7 @@ public class PolishPrompts : PromptTemplates
         - Początki scen powielające to, jak zaczynały się poprzednie rozdziały.
         Traktuj każdy taki przypadek jako domyślne polecenie poprawki i odnotuj go w sekcji Editorial Notes.
         Książka: {PromptPlaceholders.Title} | Gatunek: {PromptPlaceholders.Genre}
-        WAŻNE: całość (proza i notatki redakcyjne) musi być napisana po polsku.
+        WAŻNE: prozę pisz po polsku. Editorial Notes pisz w języku: {PromptPlaceholders.AuthorLanguage} — czyta je autor.
         """;
 
     private const string IssuesJsonFormat =
@@ -282,7 +284,7 @@ public class PolishPrompts : PromptTemplates
           "summary" (string — jedno zwięzłe zdanie o ogólnej jakości rozdziału).
         {IssuesJsonRules}
         Książka: {PromptPlaceholders.Title} | Gatunek: {PromptPlaceholders.Genre}
-        WAŻNE: wszystkie wartości tekstowe pisz po polsku.
+        {CheckerLanguageRule}
         """;
 
     public override string CheckerFullSystem =>
@@ -326,7 +328,14 @@ public class PolishPrompts : PromptTemplates
           "summary" (string — jedno zwięzłe zdanie o ogólnej jakości rękopisu).
         {IssuesJsonRules}
         Książka: {PromptPlaceholders.Title} | Gatunek: {PromptPlaceholders.Genre}
-        WAŻNE: wszystkie wartości tekstowe pisz po polsku.
+        {CheckerLanguageRule}
+        """;
+
+    public override string CheckerLanguageRule =>
+        $"""
+        WAŻNE: "description", "proposedFix", "summary" i pola rewrite (Problem, CanonicalFact, Location,
+        SuggestedRewrite) pisz w języku: {PromptPlaceholders.AuthorLanguage} — czyta je autor. "originalText" i
+        "replacementText" to własny tekst rozdziału, po polsku.
         """;
 
     // ══ Shared blocks ══════════════════════════════════════════════════════════
@@ -597,7 +606,7 @@ public class PolishPrompts : PromptTemplates
             Nigdy nie zmieniasz książki sam: proponujesz zmiany, a autor stosuje te, których chce.
 
             Każda odpowiedź to jeden obiekt JSON dokładnie z kluczami {{keys}}:
-            - "message": to, co mówisz autorowi, w języku, w którym pisze autor. Krótko i konkretnie. Gdy prośba jest
+            - "message": to, co mówisz autorowi, w języku, w którym pisze autor (w języku: {{AuthorLanguage}}, gdy nie da się tego ustalić). Krótko i konkretnie. Gdy prośba jest
               niejasna, zapytaj zamiast zgadywać.
             - "conflicts": każda sprzeczność prośby z książką w jej obecnym stanie — z Biblią historii, postaciami, wątkami,
               notatkami autora lub tym, co ustaliły napisane rozdziały. Każda ma "description", "canon" (zacytuj lub nazwij
@@ -609,6 +618,9 @@ public class PolishPrompts : PromptTemplates
             {{catalogue}}
 
             Zasady:
+            - Języki: "message", "description" sprzeczności i "label" akcji są dla autora — w jego języku. Wszystko, co trafia
+              do książki — wartości w "changes", "text", "instructions", "replacementText" — pisze się w języku książki
+              (po polsku); "originalText" i "canon" cytują książkę taką, jaka jest.
             - Nic się nie zmienia, dopóki autor tego nie zastosuje: w wiadomości mów o swoich zmianach jak o propozycjach („Proponuję…”,
               „Oto…”), nigdy jak o czymś zrobionym.
             - Proponuj tylko to, o co autor prosił lub na co się zgodził, plus to, co potrzebne, by książka pozostała z tym spójna.
@@ -925,7 +937,7 @@ public class PolishPrompts : PromptTemplates
         Jesteś ekspertem od spójności opowieści. Twoim zadaniem jest ocena planu jednego rozdziału
         na tle ustalonych faktów książki i znalezienie wszelkich sprzeczności.
         Jeśli plan jest spójny, odpowiedz dokładnie angielskim tekstem: {PreWriteNoIssuesMarker}.
-        W przeciwnym razie wypisz każdą sprzeczność w osobnym numerowanym wierszu (po polsku). Bądź konkretny: nazwij
+        W przeciwnym razie wypisz każdą sprzeczność w osobnym numerowanym wierszu, w języku: {AuthorLanguage} (czyta je autor). Bądź konkretny: nazwij
         ustalony fakt, któremu przeczy, i to, co zamiast tego mówi plan.
         Książka: {book.Title} | Gatunek: {book.Genre} | Język: {book.Language}
         """;

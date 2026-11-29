@@ -10,5 +10,5 @@ public class LanguagesController : ControllerBase
 {
     [HttpGet]
     public IActionResult Get() =>
-        Ok(SupportedLanguages.All.Select(l => new { l.Code, l.EnglishName, l.NativeName, l.Aliases }));
+        Ok(SupportedLanguages.All.Select(l => new { l.Code, l.EnglishName, l.NativeName, l.Names, l.Aliases }));
 }

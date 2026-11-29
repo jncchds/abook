@@ -33,9 +33,13 @@ public class AgentRunnerService(
         try
         {
             using var scope = scopeFactory.CreateScope();
-            // Every prompt of the run is in the book's language (English when abook has no prompts in it).
+            // Every prompt of the run is in the book's language (English when abook has no prompts in it); what the
+            // agents say to the author is in the owner's UI language.
             var book = await scope.ServiceProvider.GetRequiredService<IBookRepository>().GetByIdAsync(bookId);
-            using var prompts = Prompts.Use(book?.Language);
+            var owner = book?.UserId is int ownerId
+                ? await scope.ServiceProvider.GetRequiredService<IUserRepository>().GetByIdAsync(ownerId)
+                : null;
+            using var prompts = Prompts.Use(book?.Language, owner?.Language);
             var orchestrator = scope.ServiceProvider.GetRequiredService<IAgentOrchestrator>();
             await action(orchestrator, ct);
         }

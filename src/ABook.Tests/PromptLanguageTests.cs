@@ -88,6 +88,44 @@ public class PromptLanguageTests
     }
 
     [Fact]
+    public void EveryLanguageIsNamedInEveryLanguage()
+    {
+        foreach (var l in SupportedLanguages.All)
+            foreach (var other in SupportedLanguages.All)
+            {
+                var name = l.NameIn(other);
+                Assert.Same(l, SupportedLanguages.Find(name));
+                Assert.Equal(name, SupportedLanguages.NormalizeBookLanguage($" {name.ToUpperInvariant()} "));
+            }
+    }
+
+    [Theory]
+    [InlineData("de", "German")]
+    [InlineData("  French ", "French")]
+    [InlineData("русский", "Русский")]
+    public void NormalizeBookLanguage_UsesTheListedSpelling(string input, string stored) =>
+        Assert.Equal(stored, SupportedLanguages.NormalizeBookLanguage(input));
+
+    [Fact]
+    public void AuthorLanguage_IsTheOwnersThenTheBooksThenEnglish()
+    {
+        Assert.Same(SupportedLanguages.Polish, Prompts.AuthorFor("German", "pl"));
+        Assert.Same(SupportedLanguages.German, Prompts.AuthorFor("Deutsch", null));
+        Assert.Same(SupportedLanguages.English, Prompts.AuthorFor("French", null));
+    }
+
+    [Fact]
+    public void AuthorFacingTextIsInTheAuthorsLanguage_ContentInTheBooks()
+    {
+        var book = new Book { Title = "T", Genre = "G", Language = "Ukrainian" };
+        using var _ = Prompts.Use(book.Language, "en");
+        var checker = AgentBase.InterpolateSystemPrompt(DefaultPrompts.ContinuityCheckerPerChapter, book);
+        Assert.Contains("мовою: Англійська", checker);   // findings for the author, named in Ukrainian
+        Assert.Contains("власний текст розділу, українською", checker);
+        Assert.Contains("Англійська", Prompts.Current.BookChatSystem(book, false, BookChatActions.Available(false)));
+    }
+
+    [Fact]
     public void HeadingStripperKnowsTheLocalChapterWord()
     {
         using var _ = Prompts.Use("Ukrainian");

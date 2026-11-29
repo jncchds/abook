@@ -117,7 +117,7 @@ public class BookMcpTools : McpToolBase
         [Description("A concise synopsis of the book's premise and plot.")] string premise,
         [Description("The genre (e.g. Fantasy, Thriller, Romance, Sci-Fi).")] string genre,
         [Description("Target number of chapters. Required for Autonomous books; Interactive books are open-ended (0).")] int targetChapterCount = 0,
-        [Description("Language for the book text (e.g. English, Spanish). Defaults to English.")] string language = "English",
+        [Description("Language for the book text (e.g. English, Spanish). Prompts are in it when abook supports it (English, Ukrainian, Russian, Polish, German — named in any of them), otherwise English. Defaults to English.")] string language = "English",
         [Description("Autonomous (the planning pipeline and workflow) or Interactive (written in the book chat — see send_book_chat_message). Defaults to Autonomous.")] BookMode mode = BookMode.Autonomous)
     {
         if (mode == BookMode.Autonomous && targetChapterCount < 1)
@@ -129,7 +129,7 @@ public class BookMcpTools : McpToolBase
             Premise = premise,
             Genre = genre,
             TargetChapterCount = Math.Max(0, targetChapterCount),
-            Language = language,
+            Language = ABook.Core.Localization.SupportedLanguages.NormalizeBookLanguage(language),
             Mode = mode,
             UserId = userId
         });
@@ -164,7 +164,7 @@ public class BookMcpTools : McpToolBase
         if (premise != null) book.Premise = premise;
         if (genre != null) book.Genre = genre;
         if (targetChapterCount.HasValue) book.TargetChapterCount = targetChapterCount.Value;
-        if (language != null) book.Language = language;
+        if (language != null) book.Language = ABook.Core.Localization.SupportedLanguages.NormalizeBookLanguage(language);
         book.UpdatedAt = DateTime.UtcNow;
         await _repo.UpdateAsync(book);
         return JsonSerializer.Serialize(new { book.Id, book.Title, book.Genre, book.Premise, book.Language, book.TargetChapterCount, book.IllustrationsEnabled, book.ShowSectionsInOutput, book.ChatPartRequestsEnabled, book.Mode }, JsonOptions);

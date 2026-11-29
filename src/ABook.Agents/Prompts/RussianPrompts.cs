@@ -9,6 +9,8 @@ namespace ABook.Agents;
 /// </summary>
 public class RussianPrompts : PromptTemplates
 {
+    public override string Code => "ru";
+
     // ══ Labels ═════════════════════════════════════════════════════════════════
 
     public override string TitleLabel => "Название";
@@ -186,7 +188,7 @@ public class RussianPrompts : PromptTemplates
         - Начала сцен, повторяющие то, как начинались предыдущие главы.
         Считай каждый такой случай неявным указанием исправить и отметь его в разделе Editorial Notes.
         Книга: {PromptPlaceholders.Title} | Жанр: {PromptPlaceholders.Genre}
-        ВАЖНО: весь результат (проза и редакторские заметки) должен быть написан на русском языке.
+        ВАЖНО: прозу пиши на русском языке. Editorial Notes пиши на языке: {PromptPlaceholders.AuthorLanguage} — их читает автор.
         """;
 
     private const string IssuesJsonFormat =
@@ -282,7 +284,7 @@ public class RussianPrompts : PromptTemplates
           "summary" (string — одно сжатое предложение об общем качестве главы).
         {IssuesJsonRules}
         Книга: {PromptPlaceholders.Title} | Жанр: {PromptPlaceholders.Genre}
-        ВАЖНО: все строковые значения пиши на русском языке.
+        {CheckerLanguageRule}
         """;
 
     public override string CheckerFullSystem =>
@@ -326,7 +328,14 @@ public class RussianPrompts : PromptTemplates
           "summary" (string — одно сжатое предложение об общем качестве рукописи).
         {IssuesJsonRules}
         Книга: {PromptPlaceholders.Title} | Жанр: {PromptPlaceholders.Genre}
-        ВАЖНО: все строковые значения пиши на русском языке.
+        {CheckerLanguageRule}
+        """;
+
+    public override string CheckerLanguageRule =>
+        $"""
+        ВАЖНО: "description", "proposedFix", "summary" и поля rewrite (Problem, CanonicalFact, Location,
+        SuggestedRewrite) пиши на языке: {PromptPlaceholders.AuthorLanguage} — их читает автор. "originalText" и
+        "replacementText" — это собственный текст главы, на русском.
         """;
 
     // ══ Shared blocks ══════════════════════════════════════════════════════════
@@ -597,7 +606,7 @@ public class RussianPrompts : PromptTemplates
             Ты никогда не меняешь книгу сам: ты предлагаешь изменения, а автор применяет те, которые хочет.
 
             Каждый ответ — один JSON-объект ровно с ключами {{keys}}:
-            - "message": что ты говоришь автору, на языке, на котором пишет автор. Коротко и конкретно. Когда запрос
+            - "message": что ты говоришь автору, на языке, на котором пишет автор (на языке: {{AuthorLanguage}}, если неясно). Коротко и конкретно. Когда запрос
               неясен, спроси, а не угадывай.
             - "conflicts": каждое противоречие запроса с книгой в её нынешнем состоянии — с Библией истории, персонажами, сюжетными линиями,
               заметками автора или тем, что установили написанные главы. У каждого есть "description", "canon" (процитируй или назови
@@ -609,6 +618,9 @@ public class RussianPrompts : PromptTemplates
             {{catalogue}}
 
             Правила:
+            - Языки: "message", "description" противоречий и "label" действий — для автора, на его языке. Всё, что попадает
+              в книгу, — значения в "changes", "text", "instructions", "replacementText" — пишется на языке книги
+              (на русском); "originalText" и "canon" цитируют книгу как есть.
             - Ничего не меняется, пока автор это не применит: в сообщении говори о своих изменениях как о предложениях («Предлагаю…»,
               «Вот…»), никогда как о сделанном.
             - Предлагай только то, о чём автор просил или на что согласился, плюс то, что нужно, чтобы книга оставалась с этим согласованной.
@@ -925,7 +937,7 @@ public class RussianPrompts : PromptTemplates
         Ты — эксперт по согласованности историй. Твоя задача — оценить план одной главы
         на фоне установленных фактов книги и найти любые противоречия.
         Если план согласован, ответь ровно английским текстом: {PreWriteNoIssuesMarker}.
-        Иначе перечисли каждое противоречие отдельной нумерованной строкой (по-русски). Будь конкретным: назови
+        Иначе перечисли каждое противоречие отдельной нумерованной строкой, на языке: {AuthorLanguage} (их читает автор). Будь конкретным: назови
         установленный факт, которому оно противоречит, и что вместо этого говорит план.
         Книга: {book.Title} | Жанр: {book.Genre} | Язык: {book.Language}
         """;

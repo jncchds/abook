@@ -162,7 +162,7 @@ public class AuthController : ControllerBase
         return Ok(new { token = newToken });
     }
 
-    private static object UserDto(AppUser u) => new { u.Id, u.Username, DisplayName = u.DisplayName ?? u.Username, u.IsAdmin };
+    private static object UserDto(AppUser u) => new { u.Id, u.Username, DisplayName = u.DisplayName ?? u.Username, u.IsAdmin, u.Language };
 
     private object SessionDto(AppUser user, AccessToken accessToken) => new
     {

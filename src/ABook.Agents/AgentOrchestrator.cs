@@ -613,7 +613,7 @@ public class AgentOrchestrator : IAgentOrchestrator
             {
                 var ancestorRef = Prompts.Current.AncestorReference(await _repo.GetAncestorPlanningContextAsync(bookId, ct));
                 var bkCtx = Prompts.Current.QuestionGatheringUser(book, ancestorRef);
-                var questions = await _questions.GatherQuestionsAsync(bookId, bkCtx, book.Language, ct);
+                var questions = await _questions.GatherQuestionsAsync(bookId, bkCtx, Prompts.Current.AuthorLanguage, ct);
                 roundComplete = questions.Count == 0 || await _questions.AskQuestionsAsync(bookId, questions, ct);
             }
 

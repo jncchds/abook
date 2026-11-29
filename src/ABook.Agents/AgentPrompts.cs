@@ -36,8 +36,14 @@ public static class PromptPlaceholders
     /// <summary>Target number of chapters.</summary>
     public const string ChapterCount = "{CHAPTER_COUNT}";
 
-    /// <summary>Output language (e.g. "English", "French").</summary>
+    /// <summary>The book's language (e.g. "English", "French"): everything that goes into the book is written in it.</summary>
     public const string Language = "{LANGUAGE}";
+
+    /// <summary>
+    /// The author's language (their UI language): what the agents say to the author — findings, notes, questions —
+    /// is written in it. Named in the prompt set's own language.
+    /// </summary>
+    public const string AuthorLanguage = "{AUTHOR_LANGUAGE}";
 
     // ── Story Bible (available once Phase 1 is complete) ──────────────────────
     /// <summary>Setting description from the Story Bible.</summary>
@@ -91,7 +97,9 @@ public static class Prompts
         [SupportedLanguages.German.Code] = new GermanPrompts(),
     };
 
-    private static readonly AsyncLocal<PromptTemplates?> Scope = new();
+    private sealed record PromptScope(PromptTemplates Set, SupportedLanguage Author);
+
+    private static readonly AsyncLocal<PromptScope?> Scope = new();
 
     /// <summary>The set for a book's (free-form) language: its translation when abook has one, otherwise English.</summary>
     public static PromptTemplates For(string? language) =>
@@ -102,17 +110,27 @@ public static class Prompts
         SupportedLanguages.Find(language) is { } l && Sets.ContainsKey(l.Code);
 
     /// <summary>The set in use in this async flow — the run's book language (see <see cref="Use"/>), English outside one.</summary>
-    public static PromptTemplates Current => Scope.Value ?? English;
+    public static PromptTemplates Current => Scope.Value?.Set ?? English;
 
-    /// <summary>Makes the set for <paramref name="language"/> current for this async flow until disposed.</summary>
-    public static IDisposable Use(string? language)
+    /// <summary>The language the agents speak to the author in during this async flow (see <see cref="Use"/>).</summary>
+    public static SupportedLanguage Author => Scope.Value?.Author ?? SupportedLanguages.English;
+
+    /// <summary>The author's language for a book: the owner's UI language, else the book's language when supported, else English.</summary>
+    public static SupportedLanguage AuthorFor(string? bookLanguage, string? authorLanguage) =>
+        SupportedLanguages.Find(authorLanguage) ?? SupportedLanguages.Find(bookLanguage) ?? SupportedLanguages.English;
+
+    /// <summary>
+    /// Makes the set for the book's <paramref name="language"/> current for this async flow until disposed, with the
+    /// author spoken to in <paramref name="authorLanguage"/> (see <see cref="AuthorFor"/>).
+    /// </summary>
+    public static IDisposable Use(string? language, string? authorLanguage = null)
     {
         var previous = Scope.Value;
-        Scope.Value = For(language);
+        Scope.Value = new PromptScope(For(language), AuthorFor(language, authorLanguage));
         return new Restore(previous);
     }
 
-    private sealed class Restore(PromptTemplates? previous) : IDisposable
+    private sealed class Restore(PromptScope? previous) : IDisposable
     {
         public void Dispose() => Scope.Value = previous;
     }
@@ -155,6 +173,14 @@ public static class RagQueries
 /// </summary>
 public class PromptTemplates
 {
+    // ══ Language ═══════════════════════════════════════════════════════════════
+
+    /// <summary>The code of the language this set is written in (a <see cref="SupportedLanguages"/> code).</summary>
+    public virtual string Code => SupportedLanguages.English.Code;
+
+    /// <summary>The author's language (<see cref="Prompts.Author"/>), named in this set's language.</summary>
+    public string AuthorLanguage => Prompts.Author.NameIn(SupportedLanguages.Find(Code));
+
     // ══ Labels shared by the templates ═════════════════════════════════════════
 
     public virtual string TitleLabel => "Title";
@@ -333,7 +359,7 @@ public class PromptTemplates
         - Scene-entry beats that mirror how previous chapters opened.
         Treat each such instance as an implicit fix instruction and note it in the Editorial Notes section.
         Book: {PromptPlaceholders.Title} | Genre: {PromptPlaceholders.Genre}
-        IMPORTANT: The entire output (prose and editorial notes) must be written in {PromptPlaceholders.Language}.
+        IMPORTANT: Write the prose in {PromptPlaceholders.Language}. Write the Editorial Notes in {PromptPlaceholders.AuthorLanguage} — they are read by the author.
         """;
 
     public virtual string CheckerPerChapterSystem =>
@@ -419,7 +445,7 @@ public class PromptTemplates
         When uncertain, include more surrounding context rather than less.
         IMPORTANT: Output ONLY the raw JSON object. No markdown fences, no explanation outside the JSON.
         Book: {PromptPlaceholders.Title} | Genre: {PromptPlaceholders.Genre}
-        IMPORTANT: Write all string values in {PromptPlaceholders.Language}.
+        {CheckerLanguageRule}
         """;
 
     public virtual string CheckerFullSystem =>
@@ -485,7 +511,15 @@ public class PromptTemplates
         When uncertain, include more surrounding context rather than less.
         IMPORTANT: Output ONLY the raw JSON object. No markdown fences, no explanation outside the JSON.
         Book: {PromptPlaceholders.Title} | Genre: {PromptPlaceholders.Genre}
-        IMPORTANT: Write all string values in {PromptPlaceholders.Language}.
+        {CheckerLanguageRule}
+        """;
+
+    /// <summary>Which checker fields are for the author (their language) and which are the chapter's own text.</summary>
+    public virtual string CheckerLanguageRule =>
+        $"""
+        IMPORTANT: Write "description", "proposedFix", "summary" and the rewrite fields (Problem, CanonicalFact, Location,
+        SuggestedRewrite) in {PromptPlaceholders.AuthorLanguage} — they are read by the author. "originalText" and
+        "replacementText" are the chapter's own text, in {PromptPlaceholders.Language}.
         """;
 
     // ══ Shared blocks ══════════════════════════════════════════════════════════
@@ -1096,8 +1130,8 @@ public class PromptTemplates
             You never change the book yourself: you propose changes, and the author applies the ones they want.
 
             Every reply is one JSON object with exactly the keys {{keys}}:
-            - "message": what you say to the author, in the language they write in. Short and concrete. When a request is
-              unclear, ask instead of guessing.
+            - "message": what you say to the author, in the language they write in ({{AuthorLanguage}} when you cannot tell). Short and
+              concrete. When a request is unclear, ask instead of guessing.
             - "conflicts": every way the request contradicts the book as it stands — the Story Bible, characters, plot threads,
               the author's notes, or what written chapters established. Each has "description", "canon" (quote or name the
               fact it contradicts) and "chapter" (its number, or null). Empty when there are none.
@@ -1108,6 +1142,9 @@ public class PromptTemplates
             {{catalogue}}
 
             Rules:
+            - Languages: "message", the conflicts' "description" and the actions' "label" are for the author — in their language.
+              Everything that goes into the book — the values in "changes", "text", "instructions", "replacementText" — is
+              written in the book's language ({{book.Language}}); "originalText" and "canon" quote the book as it is.
             - Nothing changes until the author applies it: in your message, speak of your changes as proposals ("I propose…",
               "Here is…"), never as done.
             - Propose only what the author asked for or agreed to, plus what is needed to keep the book consistent with it.
@@ -1634,7 +1671,7 @@ public class PromptTemplates
         You are a story continuity expert. Your task is to evaluate a single chapter outline
         against the established facts of a book and identify any contradictions.
         If the outline is consistent, respond with exactly the text: {PreWriteNoIssuesMarker}.
-        Otherwise list each contradiction on a numbered line. Be specific: name the
+        Otherwise list each contradiction on a numbered line, in {AuthorLanguage} (the author reads them). Be specific: name the
         established fact it conflicts with and what the outline says instead.
         Book: {book.Title} | Genre: {book.Genre} | Language: {book.Language}
         """;

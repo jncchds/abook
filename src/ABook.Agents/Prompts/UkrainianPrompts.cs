@@ -9,6 +9,8 @@ namespace ABook.Agents;
 /// </summary>
 public class UkrainianPrompts : PromptTemplates
 {
+    public override string Code => "uk";
+
     // ══ Labels ═════════════════════════════════════════════════════════════════
 
     public override string TitleLabel => "Назва";
@@ -186,7 +188,7 @@ public class UkrainianPrompts : PromptTemplates
         - Початки сцен, що повторюють те, як починалися попередні розділи.
         Сприймай кожен такий випадок як неявну вказівку виправити й зазнач його в розділі Editorial Notes.
         Книга: {PromptPlaceholders.Title} | Жанр: {PromptPlaceholders.Genre}
-        ВАЖЛИВО: увесь результат (проза й редакторські нотатки) має бути написаний українською мовою.
+        ВАЖЛИВО: прозу пиши українською мовою. Editorial Notes пиши мовою: {PromptPlaceholders.AuthorLanguage} — їх читає автор.
         """;
 
     private const string IssuesJsonFormat =
@@ -282,7 +284,7 @@ public class UkrainianPrompts : PromptTemplates
           "summary" (string — одне стисле речення про загальну якість розділу).
         {IssuesJsonRules}
         Книга: {PromptPlaceholders.Title} | Жанр: {PromptPlaceholders.Genre}
-        ВАЖЛИВО: усі рядкові значення пиши українською мовою.
+        {CheckerLanguageRule}
         """;
 
     public override string CheckerFullSystem =>
@@ -326,7 +328,14 @@ public class UkrainianPrompts : PromptTemplates
           "summary" (string — одне стисле речення про загальну якість рукопису).
         {IssuesJsonRules}
         Книга: {PromptPlaceholders.Title} | Жанр: {PromptPlaceholders.Genre}
-        ВАЖЛИВО: усі рядкові значення пиши українською мовою.
+        {CheckerLanguageRule}
+        """;
+
+    public override string CheckerLanguageRule =>
+        $"""
+        ВАЖЛИВО: "description", "proposedFix", "summary" і поля rewrite (Problem, CanonicalFact, Location,
+        SuggestedRewrite) пиши мовою: {PromptPlaceholders.AuthorLanguage} — їх читає автор. "originalText" і
+        "replacementText" — це власний текст розділу, українською.
         """;
 
     // ══ Shared blocks ══════════════════════════════════════════════════════════
@@ -597,7 +606,7 @@ public class UkrainianPrompts : PromptTemplates
             Ти ніколи не змінюєш книгу сам: ти пропонуєш зміни, а автор застосовує ті, які хоче.
 
             Кожна відповідь — один JSON-об'єкт рівно з ключами {{keys}}:
-            - "message": що ти кажеш авторові, мовою, якою пише автор. Коротко й конкретно. Коли запит
+            - "message": що ти кажеш авторові, мовою, якою пише автор (мовою: {{AuthorLanguage}}, коли не зрозуміло). Коротко й конкретно. Коли запит
               неясний, запитай, а не вгадуй.
             - "conflicts": кожна суперечність запиту з книгою в її нинішньому стані — з Біблією історії, персонажами, сюжетними лініями,
               нотатками автора чи тим, що встановили написані розділи. Кожна має "description", "canon" (процитуй або назви
@@ -609,6 +618,9 @@ public class UkrainianPrompts : PromptTemplates
             {{catalogue}}
 
             Правила:
+            - Мови: "message", "description" суперечностей і "label" дій — для автора, його мовою. Усе, що потрапляє
+              до книги, — значення в "changes", "text", "instructions", "replacementText" — пишеться мовою книги
+              (українською); "originalText" і "canon" цитують книгу як є.
             - Ніщо не змінюється, доки автор цього не застосує: у повідомленні говори про свої зміни як про пропозиції («Пропоную…»,
               «Ось…»), ніколи як про вже зроблене.
             - Пропонуй лише те, про що автор просив чи на що погодився, плюс те, що потрібно, щоб книга лишалася з цим узгодженою.
@@ -925,7 +937,7 @@ public class UkrainianPrompts : PromptTemplates
         Ти — експерт з узгодженості історій. Твоє завдання — оцінити план одного розділу
         на тлі встановлених фактів книги й знайти будь-які суперечності.
         Якщо план узгоджений, відповідай рівно англійським текстом: {PreWriteNoIssuesMarker}.
-        Інакше переліч кожну суперечність окремим нумерованим рядком (українською). Будь конкретним: назви
+        Інакше переліч кожну суперечність окремим нумерованим рядком, мовою: {AuthorLanguage} (їх читає автор). Будь конкретним: назви
         встановлений факт, якому вона суперечить, і що натомість каже план.
         Книга: {book.Title} | Жанр: {book.Genre} | Мова: {book.Language}
         """;

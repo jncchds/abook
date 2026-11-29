@@ -519,6 +519,7 @@ public abstract class AgentBase
             .Replace(PromptPlaceholders.Genre, book.Genre ?? "")
             .Replace(PromptPlaceholders.Premise, Prompts.Current.Premise(book))
             .Replace(PromptPlaceholders.Language, book.Language ?? "English")
+            .Replace(PromptPlaceholders.AuthorLanguage, Prompts.Current.AuthorLanguage)
             .Replace(PromptPlaceholders.ChapterCount, Prompts.Current.ChapterCount(book));
 
         if (bible is not null)

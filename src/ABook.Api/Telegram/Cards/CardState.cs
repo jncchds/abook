@@ -77,7 +77,9 @@ public sealed record CardField(string Key, string Label, FieldKind Kind = FieldK
 public static class CardFields
 {
     public static readonly string[] Genres = ["Fantasy", "Sci-Fi", "Mystery", "Thriller", "Romance", "Horror", "Literary", "Historical", "Adventure"];
-    public static readonly string[] Languages = ["English", "Russian", "Spanish", "German", "French", "Italian", "Portuguese"];
+    /// <summary>The supported languages (prompts in them) first, then a few others (English prompts).</summary>
+    public static readonly string[] Languages =
+        [.. ABook.Core.Localization.SupportedLanguages.All.Select(l => l.EnglishName), "Spanish", "French", "Italian", "Portuguese"];
     public static readonly string[] Modes = [nameof(BookMode.Autonomous), nameof(BookMode.Interactive)];
     public static readonly string[] OnOff = ["on", "off"];
 

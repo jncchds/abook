@@ -441,7 +441,7 @@ public sealed partial class TelegramCardService(
         if (d.TryGetValue("title", out var title)) book.Title = title;
         if (d.TryGetValue("premise", out var premise)) book.Premise = premise;
         if (d.TryGetValue("genre", out var genre)) book.Genre = genre;
-        if (d.TryGetValue("language", out var language)) book.Language = language;
+        if (d.TryGetValue("language", out var language)) book.Language = ABook.Core.Localization.SupportedLanguages.NormalizeBookLanguage(language);
         if (d.TryGetValue("illustrations", out var ill)) book.IllustrationsEnabled = ill == "on";
         book.Mode = mode;
         book.TargetChapterCount = Math.Max(0, target);
@@ -690,7 +690,7 @@ public sealed partial class TelegramCardService(
         var book = await repo.AddAsync(new Book
         {
             Title = d["title"].Trim(), Premise = d["premise"].Trim(), Genre = d.GetValueOrDefault("genre", ""),
-            Language = d.GetValueOrDefault("language", "English"), Mode = mode,
+            Language = ABook.Core.Localization.SupportedLanguages.NormalizeBookLanguage(d.GetValueOrDefault("language", "English")), Mode = mode,
             TargetChapterCount = mode == BookMode.Autonomous ? chapters : 0, UserId = ctx.Owner.Id,
         });
         await repo.AddMessageAsync(new AgentMessage

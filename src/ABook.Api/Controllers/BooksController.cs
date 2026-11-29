@@ -39,7 +39,7 @@ public class BooksController : ControllerBase
     private async Task<string> DefaultBookLanguageAsync(IUserRepository users)
     {
         var user = CurrentUserId is int id ? await users.GetByIdAsync(id) : null;
-        return (SupportedLanguages.Find(user?.Language) ?? SupportedLanguages.English).EnglishName;
+        return (SupportedLanguages.Find(user?.Language) ?? SupportedLanguages.English).NativeName;
     }
 
     private static string NormalizeGenre(string g) =>
@@ -81,7 +81,7 @@ public class BooksController : ControllerBase
             Premise = req.Premise,
             Genre = NormalizeGenre(req.Genre),
             TargetChapterCount = Math.Max(0, target),
-            Language = baseBook?.Language ?? (string.IsNullOrWhiteSpace(req.Language) ? await DefaultBookLanguageAsync(users) : req.Language.Trim()),
+            Language = baseBook?.Language ?? (string.IsNullOrWhiteSpace(req.Language) ? await DefaultBookLanguageAsync(users) : SupportedLanguages.NormalizeBookLanguage(req.Language)),
             Mode = mode,
             UserId = CurrentUserId
         };
@@ -136,7 +136,7 @@ public class BooksController : ControllerBase
         book.Genre = NormalizeGenre(req.Genre);
         book.TargetChapterCount = Math.Max(0, req.TargetChapterCount);
         book.Status = req.Status;
-        book.Language = req.Language ?? book.Language;
+        book.Language = req.Language is { } lang ? SupportedLanguages.NormalizeBookLanguage(lang) : book.Language;
         book.StoryBibleSystemPrompt = req.StoryBibleSystemPrompt;
         book.CharactersSystemPrompt = req.CharactersSystemPrompt;
         book.PlotThreadsSystemPrompt = req.PlotThreadsSystemPrompt;

@@ -9,6 +9,8 @@ namespace ABook.Agents;
 /// </summary>
 public class GermanPrompts : PromptTemplates
 {
+    public override string Code => "de";
+
     // ══ Labels ═════════════════════════════════════════════════════════════════
 
     public override string TitleLabel => "Titel";
@@ -186,7 +188,7 @@ public class GermanPrompts : PromptTemplates
         - Szeneneinstiege, die spiegeln, wie frühere Kapitel begannen.
         Behandle jeden solchen Fall als implizite Korrekturanweisung und vermerke ihn im Abschnitt Editorial Notes.
         Buch: {PromptPlaceholders.Title} | Genre: {PromptPlaceholders.Genre}
-        WICHTIG: Die gesamte Ausgabe (Prosa und redaktionelle Notizen) muss auf Deutsch geschrieben sein.
+        WICHTIG: Schreibe die Prosa auf Deutsch. Schreibe die Editorial Notes in dieser Sprache: {PromptPlaceholders.AuthorLanguage} — der Autor liest sie.
         """;
 
     private const string IssuesJsonFormat =
@@ -282,7 +284,7 @@ public class GermanPrompts : PromptTemplates
           "summary" (string — ein knapper Satz über die Gesamtqualität des Kapitels).
         {IssuesJsonRules}
         Buch: {PromptPlaceholders.Title} | Genre: {PromptPlaceholders.Genre}
-        WICHTIG: Schreibe alle String-Werte auf Deutsch.
+        {CheckerLanguageRule}
         """;
 
     public override string CheckerFullSystem =>
@@ -326,7 +328,14 @@ public class GermanPrompts : PromptTemplates
           "summary" (string — ein knapper Satz über die Gesamtqualität des Manuskripts).
         {IssuesJsonRules}
         Buch: {PromptPlaceholders.Title} | Genre: {PromptPlaceholders.Genre}
-        WICHTIG: Schreibe alle String-Werte auf Deutsch.
+        {CheckerLanguageRule}
+        """;
+
+    public override string CheckerLanguageRule =>
+        $"""
+        WICHTIG: Schreibe "description", "proposedFix", "summary" und die rewrite-Felder (Problem, CanonicalFact, Location,
+        SuggestedRewrite) in dieser Sprache: {PromptPlaceholders.AuthorLanguage} — der Autor liest sie. "originalText" und
+        "replacementText" sind der eigene Text des Kapitels, auf Deutsch.
         """;
 
     // ══ Shared blocks ══════════════════════════════════════════════════════════
@@ -597,7 +606,7 @@ public class GermanPrompts : PromptTemplates
             Du änderst das Buch nie selbst: Du schlägst Änderungen vor, und der Autor übernimmt die, die er möchte.
 
             Jede Antwort ist ein JSON-Objekt mit genau den Schlüsseln {{keys}}:
-            - "message": was du dem Autor sagst, in der Sprache, in der er schreibt. Kurz und konkret. Ist eine Bitte
+            - "message": was du dem Autor sagst, in der Sprache, in der er schreibt ({{AuthorLanguage}}, wenn das nicht erkennbar ist). Kurz und konkret. Ist eine Bitte
               unklar, frag nach, statt zu raten.
             - "conflicts": jeder Widerspruch der Bitte zum Buch in seinem jetzigen Stand — zur Story-Bibel, zu Figuren, Handlungssträngen,
               den Notizen des Autors oder dem, was geschriebene Kapitel etabliert haben. Jeder hat "description", "canon" (zitiere oder nenne die
@@ -609,6 +618,9 @@ public class GermanPrompts : PromptTemplates
             {{catalogue}}
 
             Regeln:
+            - Sprachen: "message", die "description" der Konflikte und das "label" der Aktionen sind für den Autor — in seiner Sprache.
+              Alles, was ins Buch kommt — die Werte in "changes", "text", "instructions", "replacementText" — wird in der Sprache
+              des Buches geschrieben (auf Deutsch); "originalText" und "canon" zitieren das Buch, wie es ist.
             - Nichts ändert sich, bevor der Autor es übernimmt: Sprich in deiner Nachricht von deinen Änderungen als Vorschlägen („Ich schlage vor…“,
               „Hier ist…“), nie als erledigt.
             - Schlage nur vor, worum der Autor gebeten oder wozu er zugestimmt hat, plus was nötig ist, damit das Buch dazu konsistent bleibt.
@@ -925,7 +937,7 @@ public class GermanPrompts : PromptTemplates
         Du bist Experte für die Kontinuität von Geschichten. Deine Aufgabe ist es, ein einzelnes Kapitel-Exposé
         mit den etablierten Fakten eines Buches abzugleichen und Widersprüche zu finden.
         Ist das Exposé konsistent, antworte mit genau dem englischen Text: {PreWriteNoIssuesMarker}.
-        Andernfalls führe jeden Widerspruch in einer eigenen nummerierten Zeile auf (auf Deutsch). Sei konkret: Nenne die
+        Andernfalls führe jeden Widerspruch in einer eigenen nummerierten Zeile auf, in dieser Sprache: {AuthorLanguage} (der Autor liest sie). Sei konkret: Nenne die
         etablierte Tatsache, der es widerspricht, und was das Exposé stattdessen sagt.
         Buch: {book.Title} | Genre: {book.Genre} | Sprache: {book.Language}
         """;
