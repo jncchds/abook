@@ -1,14 +1,15 @@
-import { useState } from 'react'
+import { useEffect, useState } from 'react'
 import { useNavigate, useParams, useSearchParams } from 'react-router-dom'
 import ReactMarkdown from 'react-markdown'
 import axios from 'axios'
 import { useBookContext } from '../../contexts/BookContext'
-import { updateChapter, clearChapterContent, archiveChapter, restoreChapter, getChapterVersions, getChapterVersion, activateChapterVersion, getChapters, splitChapter } from '../../api'
+import { updateChapter, getChapterVersions, getChapterVersion, activateChapterVersion, getChapters, splitChapter, inBookOrder } from '../../api'
 import type { ChapterVersionMeta, ChapterVersionFull } from '../../api'
 import { chapterStatusColor } from '../../utils/chapterStatus'
 import ChapterContent from '../../components/ChapterContent'
 import IllustrationFigure from '../../components/IllustrationFigure'
-import { WriteChapterButton } from '../../components/WriteButtons'
+import ChapterActions from '../../components/ChapterActions'
+import { useChapterStructure } from '../../hooks/useChapterStructure'
 import { splitParagraphs } from '../../utils/paragraphs'
 
 export default function ChapterView() {
@@ -16,9 +17,9 @@ export default function ChapterView() {
   const navigate = useNavigate()
   const {
     book, setBook, streamBuffer, streamingChapterId, isRunning, canEdit, isWaitingForInput,
-    illustrations, characters, refreshIllustrations, handlePlanIllustrations, handleRenderIllustrations,
-    handleChapterRun,
+    illustrations, characters, refreshIllustrations, handleRenderIllustrations,
   } = useBookContext()
+  const structure = useChapterStructure(true)
 
   const [editingChapter, setEditingChapter] = useState(false)
   const [chapterEditTitle, setChapterEditTitle] = useState('')
@@ -30,7 +31,8 @@ export default function ChapterView() {
   const [previewVersion, setPreviewVersion] = useState<ChapterVersionFull | null>(null)
   const [loadingHistory, setLoadingHistory] = useState(false)
   const [activating, setActivating] = useState(false)
-  // Split form (opened from the Chapters page with ?split=1)
+  // The split form, the editor and the version history open from a link too (?split=1, ?edit=1, ?history=1 — the
+  // Chapters page's menu); the link's flag is dropped once it is used.
   const [searchParams, setSearchParams] = useSearchParams()
   const splitting = searchParams.get('split') === '1'
   const [splitFirstOutline, setSplitFirstOutline] = useState<string | null>(null)
@@ -40,15 +42,39 @@ export default function ChapterView() {
   const [splitError, setSplitError] = useState<string | null>(null)
 
   const chapter = book?.chapters?.find(c => c.id === Number(chapterId))
+  const shownId = chapter?.id
+
+  // The version list loads whenever it is opened (button or ?history=1).
+  useEffect(() => {
+    if (!showHistory || !book || shownId === undefined) return
+    let live = true
+    getChapterVersions(book.id, shownId)
+      .then(r => { if (live) setVersions(r.data) })
+      .finally(() => { if (live) setLoadingHistory(false) })
+    return () => { live = false }
+  }, [showHistory, book?.id, shownId]) // eslint-disable-line react-hooks/exhaustive-deps -- reload per chapter, not per book change
+
+  // ?edit=1 / ?history=1 open the editor or the history once, when the chapter is there.
+  const [openedFromUrl, setOpenedFromUrl] = useState(false)
+  if (!openedFromUrl && chapter && (searchParams.get('edit') === '1' || searchParams.get('history') === '1')) {
+    setOpenedFromUrl(true)
+    if (searchParams.get('history') === '1') { setShowHistory(true); setLoadingHistory(true) }
+    else if (canEdit && !chapter.isArchived) {
+      setChapterEditTitle(chapter.title)
+      setChapterEditOutline(chapter.outline ?? '')
+      setChapterEditContent(chapter.content ?? '')
+      setEditingChapter(true)
+    }
+  }
+  /** Drops ?edit / ?history once what they opened is closed, so a reload doesn't open it again. */
+  const dropUrlFlags = () => {
+    if (searchParams.has('edit') || searchParams.has('history')) setSearchParams({}, { replace: true })
+  }
+
   if (!book) return null
   if (!chapter) return <p className="empty">Chapter not found.</p>
 
   const bookId = book.id
-  // Interactive books run these steps from the book chat instead.
-  const autonomous = book.mode !== 'Interactive'
-  const hasText = !!chapter.content?.trim()
-  // The checker reviews written chapters only (Review or Done).
-  const checkable = hasText && (chapter.status === 'Done' || chapter.status === 'Review')
   const reloadChapters = async () => {
     const r = await getChapters(bookId)
     setBook(prev => prev ? { ...prev, chapters: r.data } : prev)
@@ -82,7 +108,6 @@ export default function ChapterView() {
   }
   const statusColor = chapterStatusColor
   const scenes = illustrations.filter(i => i.kind === 'Scene' && i.chapterId === chapter.id)
-  const unrenderedScenes = scenes.filter(i => i.status !== 'Rendered').length
   const paragraphCount = splitParagraphs(chapter.content).length
 
   const startEditingChapter = () => {
@@ -102,32 +127,19 @@ export default function ChapterView() {
         status: chapter.status as never,
       })
       setBook(prev => prev ? { ...prev, chapters: (prev.chapters ?? []).map(c => c.id === r.data.id ? r.data : c) } : prev)
-      setEditingChapter(false)
+      closeEditor()
     } finally {
       setSavingChapter(false)
     }
   }
 
-  const handleClearChapter = async () => {
-    if (!confirm(`Clear all content for Chapter ${chapter.number}: "${chapter.title}"? This cannot be undone.`)) return
-    const r = await clearChapterContent(bookId, chapter)
-    setBook(prev => prev ? {
-      ...prev,
-      chapters: (prev.chapters ?? []).map(c => c.id === r.data.id ? r.data : c)
-    } : prev)
-  }
-
-  const handleOpenHistory = async () => {
+  const handleOpenHistory = () => {
     setLoadingHistory(true)
-    try {
-      const r = await getChapterVersions(bookId, chapter.id)
-      setVersions(r.data)
-    } finally {
-      setLoadingHistory(false)
-    }
     setShowHistory(true)
     setPreviewVersion(null)
   }
+  const closeHistory = () => { setShowHistory(false); dropUrlFlags() }
+  const closeEditor = () => { setEditingChapter(false); dropUrlFlags() }
 
   const handlePreview = async (versionId: number) => {
     if (previewVersion?.id === versionId) { setPreviewVersion(null); return }
@@ -145,25 +157,13 @@ export default function ChapterView() {
         chapters: (prev.chapters ?? []).map(c => c.id === chapter.id ? r.data.chapter : c)
       } : prev)
       setVersions(prev => prev.map(v => ({ ...v, isActive: v.id === versionId })))
-      setShowHistory(false)
+      closeHistory()
     } finally {
       setActivating(false)
     }
   }
 
-  const handleArchive = async () => {
-    if (!confirm(`Archive Chapter ${chapter.number}: "${chapter.title}"? It keeps its place and can be restored from the Chapters page; the chapters after it are renumbered.`)) return
-    await archiveChapter(bookId, chapter.id)
-    await reloadChapters()   // the chapters after it moved up
-    navigate(`/books/${bookId}/chapters`)
-  }
-
-  const handleRestoreChapter = async () => {
-    await restoreChapter(bookId, chapter.id)
-    await reloadChapters()   // the chapters after it moved down
-  }
-
-  const sortedChapters = (book.chapters ?? []).filter(c => !c.isArchived).sort((a, b) => a.number - b.number)
+  const sortedChapters = inBookOrder(book.chapters ?? []).filter(c => !c.isArchived)
   const currentIdx = sortedChapters.findIndex(c => c.id === chapter.id)
   const prevChapter = currentIdx > 0 ? sortedChapters[currentIdx - 1] : null
   const nextChapter = currentIdx < sortedChapters.length - 1 ? sortedChapters[currentIdx + 1] : null
@@ -173,7 +173,7 @@ export default function ChapterView() {
       <div className="chapter-view">
         <div className="history-panel-header">
           <h3>📜 Chapter {chapter.number} History</h3>
-          <button className="btn-sm btn-ghost" onClick={() => setShowHistory(false)}>✕ Close</button>
+          <button className="btn-sm btn-ghost" onClick={closeHistory}>✕ Close</button>
         </div>
         {loadingHistory && <p className="empty">Loading…</p>}
         {!loadingHistory && versions.length === 0 && <p className="empty">No versions yet.</p>}
@@ -253,57 +253,23 @@ export default function ChapterView() {
           <label>Content<textarea className="chapter-content-editor" rows={20} value={chapterEditContent} onChange={e => setChapterEditContent(e.target.value)} /></label>
           <div className="chapter-edit-actions">
             <button disabled={savingChapter} onClick={handleSaveChapterEdit}>{savingChapter ? 'Saving…' : 'Save'}</button>
-            <button className="btn-ghost" disabled={savingChapter} onClick={() => setEditingChapter(false)}>Cancel</button>
+            <button className="btn-ghost" disabled={savingChapter} onClick={closeEditor}>Cancel</button>
           </div>
         </div>
       ) : (
         <>
           <div className="chapter-header">
             <h2>Chapter {chapter.number}: {chapter.title}</h2>
+            <div className="blc-meta">
+              <span className="status-badge" style={{ background: statusColor(chapter.status) }}>{chapter.status}</span>
+              {chapter.isArchived && <span className="history-source-badge">archived</span>}
+              {!!chapter.content?.trim() && <span className="blc-lang">{chapter.content.trim().split(/\s+/).length.toLocaleString()} words</span>}
+            </div>
+            <ChapterActions chapter={chapter} structure={structure}
+              onEdit={startEditingChapter} onHistory={handleOpenHistory}
+              onArchived={() => navigate(`/books/${bookId}/chapters`)} />
           </div>
-          <div style={{ display: 'flex', gap: '0.5rem', flexWrap: 'wrap', marginBottom: '1rem' }}>
-            {canEdit && (
-              <span className="phase-status-badge" style={{ background: chapter.status === 'Done' ? 'rgba(34,197,94,0.15)' : statusColor(chapter.status) + '22', color: chapter.status === 'Done' ? '#22c55e' : statusColor(chapter.status) }}>{chapter.status}</span>
-            )}
-            {chapter.isArchived && <span className="history-source-badge">archived</span>}
-            <WriteChapterButton chapter={chapter} className="btn-icon" />
-            {autonomous && !isRunning && !chapter.isArchived && hasText && (
-              <button className="btn-icon" onClick={() => handleChapterRun('edit', chapter.id)}
-                title="Have the Editor revise this chapter's prose">🖋 Edit prose</button>
-            )}
-            {autonomous && !isRunning && !chapter.isArchived && checkable && (
-              <button className="btn-icon" onClick={() => handleChapterRun('check', chapter.id)}
-                title="Check this chapter against the Story Bible, characters and the chapters before it; findings arrive in Agent Messages">🔍 Check</button>
-            )}
-            {canEdit && !chapter.isArchived && (
-              <button className="btn-icon" onClick={startEditingChapter} title="Edit chapter title, outline and content">✎ Edit</button>
-            )}
-            <button className="btn-icon" onClick={handleOpenHistory} title="View version history">📜 History</button>
-            {canEdit && !chapter.isArchived && chapter.status !== 'Outlined' && (
-              <button className="btn-clear-chapter" onClick={handleClearChapter} title="Clear chapter content and reset status to Outlined">↺ Clear</button>
-            )}
-            {canEdit && !chapter.isArchived && (
-              <button className="btn-icon" onClick={() => setSearchParams({ split: '1' })} title="Split this chapter in two by its outline">✂ Split</button>
-            )}
-            {canEdit && !chapter.isArchived && (
-              <button className="btn-archive" onClick={handleArchive} title="Archive this chapter">🗄 Archive</button>
-            )}
-            {!isRunning && !chapter.isArchived && chapter.content?.trim() && (
-              <button className="btn-icon" onClick={() => {
-                if (scenes.some(i => !i.imageId) && !confirm('Re-plan this chapter\'s illustrations? Planned ones that were never rendered are replaced.')) return
-                handlePlanIllustrations('Chapter', chapter.id)
-              }} title="Have the LLM plan this chapter's illustrations (prompts and positions)">🎨 Plan illustrations</button>
-            )}
-            {!isRunning && unrenderedScenes > 0 && (
-              <button className="btn-icon" onClick={() => handleRenderIllustrations('Chapter', chapter.id)}
-                title="Render this chapter's illustrations with the image model (unload the LLM first if VRAM is short)">
-                ▶ Render {unrenderedScenes} illustration{unrenderedScenes === 1 ? '' : 's'}
-              </button>
-            )}
-            {chapter.isArchived && (
-              <button className="btn-icon" onClick={handleRestoreChapter} title="Restore this chapter">♻ Restore</button>
-            )}
-          </div>
+          {structure.error && <p className="error-msg" role="alert">{structure.error}</p>}
           {chapter.outline && (
             <div className="outline"><strong>Outline:</strong> {chapter.outline}</div>
           )}

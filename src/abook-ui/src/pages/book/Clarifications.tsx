@@ -6,6 +6,7 @@ import {
 } from '../../api'
 import type { Clarification, ClarificationVersion } from '../../api'
 import PhaseActionBar from '../../components/PhaseActionBar'
+import ActionMenu from '../../components/ActionMenu'
 
 type Draft = { question: string; answer: string }
 
@@ -213,10 +214,12 @@ export default function Clarifications() {
               )}
             </div>
             {editingId !== c.id && (
-              <div className="book-list-card-right">
-                <button className="btn-icon" title="Version History" onClick={() => toggleHistory(c.id)}>📜</button>
-                <button className="btn-icon" title="Edit" onClick={() => startEdit(c)}>✎</button>
-                <button className="btn-archive" title="Archive" disabled={busyId !== null} onClick={() => setArchived(c, true)}>🗄</button>
+              <div className="book-list-card-right item-actions">
+                <button className="btn-sm btn-ghost" title="Edit" onClick={() => startEdit(c)}>✎ Edit</button>
+                <ActionMenu groups={[
+                  [{ label: '📜 Version history', onClick: () => toggleHistory(c.id) }],
+                  [{ label: '🗄 Archive', danger: true, disabled: busyId !== null, onClick: () => setArchived(c, true) }],
+                ]} />
               </div>
             )}
           </div>
@@ -240,9 +243,9 @@ export default function Clarifications() {
                     {c.origin && <p className="message-origin">✈️ {c.origin}</p>}
                     {history(c)}
                   </div>
-                  <div className="book-list-card-right">
-                    <button className="btn-icon" title="Version History" onClick={() => toggleHistory(c.id)}>📜</button>
+                  <div className="book-list-card-right item-actions">
                     <button className="btn-sm" title="Restore" disabled={busyId !== null} onClick={() => setArchived(c, false)}>♻ Restore</button>
+                    <ActionMenu groups={[[{ label: '📜 Version history', onClick: () => toggleHistory(c.id) }]]} />
                   </div>
                 </div>
               ))}

@@ -8,6 +8,7 @@ import {
 import type { PlotThread, PlotThreadVersion, PlotThreadsSnapshotMeta } from '../../api'
 import { parsePlotThreadsStream } from '../../utils/streamParsers'
 import PhaseActionBar from '../../components/PhaseActionBar'
+import ActionMenu from '../../components/ActionMenu'
 
 export default function PlotThreads() {
   const {
@@ -236,13 +237,15 @@ export default function PlotThreads() {
               )}
             </div>
             {editingId !== t.id && (
-              <div className="book-list-card-right">
-                <button className="btn-icon" title="Edit" onClick={() => { setForm({}); setEditingId(t.id); setAddingThread(false) }}>✎</button>
-                <button className="btn-icon" title="Version History" onClick={() => handleOpenItemHistory(t.id)}>📜</button>
-                <button className="btn-archive" title="Archive" onClick={async () => {
-                  await archivePlotThread(bookId, t.id)
-                  setPlotThreads(prev => prev.map(p => p.id === t.id ? { ...p, isArchived: true } : p))
-                }}>🗄</button>
+              <div className="book-list-card-right item-actions">
+                <button className="btn-sm btn-ghost" title="Edit" onClick={() => { setForm({}); setEditingId(t.id); setAddingThread(false) }}>✎ Edit</button>
+                <ActionMenu groups={[
+                  [{ label: '📜 Version history', onClick: () => handleOpenItemHistory(t.id) }],
+                  [{ label: '🗄 Archive', danger: true, title: 'Archive the plot thread (it can be restored)', onClick: async () => {
+                    await archivePlotThread(bookId, t.id)
+                    setPlotThreads(prev => prev.map(p => p.id === t.id ? { ...p, isArchived: true } : p))
+                  } }],
+                ]} />
               </div>
             )}
           </div>
@@ -297,12 +300,12 @@ export default function PlotThreads() {
                       </div>
                     )}
                   </div>
-                  <div className="book-list-card-right">
-                    <button className="btn-icon" title="Version History" onClick={() => handleOpenItemHistory(t.id)}>📜</button>
+                  <div className="book-list-card-right item-actions">
                     <button className="btn-sm" title="Unarchive" onClick={async () => {
                       const r = await unarchivePlotThread(bookId, t.id)
                       setPlotThreads(prev => prev.map(p => p.id === t.id ? r.data : p))
                     }}>♻ Restore</button>
+                    <ActionMenu groups={[[{ label: '📜 Version history', onClick: () => handleOpenItemHistory(t.id) }]]} />
                   </div>
                 </div>
               ))}

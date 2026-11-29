@@ -8,6 +8,7 @@ import {
 import type { CharacterCard, CharacterCardVersion, CharactersSnapshotMeta } from '../../api'
 import { parseCharactersStream } from '../../utils/streamParsers'
 import PhaseActionBar from '../../components/PhaseActionBar'
+import ActionMenu from '../../components/ActionMenu'
 import CharacterVisualPanel from '../../components/CharacterVisualPanel'
 
 export default function Characters() {
@@ -265,13 +266,15 @@ export default function Characters() {
               )}
             </div>
             {editingCharId !== ch.id && (
-              <div className="book-list-card-right">
-                <button className="btn-icon" title="Edit" onClick={() => { setCharForm({}); setEditingCharId(ch.id); setAddingChar(false) }}>✎</button>
-                <button className="btn-icon" title="Version History" onClick={() => handleOpenItemHistory(ch.id)}>📜</button>
-                <button className="btn-archive" title="Archive" onClick={async () => {
-                  await archiveCharacter(bookId, ch.id)
-                  setCharacters(prev => prev.map(c => c.id === ch.id ? { ...c, isArchived: true } : c))
-                }}>🗄</button>
+              <div className="book-list-card-right item-actions">
+                <button className="btn-sm btn-ghost" title="Edit" onClick={() => { setCharForm({}); setEditingCharId(ch.id); setAddingChar(false) }}>✎ Edit</button>
+                <ActionMenu groups={[
+                  [{ label: '📜 Version history', onClick: () => handleOpenItemHistory(ch.id) }],
+                  [{ label: '🗄 Archive', danger: true, title: 'Archive the character (it can be restored)', onClick: async () => {
+                    await archiveCharacter(bookId, ch.id)
+                    setCharacters(prev => prev.map(c => c.id === ch.id ? { ...c, isArchived: true } : c))
+                  } }],
+                ]} />
               </div>
             )}
           </div>
@@ -324,12 +327,12 @@ export default function Characters() {
                       </div>
                     )}
                   </div>
-                  <div className="book-list-card-right">
-                    <button className="btn-icon" title="Version History" onClick={() => handleOpenItemHistory(ch.id)}>📜</button>
+                  <div className="book-list-card-right item-actions">
                     <button className="btn-sm" title="Unarchive" onClick={async () => {
                       const r = await unarchiveCharacter(bookId, ch.id)
                       setCharacters(prev => prev.map(c => c.id === ch.id ? r.data : c))
                     }}>♻ Restore</button>
+                    <ActionMenu groups={[[{ label: '📜 Version history', onClick: () => handleOpenItemHistory(ch.id) }]]} />
                   </div>
                 </div>
               ))}
