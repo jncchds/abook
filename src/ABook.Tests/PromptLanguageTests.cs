@@ -1,0 +1,96 @@
+using System.Reflection;
+using ABook.Agents;
+using ABook.Core.Localization;
+using ABook.Core.Models;
+
+namespace ABook.Tests;
+
+public class PromptLanguageTests
+{
+    [Theory]
+    [InlineData("English", "en")]
+    [InlineData("ukrainian", "uk")]
+    [InlineData("Українська", "uk")]
+    [InlineData("ua", "uk")]
+    [InlineData("Русский", "ru")]
+    [InlineData(" polski ", "pl")]
+    [InlineData("Deutsch", "de")]
+    [InlineData("німецька", "de")]
+    public void Find_KnowsCodesNamesAndAliases(string input, string code) =>
+        Assert.Equal(code, SupportedLanguages.Find(input)?.Code);
+
+    [Theory]
+    [InlineData("French")]
+    [InlineData("")]
+    [InlineData(null)]
+    public void Find_UnsupportedIsNull(string? input) => Assert.Null(SupportedLanguages.Find(input));
+
+    [Fact]
+    public void For_UnsupportedLanguageFallsBackToEnglish()
+    {
+        Assert.Same(Prompts.English, Prompts.For("French"));
+        Assert.False(Prompts.IsTranslated("French"));
+        Assert.IsType<GermanPrompts>(Prompts.For("Deutsch"));
+    }
+
+    [Fact]
+    public void Use_ScopesTheCurrentSet()
+    {
+        Assert.Same(Prompts.English, Prompts.Current);
+        using (Prompts.Use("Polish"))
+            Assert.IsType<PolishPrompts>(Prompts.Current);
+        Assert.Same(Prompts.English, Prompts.Current);
+    }
+
+    [Fact]
+    public void EverySupportedLanguageHasAPromptSet() =>
+        Assert.All(SupportedLanguages.All, l => Assert.True(Prompts.IsTranslated(l.Code), l.EnglishName));
+
+    /// <summary>A translation must override every text member, or part of its prompts would silently stay English.</summary>
+    [Theory]
+    [InlineData(typeof(UkrainianPrompts))]
+    [InlineData(typeof(RussianPrompts))]
+    [InlineData(typeof(PolishPrompts))]
+    [InlineData(typeof(GermanPrompts))]
+    public void TranslationOverridesEveryTextMember(Type set)
+    {
+        const BindingFlags flags = BindingFlags.Instance | BindingFlags.Public | BindingFlags.NonPublic | BindingFlags.DeclaredOnly;
+        var virtuals = typeof(PromptTemplates).GetMethods(flags)
+            .Where(m => m.IsVirtual && !m.IsFinal && m.DeclaringType == typeof(PromptTemplates))
+            .Select(Signature).ToHashSet();
+        var overridden = set.GetMethods(flags).Where(m => m.GetBaseDefinition().DeclaringType == typeof(PromptTemplates))
+            .Select(Signature).ToHashSet();
+        Assert.Empty(virtuals.Except(overridden).Order());
+    }
+
+    private static string Signature(MethodInfo m) =>
+        $"{m.Name}({string.Join(",", m.GetParameters().Select(p => p.ParameterType.Name))})";
+
+    [Theory]
+    [InlineData("Ukrainian", "українською")]
+    [InlineData("Russian", "на русском")]
+    [InlineData("Polish", "po polsku")]
+    [InlineData("German", "auf Deutsch")]
+    public void DefaultWriterPromptNamesTheLanguage(string language, string phrase)
+    {
+        using var _ = Prompts.Use(language);
+        Assert.Contains(phrase, DefaultPrompts.Writer);
+    }
+
+    [Fact]
+    public void TranslationsKeepParsedMarkersEnglish()
+    {
+        var book = new Book { Title = "T", Genre = "G", Language = "Russian" };
+        var ru = Prompts.For("Russian");
+        Assert.Contains(PromptTemplates.PreWriteNoIssuesMarker, ru.PreWriteDetectSystem(book));
+        Assert.Contains("None", ru.QuestionGatheringSystem("Russian"));
+        Assert.Contains("## Editorial Notes", ru.EditorSystem);
+    }
+
+    [Fact]
+    public void HeadingStripperKnowsTheLocalChapterWord()
+    {
+        using var _ = Prompts.Use("Ukrainian");
+        Assert.Equal("Текст.", AgentBase.StripLeadingChapterHeading("## Розділ 3\n\nТекст.", 3, "Буря"));
+    }
+}

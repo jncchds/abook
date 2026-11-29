@@ -1372,7 +1372,8 @@ public class PromptTemplates
     }
 
     public virtual string ProposedLabel => "Proposed";
-    public virtual string ProposalStatus(string status) => status.ToLowerInvariant();
+    /// <summary>A proposal's status as the prompts name it — the status keyword itself ("pending", "applied"), in every language.</summary>
+    public static string ProposalStatus(string status) => status.ToLowerInvariant();
 
     /// <summary>A resent assistant turn: what it said and what became of what it proposed — never the proposals' content.</summary>
     public string BookChatPastReply(string message, IEnumerable<(string Label, string Status)> proposals)
