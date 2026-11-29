@@ -1,6 +1,6 @@
 # Release Notes
 
-## v0.5.10 — 2026-11-29
+## v0.6.0 — 2026-11-29
 
 - feat(ui): **one chapter menu everywhere** — every chapter card on the Chapters page and the chapter page show the same actions: ✍️ Write / Rewrite on screen, and a **⋯** menu with 🖋 Edit prose, 🔍 Check, ⋔ Break down, 🎨 Plan / ▶ Render illustrations, ✎ Edit text and outline, 📜 Version history, ✂ Split in two, ↑ / ↓ Move, ＋ New section after, ＋ Chapter in this section, ↺ Clear text and 🗄 Archive. Before, the chapter page had no moves, inserts or breakdown, and the Chapters page had no Edit prose, history or illustrations. Sections of several chapters get ✍️ Write section plus a ⋯ menu (Check section, Edit the section plan, moves, Archive); the start-of-book insert moved into the ⋯ next to **+ Add**. Clearing asks the same question on both pages
 - feat(ui): **planning pages put their buttons on the title's line** — Chapters, Characters, Plot Threads, Clarifications and Story Bible no longer have a separate row for Complete / Reopen / History / Clear under the title: they sit next to + Add and wrap under the title only when the screen is too narrow
