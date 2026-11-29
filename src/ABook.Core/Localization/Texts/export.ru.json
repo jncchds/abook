@@ -1,0 +1,18 @@
+{
+  "export": {
+    "chapter": "Глава {n}",
+    "contents": "Содержание",
+    "setting": "Мир:",
+    "tone": "Тон:",
+    "theme": "Тема",
+    "size": "Размер",
+    "smaller": "Уменьшить шрифт",
+    "larger": "Увеличить шрифт",
+    "light": "Светлая",
+    "dark": "Тёмная",
+    "contrast": "Контрастная",
+    "sepia": "Сепия",
+    "solarized": "Solarized",
+    "retro": "Ретро"
+  }
+}

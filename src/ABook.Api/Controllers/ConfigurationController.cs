@@ -54,9 +54,9 @@ public class ConfigurationController : ControllerBase
     public async Task<IActionResult> ImageHealth(
         [FromBody] ImageHealthRequest req, [FromServices] IImageGeneratorFactory factory, CancellationToken ct)
     {
-        if (string.IsNullOrWhiteSpace(req.Endpoint)) return BadRequest(new { message = "Endpoint is required." });
+        if (string.IsNullOrWhiteSpace(req.Endpoint)) return BadRequest(new { message = Texts.T("api.endpointRequired") });
         if (!Uri.TryCreate(req.Endpoint, UriKind.Absolute, out var uri) || (uri.Scheme != "http" && uri.Scheme != "https"))
-            return BadRequest(new { message = "Endpoint must be an http(s) URL." });
+            return BadRequest(new { message = Texts.T("api.endpointHttp") });
         try
         {
             var health = await factory.Create(req.Provider).CheckHealthAsync(

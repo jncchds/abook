@@ -1,0 +1,42 @@
+{
+  "rewind": {
+    "beforeMessage": "Vor deiner Nachricht „{text}“",
+    "afterReply": "Nach der Antwort „{text}“",
+    "afterVersion": "Nach Kapitel {n} v{version}",
+    "afterVersionBy": "Nach Kapitel {n} v{version} ({by})",
+    "afterRewind": "Nach dem Zurückspulen",
+    "before": "Vor dem Start: {what}",
+    "after": {
+      "Completed": "Nach dem Ende: {what}",
+      "Failed": "Nach dem Fehler: {what}",
+      "Cancelled": "Nach dem Anhalten: {what}",
+      "Ended": "Nach dem Ende: {what}"
+    },
+    "run": {
+      "workflow": "Workflow",
+      "plan": "Planung",
+      "write": "Schreiben",
+      "edit": "Lektorat",
+      "continuity": "Kontinuitätsprüfung",
+      "illustrate-plan": "Illustrationsplanung",
+      "illustrate": "Illustrieren",
+      "chat": "Buch-Chat-Antwort",
+      "chat-apply": "Übernehmen von Änderungen",
+      "chat-undo": "Rückgängigmachen"
+    },
+    "label": {
+      "book": "Das Buch (Prämisse, Titel, Planungsfortschritt, Chat-Gedächtnis)",
+      "bible": "Story-Bibel",
+      "chapter": "Kapitel {n}",
+      "chapterTitled": "Kapitel {n}: {title}",
+      "section": "Teil {n}",
+      "sectionTitled": "Teil {n}: {title}",
+      "character": "Figur {name}",
+      "thread": "Handlungsstrang {name}",
+      "clarification": "Klarstellung „{text}“",
+      "proposal": "Buch-Chat-Vorschlag „{text}“"
+    },
+    "interrupted": "Durch einen Serverneustart unterbrochen.",
+    "rewoundProposal": "Zurückgespult — entstand nach dem Moment, auf den das Buch zurückgespult wurde."
+  }
+}

@@ -27,6 +27,7 @@ public class BookExportService
         var bible    = await _repo.GetStoryBibleAsync(bookId);
         var safeName = SafeFilename(book.Title);
 
+        // The metadata document is for the author (the caller's text language); the book itself is in its own language.
         if (format.Equals("metadata", StringComparison.OrdinalIgnoreCase))
             return (
                 Encoding.UTF8.GetBytes(MetadataExport.Generate(await LoadMetadataAsync(book, bible))),
@@ -34,6 +35,7 @@ public class BookExportService
                 $"{safeName}-metadata.html");
 
         var art = await LoadArtAsync(book);
+        using var texts = Texts.Use(SupportedLanguages.Find(book.Language));
         return format.ToLowerInvariant() switch
         {
             "fb2"  => (Encoding.UTF8.GetBytes(GenerateFb2(book, bible, art)),
@@ -58,6 +60,7 @@ public class BookExportService
             ?? throw new KeyNotFoundException($"Book {bookId} not found.");
         var chapter = book.Chapters.FirstOrDefault(c => c.Id == chapterId)
             ?? throw new KeyNotFoundException($"Chapter {chapterId} not found.");
+        using var texts = Texts.Use(SupportedLanguages.Find(book.Language));
 
         // A detached copy holding only this chapter: the loaded book is tracked, and changing its chapter
         // collection would read to EF as removing the other chapters.
@@ -65,8 +68,8 @@ public class BookExportService
         {
             Id = book.Id,
             Title = chapter.Title.Length > 0
-                ? $"{book.Title} — Chapter {chapter.Number}: {chapter.Title}"
-                : $"{book.Title} — Chapter {chapter.Number}",
+                ? $"{book.Title} — {ChapterHeading(chapter.Number)}: {chapter.Title}"
+                : $"{book.Title} — {ChapterHeading(chapter.Number)}",
             Premise = book.Premise,
             Genre = book.Genre,
             Language = book.Language,
@@ -86,6 +89,9 @@ public class BookExportService
             _      => (Encoding.UTF8.GetBytes(GenerateHtml(single, art)), "text/html; charset=utf-8", $"{name}.html"),
         };
     }
+
+    /// <summary>"Chapter 3" in the book's language (exports run in its text scope).</summary>
+    private static string ChapterHeading(int number) => Texts.T("export.chapter", new { n = number.ToString() });
 
     // ── Metadata ──────────────────────────────────────────────────────────────
 
@@ -317,7 +323,7 @@ public class BookExportService
             var suffix = c.Title.Length > 0 ? $": {EscHtml(c.Title)}" : "";
             var part = parts.TryGetValue(c.Id, out var p)
                 ? $"        <li class=\"toc-part\"><a href=\"#part-{p.Number}\"><strong>{EscHtml(p.Heading)}</strong></a></li>\n" : "";
-            return part + $"        <li><a href=\"#chapter-{c.Number}\">Chapter {c.Number}{suffix}</a></li>";
+            return part + $"        <li><a href=\"#chapter-{c.Number}\">{ChapterHeading(c.Number)}{suffix}</a></li>";
         }));
 
         var chapHtml = string.Concat(chapters.Select(c =>
@@ -326,18 +332,18 @@ public class BookExportService
             var part = parts.TryGetValue(c.Id, out var p)
                 ? $"\n<h1 id=\"part-{p.Number}\" class=\"part\">{EscHtml(p.Heading)}</h1>\n" : "";
             return part + $"\n<section id=\"chapter-{c.Number}\" class=\"chapter\">\n" +
-                   $"  <h2>Chapter {c.Number}{suffix}</h2>\n" +
+                   $"  <h2>{ChapterHeading(c.Number)}{suffix}</h2>\n" +
                    $"  {MarkdownToHtml(c.Content, art.FiguresFor(c.Id, HtmlFigure))}\n</section>\n";
         }));
 
         var presets = new (string bg, string fg, string border, string name)[]
         {
-            ("#ffffff", "#1a1a1a", "#aaaaaa", "Light"),
-            ("#1c1c1e", "#e8e8e8", "#e8e8e8", "Dark"),
-            ("#000000", "#ffff00", "#ffff00", "Hi-Contrast"),
-            ("#f4ecd8", "#5c4a1e", "#5c4a1e", "Sepia"),
-            ("#002b36", "#93a1a1", "#93a1a1", "Solarized"),
-            ("#0d0d0d", "#00e676", "#00e676", "Retro"),
+            ("#ffffff", "#1a1a1a", "#aaaaaa", Texts.T("export.light")),
+            ("#1c1c1e", "#e8e8e8", "#e8e8e8", Texts.T("export.dark")),
+            ("#000000", "#ffff00", "#ffff00", Texts.T("export.contrast")),
+            ("#f4ecd8", "#5c4a1e", "#5c4a1e", Texts.T("export.sepia")),
+            ("#002b36", "#93a1a1", "#93a1a1", Texts.T("export.solarized")),
+            ("#0d0d0d", "#00e676", "#00e676", Texts.T("export.retro")),
         };
         var presetBtns = string.Join("\n    ", presets.Select((p, i) =>
             $"<button class=\"preset-btn\" data-index=\"{i}\" " +
@@ -355,20 +361,20 @@ public class BookExportService
         sb.Append($"  <title>{EscHtml(book.Title)}</title>\n");
         sb.Append("  <style>"); sb.Append(HtmlCss); sb.Append("\n  </style>\n</head>\n<body>\n");
         sb.Append("  <div id=\"toolbar\">\n");
-        sb.Append("    <span class=\"toolbar-label\">Theme</span>\n");
+        sb.Append($"    <span class=\"toolbar-label\">{Texts.T("export.theme")}</span>\n");
         sb.Append($"    {presetBtns}\n");
         sb.Append("    <div class=\"toolbar-sep\"></div>\n");
-        sb.Append("    <span class=\"toolbar-label\">Size</span>\n");
-        sb.Append("    <button class=\"size-btn\" id=\"font-smaller\" title=\"Decrease font size\">A\u2212</button>\n");
+        sb.Append($"    <span class=\"toolbar-label\">{Texts.T("export.size")}</span>\n");
+        sb.Append($"    <button class=\"size-btn\" id=\"font-smaller\" title=\"{Texts.T("export.smaller")}\">A\u2212</button>\n");
         sb.Append("    <span id=\"font-size-label\">18</span>\n");
-        sb.Append("    <button class=\"size-btn\" id=\"font-larger\" title=\"Increase font size\">A+</button>\n");
+        sb.Append($"    <button class=\"size-btn\" id=\"font-larger\" title=\"{Texts.T("export.larger")}\">A+</button>\n");
         sb.Append("  </div>\n  <main>\n");
         sb.Append("    <header class=\"book-header\">\n");
         sb.Append($"      <h1>{EscHtml(book.Title)}</h1>\n");
         sb.Append($"      <p class=\"meta\">{genreMeta}</p>\n");
         if (art.Cover is { } cover)
             sb.Append($"      <figure class=\"illustration cover\"><img src=\"{cover.DataUri}\" alt=\"{EscHtml(book.Title)}\"></figure>\n");
-        sb.Append("    </header>\n    <nav id=\"toc\">\n      <h2>Contents</h2>\n      <ol>\n");
+        sb.Append($"    </header>\n    <nav id=\"toc\">\n      <h2>{Texts.T("export.contents")}</h2>\n      <ol>\n");
         sb.Append(toc);
         sb.Append("\n      </ol>\n    </nav>\n");
         sb.Append(chapHtml);
@@ -399,9 +405,9 @@ public class BookExportService
         if (!string.IsNullOrWhiteSpace(book.Premise))
             annotParts.Add(EscXml(book.Premise));
         if (!string.IsNullOrWhiteSpace(bible?.SettingDescription))
-            annotParts.Add("Setting: " + EscXml(bible!.SettingDescription));
+            annotParts.Add(Texts.T("export.setting") + " " + EscXml(bible!.SettingDescription));
         if (!string.IsNullOrWhiteSpace(bible?.ToneAndStyle))
-            annotParts.Add("Tone: " + EscXml(bible!.ToneAndStyle));
+            annotParts.Add(Texts.T("export.tone") + " " + EscXml(bible!.ToneAndStyle));
         var annotXml = annotParts.Count > 0
             ? "<annotation>" + string.Concat(annotParts.Select(p => $"<p>{p}</p>")) + "</annotation>"
             : "";
@@ -427,7 +433,7 @@ public class BookExportService
             }
             var suffix = c.Title.Length > 0 ? ": " + EscXml(c.Title) : "";
             sectionsSb.Append($"\n  <section id=\"chapter-{c.Number}\">\n" +
-                              $"    <title><p>Chapter {c.Number}{suffix}</p></title>\n" +
+                              $"    <title><p>{ChapterHeading(c.Number)}{suffix}</p></title>\n" +
                               $"    {MarkdownToFb2(c.Content, art.FiguresFor(c.Id, Fb2Figure))}\n  </section>");
         }
         if (inPart) sectionsSb.Append("\n  </section>");
@@ -543,7 +549,7 @@ public class BookExportService
                 spineItems.Add($"<itemref idref=\"p{p.Number}\"/>");
             }
             var suffix  = c.Title.Length > 0 ? ": " + EscHtml(c.Title) : "";
-            var heading = $"Chapter {c.Number}{suffix}";
+            var heading = $"{ChapterHeading(c.Number)}{suffix}";
             var xhtml   =
                 "<?xml version=\"1.0\" encoding=\"UTF-8\"?>" +
                 "<!DOCTYPE html>" +
@@ -561,14 +567,14 @@ public class BookExportService
             var suffix = c.Title.Length > 0 ? ": " + EscHtml(c.Title) : "";
             var part = parts.TryGetValue(c.Id, out var p)
                 ? $"<li><a href=\"part-{p.Number}.xhtml\">{EscHtml(p.Heading)}</a></li>" : "";
-            return part + $"<li><a href=\"chapter-{c.Number}.xhtml\">Chapter {c.Number}{suffix}</a></li>";
+            return part + $"<li><a href=\"chapter-{c.Number}.xhtml\">{ChapterHeading(c.Number)}{suffix}</a></li>";
         }));
         var nav =
             "<?xml version=\"1.0\" encoding=\"UTF-8\"?>" +
             "<!DOCTYPE html>" +
             "<html xmlns=\"http://www.w3.org/1999/xhtml\" xmlns:epub=\"http://www.idpf.org/2007/ops\">" +
             $"<head><meta charset=\"UTF-8\"/><title>{EscHtml(book.Title)}</title></head>" +
-            $"<body><nav epub:type=\"toc\"><h1>Contents</h1><ol>{navItems}</ol></nav></body></html>";
+            $"<body><nav epub:type=\"toc\"><h1>{Texts.T("export.contents")}</h1><ol>{navItems}</ol></nav></body></html>";
 
         var opf =
             "<?xml version=\"1.0\" encoding=\"UTF-8\"?>" +

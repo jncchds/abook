@@ -117,9 +117,10 @@ public sealed class TelegramApi
             new { offset, timeout = timeoutSeconds, allowed_updates = allowedUpdates }, ct,
             TimeSpan.FromSeconds(timeoutSeconds + 15));
 
-    public Task<bool> SetMyCommandsAsync(IEnumerable<(string Command, string Description)> commands, CancellationToken ct = default) =>
+    /// <summary>The command menu; <paramref name="languageCode"/> = for users with that Telegram language (null = everyone else).</summary>
+    public Task<bool> SetMyCommandsAsync(IEnumerable<(string Command, string Description)> commands, string? languageCode = null, CancellationToken ct = default) =>
         CallAsync<bool>("setMyCommands",
-            new { commands = commands.Select(c => new { command = c.Command, description = c.Description }).ToList() }, ct);
+            new { commands = commands.Select(c => new { command = c.Command, description = c.Description }).ToList(), language_code = languageCode }, ct);
 
     // ── Messages ──────────────────────────────────────────────────────────────
 

@@ -1,0 +1,42 @@
+{
+  "rewind": {
+    "beforeMessage": "Przed twoją wiadomością „{text}”",
+    "afterReply": "Po odpowiedzi „{text}”",
+    "afterVersion": "Po rozdziale {n} v{version}",
+    "afterVersionBy": "Po rozdziale {n} v{version} ({by})",
+    "afterRewind": "Po cofnięciu",
+    "before": "Przed rozpoczęciem: {what}",
+    "after": {
+      "Completed": "Po ukończeniu: {what}",
+      "Failed": "Po błędzie: {what}",
+      "Cancelled": "Po zatrzymaniu: {what}",
+      "Ended": "Po zakończeniu: {what}"
+    },
+    "run": {
+      "workflow": "proces",
+      "plan": "planowanie",
+      "write": "pisanie",
+      "edit": "redakcja",
+      "continuity": "kontrola spójności",
+      "illustrate-plan": "planowanie ilustracji",
+      "illustrate": "ilustrowanie",
+      "chat": "odpowiedź czatu książki",
+      "chat-apply": "stosowanie zmian",
+      "chat-undo": "cofnięcie"
+    },
+    "label": {
+      "book": "Książka (założenie fabuły, tytuł, postęp planowania, pamięć czatu)",
+      "bible": "Biblia historii",
+      "chapter": "Rozdział {n}",
+      "chapterTitled": "Rozdział {n}: {title}",
+      "section": "Część {n}",
+      "sectionTitled": "Część {n}: {title}",
+      "character": "Postać {name}",
+      "thread": "Wątek fabularny {name}",
+      "clarification": "Doprecyzowanie „{text}”",
+      "proposal": "Propozycja czatu książki „{text}”"
+    },
+    "interrupted": "Przerwane przez restart serwera.",
+    "rewoundProposal": "Cofnięte — powstało po chwili, do której cofnięto książkę."
+  }
+}

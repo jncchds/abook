@@ -1,0 +1,204 @@
+{
+  "tgfmt": {
+    "level": {
+      "Read": "читати: стан, сповіщення й файли",
+      "Participate": "брати участь: також відповідати на питання, експортувати, додавати нотатки, писати в чаті книги й застосовувати його пропозиції",
+      "Control": "керувати: також запускати, продовжувати й зупиняти запуски, робити відкат і від'єднувати"
+    },
+    "row": {
+      "book": "Книга",
+      "chapters": "Розділи",
+      "status": "Стан",
+      "step": "Крок",
+      "written": "Написано",
+      "questions": "Питання",
+      "tokens": "Токени"
+    },
+    "interactive": "💬 Інтерактивна",
+    "autonomous": "🤖 Автономна",
+    "chaptersDone": "готово {done}/{total} розділів",
+    "idle": "⚪️ Очікує",
+    "state": {
+      "Running": "Виконується",
+      "WaitingForInput": "Чекає відповідей",
+      "Done": "Завершено",
+      "Failed": "Помилка",
+      "Cancelled": "Зупинено"
+    },
+    "chapter": "Розділ {n}",
+    "wordsSoFar": {
+      "one": "✍️ поки ~{count} слово",
+      "few": "✍️ поки ~{count} слова",
+      "many": "✍️ поки ~{count} слів",
+      "other": "✍️ поки ~{count} слова"
+    },
+    "toAnswer": "❓ чекає відповіді: {count} — відповідайте на повідомлення з питаннями",
+    "tokensInOut": "{in} вхід · {out} вихід",
+    "updated": "🕒 Оновлено {time}",
+    "stop": "⏹ Зупинити",
+    "startBook": "▶️ Почати книгу",
+    "planOnly": "🗂 Лише спланувати",
+    "continue": "⏩ Продовжити",
+    "planRest": "▶️ Спланувати й написати решту",
+    "lockBible": "🔒 Заблокувати біблію й писати",
+    "writeChapter": "✍️ Написати розділ {n}: {title}",
+    "refresh": "🔄 Оновити",
+    "export": "📦 Експорт",
+    "role": {
+      "Planner": "Планувальник",
+      "Writer": "Письменник",
+      "Editor": "Редактор",
+      "StoryBibleAgent": "Біблія історії",
+      "CharactersAgent": "Персонажі",
+      "PlotThreadsAgent": "Сюжетні лінії",
+      "ChaptersAgent": "Плани розділів",
+      "ContinuityChecker": "Перевірник",
+      "IllustrationPlanner": "Планувальник ілюстрацій",
+      "BookChat": "Чат книги",
+      "Embedder": "Індексатор",
+      "Illustrator": "Ілюстратор",
+      "ChapterSummarizer": "Підсумки",
+      "Rewind": "Відкат",
+      "SectionChat": "Чат частини",
+      "WorkflowStep": "Процес"
+    },
+    "rewindTitle": "⏪ Відкотити книгу до {moment}?",
+    "hiddenMessages": {
+      "one": "приховано {count} повідомлення чату",
+      "few": "приховано {count} повідомлення чату",
+      "many": "приховано {count} повідомлень чату",
+      "other": "приховано {count} повідомлення чату"
+    },
+    "allChanges": "Усі зміни ({count})",
+    "andMore": "… і ще {count}",
+    "rewindFooter": "Кожна частина отримує тодішній стан як нову версію — усе, що між ними, лишається в її історії. Пізніші повідомлення чату книги приховуються назавжди.",
+    "kind": {
+      "Restore": "відновлено",
+      "Archive": "заархівовано",
+      "Recreate": "повернуто"
+    },
+    "group": "{count} {what} — {kind}",
+    "types": {
+      "Book": {
+        "one": "поля книги",
+        "few": "поля книги",
+        "many": "поля книги",
+        "other": "поля книги"
+      },
+      "Chapter": {
+        "one": "розділ",
+        "few": "розділи",
+        "many": "розділів",
+        "other": "розділу"
+      },
+      "Section": {
+        "one": "частина",
+        "few": "частини",
+        "many": "частин",
+        "other": "частини"
+      },
+      "StoryBible": {
+        "one": "Біблія історії",
+        "few": "Біблія історії",
+        "many": "Біблія історії",
+        "other": "Біблія історії"
+      },
+      "CharacterCard": {
+        "one": "персонаж",
+        "few": "персонажі",
+        "many": "персонажів",
+        "other": "персонажа"
+      },
+      "PlotThread": {
+        "one": "сюжетна лінія",
+        "few": "сюжетні лінії",
+        "many": "сюжетних ліній",
+        "other": "сюжетної лінії"
+      },
+      "Clarification": {
+        "one": "уточнення",
+        "few": "уточнення",
+        "many": "уточнень",
+        "other": "уточнення"
+      },
+      "ChatProposal": {
+        "one": "пропозиція чату",
+        "few": "пропозиції чату",
+        "many": "пропозицій чату",
+        "other": "пропозиції чату"
+      }
+    },
+    "suggestedChanges": "🛠 Запропоновані зміни",
+    "option": "варіант {g}",
+    "details": "деталі",
+    "typeLabel": {
+      "update_premise": "Задум",
+      "update_story_bible": "Біблія історії",
+      "upsert_character": "Персонаж",
+      "archive_character": "Персонаж",
+      "upsert_plot_thread": "Сюжетна лінія",
+      "archive_plot_thread": "Сюжетна лінія",
+      "add_section": "Нова частина",
+      "update_section_plan": "План частини",
+      "move_section": "Перемістити частину",
+      "archive_section": "Прибрати частину",
+      "add_chapter": "Новий розділ",
+      "update_chapter_outline": "План",
+      "archive_chapter": "Прибрати розділ",
+      "move_chapter": "Перемістити розділ",
+      "write_chapter": "Написати",
+      "write_section": "Написати частину",
+      "revise_chapter": "Переглянути",
+      "patch_chapter": "Виправити уривок",
+      "add_note": "Нотатка",
+      "update_note": "Нотатка",
+      "archive_note": "Прибрати нотатку",
+      "set_part_requests": "Налаштування",
+      "check_outline": "Перевірка плану",
+      "check_chapter": "Перевірка узгодженості",
+      "summarize_chapter": "Підсумок",
+      "break_down_section": "Поділ"
+    },
+    "status": {
+      "Pending": "Очікує",
+      "Applying": "Застосовується",
+      "Applied": "Застосовано",
+      "Rejected": "Відхилено",
+      "Superseded": "Замінено",
+      "Failed": "Помилка",
+      "Undone": "Скасовано",
+      "Queued": "У черзі",
+      "Running": "Виконується",
+      "Done": "Готово"
+    },
+    "nOfTotal": "{n} з {total}",
+    "locksBible": "Застосування заблокує задум і Біблію історії.",
+    "conflict": "⚠️ Суперечність із книгою",
+    "changes": "Зміни",
+    "noChanges": "Змін немає.",
+    "result": "Результат:",
+    "open": "Відкрити ↗",
+    "unchangedLines": {
+      "one": "{count} незмінений рядок",
+      "few": "{count} незмінені рядки",
+      "many": "{count} незмінених рядків",
+      "other": "{count} незміненого рядка"
+    },
+    "chooseOption": "Вибрати варіант {g}",
+    "apply": "✅ Застосувати",
+    "reject": "✖️ Відхилити",
+    "startNow": "▶ Почати зараз",
+    "cancel": "✖️ Скасувати",
+    "runAgain": "↻ Запустити знову",
+    "undo": "↩️ Скасувати зміну",
+    "allChangesButton": "☰ Усі зміни",
+    "undoN": "↩️ Скасувати {n}. {label}",
+    "startN": "▶ Почати {n}. {label} зараз",
+    "runAgainN": "↻ Знову {n}. {label}",
+    "applyTicked": "✅ Застосувати позначені ({count})",
+    "rejectTicked": "✖️ Відхилити позначені",
+    "clear": "Очистити",
+    "applyAll": "✅ Застосувати все ({count})",
+    "rejectAll": "✖️ Відхилити все"
+  }
+}

@@ -66,14 +66,14 @@ public class BooksController : ControllerBase
         if (req.BaseBookId is int baseBookId)
         {
             baseBook = await _repo.GetByIdWithDetailsAsync(baseBookId);
-            if (baseBook is null) return NotFound($"Base book {baseBookId} not found.");
+            if (baseBook is null) return NotFound(Texts.T("api.baseBookNotFound", new { id = baseBookId.ToString() }));
             if (baseBook.UserId is not null && baseBook.UserId != CurrentUserId) return Forbid();
         }
 
         var mode = req.Mode ?? baseBook?.Mode ?? BookMode.Autonomous;
         var target = req.TargetChapterCount ?? baseBook?.TargetChapterCount ?? 0;
         if (mode == BookMode.Autonomous && target < 1)
-            return BadRequest(new { message = "An Autonomous book needs a target chapter count." });
+            return BadRequest(new { message = Texts.T("api.autonomousNeedsCount") });
 
         var book = new Book
         {
@@ -127,7 +127,7 @@ public class BooksController : ControllerBase
         var before = BookContentService.SnapshotOf(book, EditSources.UserEdit);
         var mode = req.Mode ?? book.Mode;
         if (mode == BookMode.Autonomous && req.TargetChapterCount < 1)
-            return BadRequest(new { message = "An Autonomous book needs a target chapter count." });
+            return BadRequest(new { message = Texts.T("api.autonomousNeedsCount") });
         if (BookContentService.IsBibleLocked(book) && req.Premise.Trim() != book.Premise.Trim())
             return Conflict(new { message = new StoryBibleLockedException().Message });
 
@@ -256,7 +256,7 @@ public class BooksController : ControllerBase
                 indexedChunkCount,
                 query = (string?)null,
                 results = Array.Empty<object>(),
-                error = (string?)(embeddingModelConfigured ? null : "Set EmbeddingModelName in LLM settings to enable RAG.")
+                error = (string?)(embeddingModelConfigured ? null : Texts.T("api.ragNeedsEmbedding"))
             });
         }
 
@@ -297,7 +297,7 @@ public class BooksController : ControllerBase
                 indexedChunkCount,
                 query,
                 results = Array.Empty<object>(),
-                error = "Vector search unavailable."
+                error = Texts.T("api.vectorUnavailable")
             });
         }
     }

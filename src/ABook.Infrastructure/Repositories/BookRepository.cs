@@ -1087,7 +1087,7 @@ public class BookRepository : IBookRepository
         foreach (var p in interrupted)
         {
             p.Status = ChatProposalStatus.Failed;
-            p.ResultNote = "Interrupted by a server restart.";
+            p.ResultNote = Texts.T("rewind.interrupted");
             p.UpdatedAt = DateTime.UtcNow;
         }
         await _db.SaveChangesAsync();

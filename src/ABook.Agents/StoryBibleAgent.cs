@@ -23,7 +23,7 @@ public class StoryBibleAgent : AgentBase
     public async Task<StoryBible> RunAsync(Book book, CancellationToken ct = default)
     {
         var bookId = book.Id;
-        await Notifier.NotifyWorkflowProgressAsync(bookId, "Planning: Phase 1/4 - Story Bible...", false, ct);
+        await Notifier.NotifyWorkflowProgressAsync(bookId, Texts.T("agents.phaseStoryBible"), false, ct);
         await ReportRunningAsync(bookId, AgentRole.StoryBibleAgent, null, ct);
 
         var (client, config) = await GetChatClientAsync(bookId);
@@ -46,7 +46,7 @@ public class StoryBibleAgent : AgentBase
         {
             Logger.LogError(ex, "[Book {BookId}] StoryBibleAgent: could not parse Story Bible JSON.", bookId);
             await ReportErrorAsync(bookId, null, AgentRole.StoryBibleAgent,
-                $"Story Bible JSON could not be parsed. Try again or simplify the premise. Reason: {ex.Message}", ct);
+                Texts.T("agents.bibleParseFailed", new { detail = ex.Message }), ct);
             throw;
         }
 
@@ -85,7 +85,7 @@ public class StoryBibleAgent : AgentBase
         book.StoryBibleStatus = PlanningPhaseStatus.Complete;
         await Repo.UpdateAsync(book);
         await Notifier.NotifyStatusChangedAsync(bookId, AgentRole.StoryBibleAgent, RunStates.Done, ct: ct);
-        await Notifier.NotifyWorkflowProgressAsync(bookId, "Planning: Story Bible saved. (complete)", false, ct);
+        await Notifier.NotifyWorkflowProgressAsync(bookId, Texts.T("agents.bibleSaved"), false, ct);
         return saved;
     }
 

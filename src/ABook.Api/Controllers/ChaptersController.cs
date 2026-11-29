@@ -60,11 +60,11 @@ public class ChaptersController : ControllerBase
         try
         {
             if (req.SectionId is int sid && await _repo.GetSectionAsync(bookId, sid) is null)
-                return BadRequest(new { message = $"Section {sid} not found." });
+                return BadRequest(new { message = Texts.T("api.sectionIdNotFound", new { id = sid.ToString() }) });
             if (req.AtStart || req.AfterChapterId is not null)
             {
                 if (req.AfterChapterId is int after && await _repo.GetChapterAsync(bookId, after) is null)
-                    return BadRequest(new { message = $"Chapter {after} not found." });
+                    return BadRequest(new { message = Texts.T("api.chapterIdNotFound", new { id = after.ToString() }) });
                 created = await _repo.InsertChapterAsync(chapter, req.AtStart ? null : req.AfterChapterId, req.SameSection);
             }
             else created = await _repo.AddChapterAsync(chapter);   // at the end (of its section, or in a new one)

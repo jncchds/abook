@@ -43,9 +43,9 @@ internal static class PlanningParse
     /// <summary>Quotes what the model actually returned, so a failure names its real cause.</summary>
     public static string Describe(string? raw)
     {
-        if (string.IsNullOrWhiteSpace(raw)) return "The model returned an empty response.";
+        if (string.IsNullOrWhiteSpace(raw)) return Texts.T("agents.parse.empty");
         var text = raw.Trim();
-        return $"The model returned {text.Length} characters starting: \"{Snippet(text)}\"";
+        return Texts.T("agents.parse.started", new { length = text.Length, snippet = Snippet(text) });
     }
 
     /// <summary>One line naming a dropped element, why it was dropped, and the JSON behind it.</summary>
@@ -64,15 +64,16 @@ internal static class PlanningParse
     {
         if (skipped.Count == 0)
             return total == 0
-                ? $"The response held an empty list. {Describe(raw)}"
+                ? Texts.T("agents.parse.emptyList", new { detail = Describe(raw) })
                 : Describe(raw);
-        return $"All {total} returned entries were rejected:{Environment.NewLine}"
+        return Texts.T("agents.parse.allRejected", new { count = total }) + Environment.NewLine
             + string.Join(Environment.NewLine, skipped.Select(s => $"• {s}"));
     }
 
     /// <summary>Reports the entries that were dropped while the rest of the run succeeded.</summary>
-    public static string KeptSummary(IReadOnlyCollection<string> skipped, int kept, string what) =>
-        $"Kept {kept} {what}; dropped {skipped.Count} entry/entries the model returned in an unusable shape:"
+    /// <param name="kept">What was kept, counted ("12 plot threads").</param>
+    public static string KeptSummary(IReadOnlyCollection<string> skipped, string kept) =>
+        Texts.T("agents.parse.kept", new { kept, count = skipped.Count })
         + Environment.NewLine
         + string.Join(Environment.NewLine, skipped.Select(s => $"• {s}"));
 

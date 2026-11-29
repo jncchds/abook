@@ -27,7 +27,7 @@ public class ChapterRunService(IServiceScopeFactory scopeFactory, AgentRunnerSer
         ChapterAsync(bookId, chapterId, (book, chapter) =>
         {
             if (chapter.Content.Trim().Length == 0)
-                return Refused($"Chapter {chapter.Number} is not written yet — write it first.");
+                return Refused(Texts.T("api.notWrittenFirst", new { n = chapter.Number }));
             return book.Mode == BookMode.Interactive
                 ? chat.EditChapterAsync(bookId, chapterId, instructions)
                 : Start(AgentRole.Editor, bookId, chapterId, (o, c) => o.StartEditingAsync(bookId, chapterId, c));
@@ -42,9 +42,9 @@ public class ChapterRunService(IServiceScopeFactory scopeFactory, AgentRunnerSer
         ChapterAsync(bookId, chapterId, (book, chapter) =>
         {
             if (!IsCheckable(book, chapter))
-                return Refused($"Chapter {chapter.Number} is not written yet ({chapter.Status}) — only written chapters can be checked.");
+                return Refused(Texts.T("api.notCheckable", new { n = chapter.Number, status = chapter.Status }));
             return book.Mode == BookMode.Interactive
-                ? chat.CheckChaptersAsync(bookId, [chapterId], $"Chapter {chapter.Number}")
+                ? chat.CheckChaptersAsync(bookId, [chapterId], Texts.T("api.chat.askedCheckChapter", new { n = chapter.Number }))
                 : Start(AgentRole.ContinuityChecker, bookId, chapterId, (o, c) => o.StartContinuityCheckAsync(bookId, chapterId, c));
         });
 
@@ -59,9 +59,9 @@ public class ChapterRunService(IServiceScopeFactory scopeFactory, AgentRunnerSer
         SectionAsync(bookId, sectionId, (book, section, own) =>
         {
             var written = own.Where(c => IsCheckable(book, c)).ToList();
-            if (written.Count == 0) return Refused($"Section {section.Number} has no written chapters to check.");
+            if (written.Count == 0) return Refused(Texts.T("api.sectionNothingWritten", new { n = section.Number }));
             return book.Mode == BookMode.Interactive
-                ? chat.CheckChaptersAsync(bookId, written.Select(c => c.Id).ToList(), $"the written chapters of Section {section.Number}")
+                ? chat.CheckChaptersAsync(bookId, written.Select(c => c.Id).ToList(), Texts.T("api.chat.askedCheckSection", new { n = section.Number }))
                 : Start(AgentRole.ContinuityChecker, bookId, null, (o, c) => o.StartSectionCheckAsync(bookId, sectionId, c));
         });
 
@@ -73,9 +73,9 @@ public class ChapterRunService(IServiceScopeFactory scopeFactory, AgentRunnerSer
     public Task<BookChatOutcome> BreakDownSectionAsync(int bookId, int sectionId, int? chapters = null) =>
         SectionAsync(bookId, sectionId, (book, section, own) =>
         {
-            if (chapters is < 1 or > 10) return Refused("The number of chapters must be 1-10.");
+            if (chapters is < 1 or > 10) return Refused(Texts.T("api.chaptersRange"));
             if (own.Any(c => c.Content.Trim().Length > 0))
-                return Refused($"Section {section.Number} already has written chapters — split a chapter instead, or clear their text first.");
+                return Refused(Texts.T("api.sectionHasWritten", new { n = section.Number }));
             return book.Mode == BookMode.Interactive
                 ? chat.BreakDownSectionAsync(bookId, sectionId, chapters)
                 : Start(AgentRole.ChaptersAgent, bookId, null, (o, c) => o.StartSectionBreakdownAsync(bookId, sectionId, chapters, c));
@@ -93,10 +93,10 @@ public class ChapterRunService(IServiceScopeFactory scopeFactory, AgentRunnerSer
         using var scope = scopeFactory.CreateScope();
         var repo = scope.ServiceProvider.GetRequiredService<IBookRepository>();
         var book = await repo.GetByIdAsync(bookId);
-        if (book is null) return new(BookChatResult.NotFound, "Book not found.");
+        if (book is null) return new(BookChatResult.NotFound, Texts.T("api.bookNotFound"));
         var chapter = await repo.GetChapterAsync(bookId, chapterId);
-        if (chapter is null) return new(BookChatResult.NotFound, $"Chapter {chapterId} not found.");
-        if (chapter.IsArchived) return new(BookChatResult.Invalid, "This chapter is archived. Restore it first.");
+        if (chapter is null) return new(BookChatResult.NotFound, Texts.T("api.chapterIdNotFound", new { id = chapterId.ToString() }));
+        if (chapter.IsArchived) return new(BookChatResult.Invalid, Texts.T("api.chapterArchived"));
         return await run(book, chapter);
     }
 
@@ -105,10 +105,10 @@ public class ChapterRunService(IServiceScopeFactory scopeFactory, AgentRunnerSer
         using var scope = scopeFactory.CreateScope();
         var repo = scope.ServiceProvider.GetRequiredService<IBookRepository>();
         var book = await repo.GetByIdAsync(bookId);
-        if (book is null) return new(BookChatResult.NotFound, "Book not found.");
+        if (book is null) return new(BookChatResult.NotFound, Texts.T("api.bookNotFound"));
         var section = await repo.GetSectionAsync(bookId, sectionId);
-        if (section is null) return new(BookChatResult.NotFound, $"Section {sectionId} not found.");
-        if (section.IsArchived) return new(BookChatResult.Invalid, "This section is archived. Restore it first.");
+        if (section is null) return new(BookChatResult.NotFound, Texts.T("api.sectionIdNotFound", new { id = sectionId.ToString() }));
+        if (section.IsArchived) return new(BookChatResult.Invalid, Texts.T("api.sectionArchived"));
         var own = (await repo.GetChaptersAsync(bookId)).Where(c => c.SectionId == sectionId && !c.IsArchived).ToList();
         return await run(book, section, own);
     }

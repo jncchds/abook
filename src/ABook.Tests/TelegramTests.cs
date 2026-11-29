@@ -191,7 +191,7 @@ public class TelegramRewindFormatTests
         ], 5, "1-2");
         var html = TelegramFormat.RewindPreview(plan);
         Assert.Contains("24 Oct 13:05:00 UTC", html);
-        Assert.Contains("1 chapter restored · 1 chapter archived · 1 character brought back · 5 chat message(s) hidden", html);
+        Assert.Contains("1 chapter restored · 1 chapter archived · 1 character brought back · 5 chat messages hidden", html);
         Assert.Contains("Chapter 3: &lt;Dawn&gt;", html);
         Assert.Contains("<i>(text, status)</i>", html);
         Assert.Contains("<details open><summary>All changes (3)</summary>", html);

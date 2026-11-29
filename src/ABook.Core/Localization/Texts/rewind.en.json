@@ -1,0 +1,42 @@
+{
+  "rewind": {
+    "beforeMessage": "Before your message “{text}”",
+    "afterReply": "After the reply “{text}”",
+    "afterVersion": "After Chapter {n} v{version}",
+    "afterVersionBy": "After Chapter {n} v{version} ({by})",
+    "afterRewind": "After the rewind",
+    "before": "Before {what} started",
+    "after": {
+      "Completed": "After {what} finished",
+      "Failed": "After {what} failed",
+      "Cancelled": "After {what} was stopped",
+      "Ended": "After {what} ended"
+    },
+    "run": {
+      "workflow": "the workflow",
+      "plan": "planning",
+      "write": "writing",
+      "edit": "editing",
+      "continuity": "a continuity check",
+      "illustrate-plan": "illustration planning",
+      "illustrate": "illustrating",
+      "chat": "a book-chat reply",
+      "chat-apply": "applying changes",
+      "chat-undo": "an undo"
+    },
+    "label": {
+      "book": "The book (premise, title, planning progress, chat memory)",
+      "bible": "Story Bible",
+      "chapter": "Chapter {n}",
+      "chapterTitled": "Chapter {n}: {title}",
+      "section": "Section {n}",
+      "sectionTitled": "Section {n}: {title}",
+      "character": "Character {name}",
+      "thread": "Plot thread {name}",
+      "clarification": "Clarification “{text}”",
+      "proposal": "Book-chat suggestion “{text}”"
+    },
+    "interrupted": "Interrupted by a server restart.",
+    "rewoundProposal": "Rewound — made after the moment the book was rewound to."
+  }
+}

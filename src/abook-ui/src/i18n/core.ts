@@ -127,6 +127,9 @@ export function setActiveLocale(language: string, messages: Messages) {
   activeMessages = messages
 }
 
+/** The language the UI shows now — sent to the server so its messages come back in it. */
+export const currentLanguage = () => activeLanguage
+
 /** Translates outside a component (API helpers, plain functions). */
 export const translateNow: TFunction = (key, params) => translate(activeMessages, activeLanguage, key, params)
 

@@ -1,0 +1,204 @@
+{
+  "tgfmt": {
+    "level": {
+      "Read": "odczyt: stan, powiadomienia i pliki",
+      "Participate": "udział: także odpowiadanie na pytania, eksport, dodawanie notatek, pisanie na czacie książki i stosowanie jego propozycji",
+      "Control": "sterowanie: także uruchamianie, kontynuowanie i zatrzymywanie przebiegów, cofanie i odłączanie"
+    },
+    "row": {
+      "book": "Książka",
+      "chapters": "Rozdziały",
+      "status": "Stan",
+      "step": "Krok",
+      "written": "Napisano",
+      "questions": "Pytania",
+      "tokens": "Tokeny"
+    },
+    "interactive": "💬 Interaktywna",
+    "autonomous": "🤖 Autonomiczna",
+    "chaptersDone": "gotowe rozdziały: {done}/{total}",
+    "idle": "⚪️ Bezczynna",
+    "state": {
+      "Running": "W toku",
+      "WaitingForInput": "Czeka na odpowiedzi",
+      "Done": "Ukończono",
+      "Failed": "Błąd",
+      "Cancelled": "Zatrzymano"
+    },
+    "chapter": "Rozdział {n}",
+    "wordsSoFar": {
+      "one": "✍️ na razie ~{count} słowo",
+      "few": "✍️ na razie ~{count} słowa",
+      "many": "✍️ na razie ~{count} słów",
+      "other": "✍️ na razie ~{count} słowa"
+    },
+    "toAnswer": "❓ do odpowiedzi: {count} — odpowiadaj na wiadomości z pytaniami",
+    "tokensInOut": "{in} wejście · {out} wyjście",
+    "updated": "🕒 Zaktualizowano {time}",
+    "stop": "⏹ Zatrzymaj",
+    "startBook": "▶️ Zacznij książkę",
+    "planOnly": "🗂 Tylko zaplanuj",
+    "continue": "⏩ Kontynuuj",
+    "planRest": "▶️ Zaplanuj i napisz resztę",
+    "lockBible": "🔒 Zablokuj biblię i pisz",
+    "writeChapter": "✍️ Napisz rozdział {n}: {title}",
+    "refresh": "🔄 Odśwież",
+    "export": "📦 Eksport",
+    "role": {
+      "Planner": "Planista",
+      "Writer": "Pisarz",
+      "Editor": "Redaktor",
+      "StoryBibleAgent": "Biblia historii",
+      "CharactersAgent": "Postacie",
+      "PlotThreadsAgent": "Wątki fabularne",
+      "ChaptersAgent": "Plany rozdziałów",
+      "ContinuityChecker": "Kontroler",
+      "IllustrationPlanner": "Planista ilustracji",
+      "BookChat": "Czat książki",
+      "Embedder": "Indeksator",
+      "Illustrator": "Ilustrator",
+      "ChapterSummarizer": "Podsumowania",
+      "Rewind": "Cofanie",
+      "SectionChat": "Czat części",
+      "WorkflowStep": "Proces"
+    },
+    "rewindTitle": "⏪ Cofnąć książkę do {moment}?",
+    "hiddenMessages": {
+      "one": "ukryto {count} wiadomość czatu",
+      "few": "ukryto {count} wiadomości czatu",
+      "many": "ukryto {count} wiadomości czatu",
+      "other": "ukryto {count} wiadomości czatu"
+    },
+    "allChanges": "Wszystkie zmiany ({count})",
+    "andMore": "… i jeszcze {count}",
+    "rewindFooter": "Każda część dostaje ówczesny stan jako nową wersję — wszystko pomiędzy zostaje w jej historii. Późniejsze wiadomości czatu książki zostają ukryte na stałe.",
+    "kind": {
+      "Restore": "przywrócono",
+      "Archive": "zarchiwizowano",
+      "Recreate": "odzyskano"
+    },
+    "group": "{count} {what} — {kind}",
+    "types": {
+      "Book": {
+        "one": "pola książki",
+        "few": "pola książki",
+        "many": "pola książki",
+        "other": "pola książki"
+      },
+      "Chapter": {
+        "one": "rozdział",
+        "few": "rozdziały",
+        "many": "rozdziałów",
+        "other": "rozdziału"
+      },
+      "Section": {
+        "one": "część",
+        "few": "części",
+        "many": "części",
+        "other": "części"
+      },
+      "StoryBible": {
+        "one": "Biblia historii",
+        "few": "Biblia historii",
+        "many": "Biblia historii",
+        "other": "Biblia historii"
+      },
+      "CharacterCard": {
+        "one": "postać",
+        "few": "postacie",
+        "many": "postaci",
+        "other": "postaci"
+      },
+      "PlotThread": {
+        "one": "wątek fabularny",
+        "few": "wątki fabularne",
+        "many": "wątków fabularnych",
+        "other": "wątku fabularnego"
+      },
+      "Clarification": {
+        "one": "doprecyzowanie",
+        "few": "doprecyzowania",
+        "many": "doprecyzowań",
+        "other": "doprecyzowania"
+      },
+      "ChatProposal": {
+        "one": "propozycja czatu",
+        "few": "propozycje czatu",
+        "many": "propozycji czatu",
+        "other": "propozycji czatu"
+      }
+    },
+    "suggestedChanges": "🛠 Proponowane zmiany",
+    "option": "wariant {g}",
+    "details": "szczegóły",
+    "typeLabel": {
+      "update_premise": "Założenie fabuły",
+      "update_story_bible": "Biblia historii",
+      "upsert_character": "Postać",
+      "archive_character": "Postać",
+      "upsert_plot_thread": "Wątek fabularny",
+      "archive_plot_thread": "Wątek fabularny",
+      "add_section": "Nowa część",
+      "update_section_plan": "Plan części",
+      "move_section": "Przenieś część",
+      "archive_section": "Usuń część",
+      "add_chapter": "Nowy rozdział",
+      "update_chapter_outline": "Plan",
+      "archive_chapter": "Usuń rozdział",
+      "move_chapter": "Przenieś rozdział",
+      "write_chapter": "Napisz",
+      "write_section": "Napisz część",
+      "revise_chapter": "Popraw",
+      "patch_chapter": "Popraw fragment",
+      "add_note": "Notatka",
+      "update_note": "Notatka",
+      "archive_note": "Usuń notatkę",
+      "set_part_requests": "Ustawienie",
+      "check_outline": "Kontrola planu",
+      "check_chapter": "Kontrola spójności",
+      "summarize_chapter": "Podsumowanie",
+      "break_down_section": "Podział"
+    },
+    "status": {
+      "Pending": "Oczekuje",
+      "Applying": "Stosowanie",
+      "Applied": "Zastosowano",
+      "Rejected": "Odrzucono",
+      "Superseded": "Zastąpiono",
+      "Failed": "Błąd",
+      "Undone": "Cofnięto",
+      "Queued": "W kolejce",
+      "Running": "W toku",
+      "Done": "Gotowe"
+    },
+    "nOfTotal": "{n} z {total}",
+    "locksBible": "Zastosowanie zablokuje założenie fabuły i Biblię historii.",
+    "conflict": "⚠️ Sprzeczność z książką",
+    "changes": "Zmiany",
+    "noChanges": "Brak zmian.",
+    "result": "Wynik:",
+    "open": "Otwórz ↗",
+    "unchangedLines": {
+      "one": "{count} niezmieniony wiersz",
+      "few": "{count} niezmienione wiersze",
+      "many": "{count} niezmienionych wierszy",
+      "other": "{count} niezmienionego wiersza"
+    },
+    "chooseOption": "Wybierz wariant {g}",
+    "apply": "✅ Zastosuj",
+    "reject": "✖️ Odrzuć",
+    "startNow": "▶ Zacznij teraz",
+    "cancel": "✖️ Anuluj",
+    "runAgain": "↻ Uruchom ponownie",
+    "undo": "↩️ Cofnij",
+    "allChangesButton": "☰ Wszystkie zmiany",
+    "undoN": "↩️ Cofnij {n}. {label}",
+    "startN": "▶ Zacznij {n}. {label} teraz",
+    "runAgainN": "↻ Ponownie {n}. {label}",
+    "applyTicked": "✅ Zastosuj zaznaczone ({count})",
+    "rejectTicked": "✖️ Odrzuć zaznaczone",
+    "clear": "Wyczyść",
+    "applyAll": "✅ Zastosuj wszystkie ({count})",
+    "rejectAll": "✖️ Odrzuć wszystkie"
+  }
+}

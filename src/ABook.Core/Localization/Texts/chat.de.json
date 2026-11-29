@@ -1,0 +1,137 @@
+{
+  "chat": {
+    "replyFailed": "Die Antwort ist fehlgeschlagen: {detail}",
+    "replacedByRevision": "Ersetzt durch die überarbeitete Liste unten.",
+    "reading": "Lese {parts}, bevor ich antworte…",
+    "partsMissing": "Die angefragten Teile gibt es nicht — antworte ohne sie…",
+    "badFormat": "⚠️ _Die Antwort hatte nicht das erwartete Format, daher ließen sich keine Änderungen daraus lesen. Sende deine Nachricht erneut, um es noch einmal zu versuchen._",
+    "defaultProposal": "Das schlage ich vor.",
+    "noReply": "(keine Antwort)",
+    "leftOut": "⚠️ _Ausgelassen — das ließ sich nicht vorschlagen:_",
+    "supersededLater": "Eine spätere Antwort hat eine andere Änderung derselben Sache vorgeschlagen.",
+    "partChapterPlan": "das Exposé von Kapitel {n}",
+    "partChapter": "Kapitel {n}",
+    "partSectionPlan": "den Plan von Teil {n}",
+    "partThread": "den Handlungsstrang {name}",
+    "undo": {
+      "step": "Eine Prüfung, Zusammenfassung oder Aufteilung ändert nichts am Buch — es gibt nichts rückgängig zu machen.",
+      "section": "Das Schreiben eines Teils hat nur seine Kapitel eingereiht — mache das Schreiben jedes Kapitels auf seiner eigenen Karte rückgängig.",
+      "notApplied": "Nur eine übernommene Änderung lässt sich rückgängig machen.",
+      "locked": "Prämisse und Story-Bibel sind gesperrt. Entsperre sie zuerst in den Bucheinstellungen.",
+      "later": "„{label}“ hat dasselbe später geändert — mache es zuerst rückgängig.",
+      "dependent": "„{label}“ baut auf dieser Änderung auf — mache es zuerst rückgängig.",
+      "chapterWritten": "Kapitel {n} ist geschrieben — mache zuerst sein Schreiben rückgängig.",
+      "sectionChapterWritten": "Kapitel {n} dieses Teils ist geschrieben — mache zuerst sein Schreiben rückgängig.",
+      "together": "Zusammen mit „{label}“ rückgängig gemacht (es war eine Bearbeitung).",
+      "failed": "Rückgängigmachen fehlgeschlagen: {detail}",
+      "noTarget": "Für diese Änderung ist kein Ziel zum Rückgängigmachen gespeichert."
+    },
+    "notStartedGone": "Nicht gestartet: Worauf es gewartet hat, gibt es nicht mehr. Übernimm es, wenn du so weit bist.",
+    "notStartedFailed": "Nicht gestartet: „{label}“ ist nicht durchgelaufen. Übernimm es, wenn du so weit bist.",
+    "queuedAfter": "Eingereiht: startet, sobald „{label}“ geschrieben und geprüft ist und seine Folgeschritte übernommen oder abgelehnt sind.",
+    "locked": "📌 Prämisse und Story-Bibel sind jetzt gesperrt — das Schreiben hat begonnen.",
+    "alreadyDone": "Bereits erledigt, nachdem sich das Kapitel geändert hat — siehe seinen Folgeschritt.",
+    "sectionGone": "Den Teil gibt es nicht mehr.",
+    "chapterGone": "Das Kapitel gibt es nicht mehr.",
+    "sectionAllWritten": "Alle Kapitel von Teil {n} sind geschrieben (oder werden in diesem Durchgang geschrieben).",
+    "writeChapter": "Kapitel {n} schreiben: {title}",
+    "writingSection": {
+      "one": "✍️ Schreibe Teil {n} „{title}“: {count} Kapitel — es startet, sobald es geprüft ist und seine Folgeschritte übernommen oder abgelehnt sind.",
+      "other": "✍️ Schreibe Teil {n} „{title}“: {count} Kapitel, eins nach dem anderen — jedes startet, sobald das vorige geschrieben und geprüft ist und seine Folgeschritte übernommen oder abgelehnt sind."
+    },
+    "queuedSection": {
+      "one": "{count} Kapitel von Teil {n} eingereiht — siehe die Nachricht unten.",
+      "other": "{count} Kapitel von Teil {n} eingereiht — siehe die Nachricht unten."
+    },
+    "stopped": "Vor dem Ende angehalten.",
+    "breakDownLabel": "Teil {n} in {count} Kapitel aufteilen",
+    "breakDownLine": "Teil {n} „{title}“ ist für {count} Kapitel geplant — teile ihn auf, wenn du so weit bist.",
+    "writeSectionLabel": "Teil {n} schreiben: {title}",
+    "writeSectionLine": "Die Kapitel von Teil {n} „{title}“ sind geplant — schreibe sie nacheinander, wenn du so weit bist.",
+    "chapterName": "Kapitel {n}: {title}",
+    "chapterNameShort": "Kapitel {n}",
+    "chapterQuoted": "Kapitel {n} „{title}“",
+    "sectionQuoted": "Teil {n} „{title}“",
+    "writeLabel": "{name} schreiben",
+    "outlineReady": "Das Exposé von {name} ist fertig — schreibe es, wenn du so weit bist.",
+    "reviseToOutlineLabel": "{name} nach dem neuen Exposé überarbeiten",
+    "reviseToOutlineLine": "{name} ist bereits geschrieben — überarbeite es nach dem neuen Exposé oder lass es, wie es ist.",
+    "otherAlternative": "Eine andere Alternative wurde gewählt.",
+    "needsDependency": "Zuerst muss die Änderung übernommen werden, von der es abhängt.",
+    "noTextsToReplace": "Keiner der zu ersetzenden Texte steht noch im Kapitel ({reason}).",
+    "textGone": "Der zu ersetzende Text steht nicht mehr im Kapitel ({reason}).",
+    "oneEdit": {
+      "one": "{note} Eine Bearbeitung mit {count} weiteren Korrektur — Rückgängigmachen macht beide rückgängig.",
+      "other": "{note} Eine Bearbeitung mit {count} weiteren Korrekturen — Rückgängigmachen macht alle rückgängig."
+    },
+    "notApplied": "Nicht übernommen: {reason}.",
+    "chapterWrittenNoMove": "Kapitel {n} ist geschrieben — verschieben lassen sich nur noch nicht geschriebene Kapitel.",
+    "unknownAction": "Unbekannte Aktion „{type}“.",
+    "sectionWrittenMoved": "Kapitel {n} von Teil {section} ist geschrieben — verschieben lassen sich nur Teile ohne Geschriebenes.",
+    "sectionWrittenRemoved": "Kapitel {n} von Teil {section} ist geschrieben — entfernen lassen sich nur Teile ohne Geschriebenes.",
+    "chapterNotAdded": "Das zu schreibende Kapitel wurde nicht hinzugefügt.",
+    "sectionNotAdded": "Der aufzuteilende Teil wurde nicht hinzugefügt.",
+    "summaryFailed": "⚠️ Die Kapitelzusammenfassung konnte nicht geschrieben werden: {detail}",
+    "checkFailed": "⚠️ Die Kontinuitätsprüfung ist fehlgeschlagen: {detail}",
+    "followUps": "Vorgeschlagene Folgeschritte stehen unten — übernimm die, die du willst.",
+    "next": "⏭ Als Nächstes: „{label}“ — es startet, sobald jeder Vorschlag unten übernommen oder abgelehnt ist.",
+    "addCharacter": "{name} hinzufügen, die Figur aus Kapitel {n}",
+    "reviseForIssues": {
+      "one": "Kapitel {n} wegen {count} Problem überarbeiten",
+      "other": "Kapitel {n} wegen {count} Problemen überarbeiten"
+    },
+    "checkNoIssues": "Die Kontinuitätsprüfung hat keine Probleme gefunden.",
+    "checkFound": {
+      "one": "Die Kontinuitätsprüfung hat {count} Problem gefunden: {summary}",
+      "other": "Die Kontinuitätsprüfung hat {count} Probleme gefunden: {summary}"
+    },
+    "notWritten": "Kapitel {n} ist noch nicht geschrieben.",
+    "notFinished": "Kapitel {n} ist nicht fertig (Status: {status}).",
+    "checkOf": "🔎 Kontinuitätsprüfung von {name}: {line}",
+    "noIssues": "Keine Probleme gefunden.",
+    "foundFixes": {
+      "one": "{count} Korrektur gefunden — siehe die Nachricht unten.",
+      "other": "{count} Korrekturen gefunden — siehe die Nachricht unten."
+    },
+    "summarizedAgain": "📝 {name} wurde neu zusammengefasst.",
+    "noNewThings": " Es führt keine neuen Figuren oder Änderungen an Handlungssträngen ein.",
+    "summaryRewritten": "Zusammenfassung neu geschrieben.",
+    "summaryRewrittenProposed": {
+      "one": "Zusammenfassung neu geschrieben; {count} Aktualisierung unten vorgeschlagen.",
+      "other": "Zusammenfassung neu geschrieben; {count} Aktualisierungen unten vorgeschlagen."
+    },
+    "noOutline": "Kapitel {n} hat kein Exposé zum Prüfen.",
+    "outlineConsistent": "🔎 Das Exposé von {name} passt zum Buch — keine Widersprüche gefunden.",
+    "fixOutlineLabel": "Exposé von Kapitel {n} korrigieren",
+    "outlineContradictions": "🔎 Die Exposé-Prüfung von {name} hat Widersprüche zum Buch gefunden:\n\n{issues}",
+    "correctedProposed": "\n\nUnten ist ein korrigiertes Exposé vorgeschlagen.",
+    "noCorrection": "\n\n⚠️ Es konnte kein korrigiertes Exposé geschrieben werden — bitte mich, es zu korrigieren, oder bearbeite das Exposé selbst.",
+    "foundContradictionsFix": "Widersprüche gefunden — unten ist eine Korrektur vorgeschlagen.",
+    "foundContradictions": "Widersprüche gefunden.",
+    "breakdownTooFew": {
+      "one": "⋔ Die Aufteilung von {name} ergab {count} Kapitel — nichts vorzuschlagen. Starte sie erneut oder bitte mich, seine Kapitel zu planen.",
+      "other": "⋔ Die Aufteilung von {name} ergab {count} Kapitel — nichts vorzuschlagen. Starte sie erneut oder bitte mich, seine Kapitel zu planen."
+    },
+    "breakdownTooFewNote": "Die Aufteilung ergab weniger als zwei Kapitel.",
+    "addPartLabel": "Kapitel {i} von {count} zu Teil {n} hinzufügen: {title}",
+    "makeChapterLabel": "Kapitel {n} zu Kapitel {i} von {count} machen: {title}",
+    "removeExtraLabel": "Kapitel {n} „{title}“ entfernen — die Aufteilung hat keinen Platz dafür",
+    "divided": "⋔ Der Planer hat {name} in {count} Kapitel aufgeteilt:\n\n{list}\n\nÜbernimm sie gemeinsam („Alle übernehmen“)",
+    "dividedFirst": " — das neue Exposé des ersten Kapitels wird übernommen, nachdem ein Kapitel hinzugefügt wurde, sodass der Teil seinen Gesamtplan behält.",
+    "dividedNote": "In {count} Kapitel aufgeteilt — übernimm sie unten.",
+    "prose": {
+      "Wrote": {
+        "one": "Kapitel {n} geschrieben ({count} Wort).",
+        "other": "Kapitel {n} geschrieben ({count} Wörter)."
+      },
+      "Revised": {
+        "one": "Kapitel {n} überarbeitet ({count} Wort).",
+        "other": "Kapitel {n} überarbeitet ({count} Wörter)."
+      },
+      "Edited": {
+        "one": "Kapitel {n} bearbeitet ({count} Wort).",
+        "other": "Kapitel {n} bearbeitet ({count} Wörter)."
+      }
+    }
+  }
+}

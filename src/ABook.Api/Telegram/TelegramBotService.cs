@@ -49,7 +49,10 @@ public sealed class TelegramBotService(
             try
             {
                 var me = await api.GetMeAsync(ct);
-                await api.SetMyCommandsAsync(TelegramUpdateHandler.Commands, ct);
+                // The menu in each supported language (Telegram picks it by the user's app language), English for the rest.
+                foreach (var language in SupportedLanguages.All)
+                    using (Texts.Use(language))
+                        await api.SetMyCommandsAsync(TelegramUpdateHandler.Commands(), language == SupportedLanguages.English ? null : language.Code, ct);
                 if (options.UseWebhook)
                 {
                     await api.SetWebhookAsync(options.WebhookUrl!, options.WebhookSecret, AllowedUpdates, ct);

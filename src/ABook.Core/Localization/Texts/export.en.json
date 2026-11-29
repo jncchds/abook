@@ -1,0 +1,18 @@
+{
+  "export": {
+    "chapter": "Chapter {n}",
+    "contents": "Contents",
+    "setting": "Setting:",
+    "tone": "Tone:",
+    "theme": "Theme",
+    "size": "Size",
+    "smaller": "Decrease font size",
+    "larger": "Increase font size",
+    "light": "Light",
+    "dark": "Dark",
+    "contrast": "Hi-Contrast",
+    "sepia": "Sepia",
+    "solarized": "Solarized",
+    "retro": "Retro"
+  }
+}

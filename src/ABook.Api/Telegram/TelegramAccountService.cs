@@ -41,18 +41,18 @@ public sealed class TelegramAccountService(
     public async Task<string> LinkAsync(TgMessage message, string code)
     {
         if (message.Chat.Type != "private" || message.From is null)
-            return "🔒 Link your account in a private chat with the bot, not here.";
+            return Texts.T("tgbind.linkPrivate");
         var found = TelegramBindingService.LooksLikeCode(code) ? await tg.FindAccountCodeAsync(TelegramBindingService.HashCode(code)) : null;
-        if (found is null) return "❌ This link isn't valid. Make a new one in abook: Settings → Telegram.";
-        if (found.UsedAt is not null) return "❌ This link was already used. Make a new one in abook: Settings → Telegram.";
-        if (found.ExpiresAt < DateTime.UtcNow) return "❌ This link has expired. Make a new one in abook: Settings → Telegram.";
+        if (found is null) return Texts.T("tgbind.linkInvalid");
+        if (found.UsedAt is not null) return Texts.T("tgbind.linkUsed");
+        if (found.ExpiresAt < DateTime.UtcNow) return Texts.T("tgbind.linkExpired");
 
         var user = await users.GetByIdAsync(found.UserId);
-        if (user is null) return "❌ That abook account no longer exists.";
+        if (user is null) return Texts.T("tgbind.accountGone");
         var from = message.From;
         if (await users.GetByTelegramIdAsync(from.Id) is { } other && other.Id != user.Id)
-            return $"❌ This Telegram account is already linked to the abook account <b>{H(other.Username)}</b>. Send /unlink first.";
-        if (!await tg.TryUseAccountCodeAsync(found.Id)) return "❌ This link was already used.";
+            return Texts.T("tgbind.alreadyLinked", new { name = H(other.Username) });
+        if (!await tg.TryUseAccountCodeAsync(found.Id)) return Texts.T("tgbind.linkUsedShort");
 
         // A user links one Telegram account: a new link replaces the old one.
         user.TelegramUserId = from.Id;
@@ -61,9 +61,9 @@ public sealed class TelegramAccountService(
         await users.UpdateAsync(user);
         LinkedCache.TryRemove(from.Id, out _);
         logger.LogInformation("Telegram: abook user {UserId} linked Telegram account {TelegramId}.", user.Id, from.Id);
-        return $"✅ Linked to the abook account <b>{H(user.Username)}</b>.\n\n" +
-               "Here you can manage your books: /newbook to start one, /books to open one, /book in a book's topic for its settings and content. " +
-               "In any chat connected to one of your books you now have full rights. /unlink to undo.";
+        // From now on the private chat speaks the account's language.
+        using var texts = Texts.Use(SupportedLanguages.Find(user.Language) ?? Texts.Current);
+        return Texts.T("tgbind.linked", new { name = H(user.Username) });
     }
 
     public async Task<bool> UnlinkAsync(AppUser user)

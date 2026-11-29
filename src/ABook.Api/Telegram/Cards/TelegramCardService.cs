@@ -61,7 +61,7 @@ public sealed partial class TelegramCardService(
         public bool CanControl => Level >= TelegramAccessLevel.Control;
     }
 
-    private const string NeedsControl = "🔒 That needs Control access in this chat.";
+    private static string NeedsControl => Texts.T("cards.svc.needsControl");
 
     // ── Opening ───────────────────────────────────────────────────────────────
 
@@ -136,7 +136,7 @@ public sealed partial class TelegramCardService(
         var s = ctx.State;
         if (s.Awaiting is null)
         {
-            s.Note = "Press ✏️ on a field first, then reply with its new text.";
+            s.Note = Texts.T("cards.svc.pressEditFirst");
             await SaveAndRedrawAsync(ctx);
             return true;
         }
@@ -156,20 +156,20 @@ public sealed partial class TelegramCardService(
                 if (await RefuseWhileBusyAsync(ctx)) return;
                 await repo.AddClarificationAsync(new Clarification
                 {
-                    BookId = ctx.Book!.Id, Source = ClarificationSource.Author, Question = "Note from Telegram",
+                    BookId = ctx.Book!.Id, Source = ClarificationSource.Author, Question = Texts.T("tg.noteQuestion"),
                     Answer = Clip(text, 4000), Origin = OriginOf(ctx),
                 });
                 s.Awaiting = null;
-                s.Note = "📝 Note added.";
+                s.Note = Texts.T("cards.svc.noteAdded");
                 return;
             case "clars" when key.StartsWith("answer.", StringComparison.Ordinal):
                 if (await RefuseWhileBusyAsync(ctx)) return;
                 var clarification = await repo.GetClarificationAsync(ctx.Book!.Id, int.Parse(key[7..]));
-                if (clarification is null) { s.Note = "That clarification is gone."; s.Awaiting = null; return; }
-                if (string.IsNullOrWhiteSpace(text)) { s.Note = "The answer can't be empty."; return; }
+                if (clarification is null) { s.Note = Texts.T("cards.svc.clarificationGone"); s.Awaiting = null; return; }
+                if (string.IsNullOrWhiteSpace(text)) { s.Note = Texts.T("cards.svc.answerEmpty"); return; }
                 await clarifications.UpdateAsync(clarification, null, text, null, OriginOf(ctx));
                 s.Awaiting = null;
-                s.Note = "✅ Answer saved.";
+                s.Note = Texts.T("cards.svc.answerSaved");
                 return;
         }
 
@@ -201,9 +201,9 @@ public sealed partial class TelegramCardService(
     public async Task<(string? Answer, bool Alert)> OnButtonAsync(TgCallbackQuery callback, CardAccess access)
     {
         var parts = callback.Data!.Split(':', 3);
-        if (parts.Length < 2 || !int.TryParse(parts[0][1..], out var cardId)) return ("This button is no longer valid.", false);
+        if (parts.Length < 2 || !int.TryParse(parts[0][1..], out var cardId)) return (Texts.T("cards.svc.buttonInvalid"), false);
         var ctx = await LoadAsync(await tg.GetCardAsync(cardId), callback.From, access);
-        if (ctx is null) return ("This card isn't yours (send /book to open your own), or the book is gone.", true);
+        if (ctx is null) return (Texts.T("cards.svc.notYours"), true);
         var op = parts[1];
         var arg = parts.Length > 2 ? parts[2] : "";
         string? answer;
@@ -211,7 +211,7 @@ public sealed partial class TelegramCardService(
         catch (Exception ex) when (ex is not OperationCanceledException)
         {
             logger.LogWarning(ex, "Telegram: card {CardId} action {Op} failed.", cardId, op);
-            ctx.State.Note = "⚠️ That didn't work: " + ex.Message;
+            ctx.State.Note = Texts.T("cards.svc.didntWork", new { detail = ex.Message });
             answer = null;
         }
         await SaveAndRedrawAsync(ctx);
@@ -228,7 +228,7 @@ public sealed partial class TelegramCardService(
         {
             case "write" or "wsec" when await SkippedChaptersAsync(ctx) is { } skipped:
                 s.ConfirmWrite = true;
-                s.Note = $"⚠️ {skipped} not written yet. Write this one first anyway?";
+                s.Note = Texts.T("cards.svc.skippedAsk", new { chapters = skipped });
                 return null;
             case "write!":
                 return await StartRunAsync(ctx, "write");
@@ -237,7 +237,7 @@ public sealed partial class TelegramCardService(
             case "ed":   // ✏️ a field: the next reply fills it (choices also offer buttons)
                 s.Awaiting = arg;
                 s.View = "main";
-                return "Reply to the card with the new value.";
+                return Texts.T("cards.svc.replyValue");
             case "set":  // a choice button: "field=value"
             {
                 var eq = arg.IndexOf('=');
@@ -252,22 +252,22 @@ public sealed partial class TelegramCardService(
                 s.Draft.Clear();
                 s.BaseHash = null;
                 s.Awaiting = null;
-                s.Note = "Changes discarded.";
+                s.Note = Texts.T("cards.svc.discarded");
                 return null;
             case "save":
             case "save!":
                 return await SaveAsync(ctx, force: op == "save!");
             case "nav":
             {
-                if (s.Draft.Count > 0) { s.Note = "💾 Save or ↩️ discard your changes first."; return "Unsaved changes"; }
-                if (arg is "books" or "newbook" && !ctx.IsOwner) return "Only the book's owner can do that.";
+                if (s.Draft.Count > 0) { s.Note = Texts.T("cards.svc.saveFirst"); return Texts.T("cards.svc.unsaved"); }
+                if (arg is "books" or "newbook" && !ctx.IsOwner) return Texts.T("cards.svc.ownerOnly");
                 var dot = arg.IndexOf('.');
                 s.GoTo(dot < 0 ? arg : arg[..dot], dot < 0 ? null : int.Parse(arg[(dot + 1)..]));
                 return null;
             }
             case "view":
-                if (arg == "presets" && !ctx.IsOwner) return "Only the book's owner can change its LLM settings.";
-                if (arg == "chats" && !ctx.IsOwner) return "Only the book's owner can connect chats.";
+                if (arg == "presets" && !ctx.IsOwner) return Texts.T("cards.svc.ownerLlm");
+                if (arg == "chats" && !ctx.IsOwner) return Texts.T("cards.svc.ownerChats");
                 s.View = arg;
                 s.Page = 0;
                 s.Awaiting = null;
@@ -287,31 +287,31 @@ public sealed partial class TelegramCardService(
             case "restore":
                 return await RestoreVersionAsync(ctx);
             case "add":
-                if (s.Draft.Count > 0) { s.Note = "💾 Save or ↩️ discard your changes first."; return null; }
+                if (s.Draft.Count > 0) { s.Note = Texts.T("cards.svc.saveFirst"); return null; }
                 s.GoTo(s.Kind == "chars" ? "char" : s.Kind == "threads" ? "thread" : "chapter");
                 s.Awaiting = s.Kind == "chapter" ? "title" : "name";
                 s.BaseHash = "new";
-                return "Reply to the card with the name.";
+                return Texts.T("cards.svc.replyName");
             case "ins":   // ➕ a chapter right before ("before") or after ("after") the chapter shown
             {
                 if (s.Kind != "chapter" || s.ItemId is not int nearId) return null;
-                if (s.Draft.Count > 0) { s.Note = "💾 Save or ↩️ discard your changes first."; return null; }
+                if (s.Draft.Count > 0) { s.Note = Texts.T("cards.svc.saveFirst"); return null; }
                 s.GoTo("chapter");
                 s.InsertNearChapterId = nearId;
                 s.InsertBefore = arg == "before";
                 s.Awaiting = "title";
                 s.BaseHash = "new";
-                return "Reply to the card with the title.";
+                return Texts.T("cards.svc.replyTitle");
             }
             case "addin":   // ➕ a chapter at the end of the section shown
             {
                 if (s.Kind != "section" || s.ItemId is not int sectionId) return null;
-                if (s.Draft.Count > 0) { s.Note = "💾 Save or ↩️ discard your changes first."; return null; }
+                if (s.Draft.Count > 0) { s.Note = Texts.T("cards.svc.saveFirst"); return null; }
                 s.GoTo("chapter");
                 s.SectionId = sectionId;
                 s.Awaiting = "title";
                 s.BaseHash = "new";
-                return "Reply to the card with the title.";
+                return Texts.T("cards.svc.replyTitle");
             }
             case "arch":
             case "unarch":
@@ -336,7 +336,7 @@ public sealed partial class TelegramCardService(
             {
                 var outcome = await chat.LockBibleAsync(ctx.Book!.Id);
                 s.Note = outcome.Result is BookChatResult.Done or BookChatResult.Started
-                    ? "🔒 Premise and Story Bible locked — the book chat now writes chapters. Only the owner can unlock them, in Book Settings."
+                    ? Texts.T("cards.svc.locked")
                     : "⚠️ " + outcome.Message;
                 return null;
             }
@@ -347,23 +347,23 @@ public sealed partial class TelegramCardService(
             case "kick":
             {
                 var outcome = await chat.KickoffAsync(ctx.Book!.Id);
-                s.Note = outcome.Result == BookChatResult.Started ? "💬 The book chat is starting — its first reply comes in the book's topic." : "⚠️ " + outcome.Message;
+                s.Note = outcome.Result == BookChatResult.Started ? Texts.T("cards.svc.chatStarting") : "⚠️ " + outcome.Message;
                 return null;
             }
             case "preset":
-                if (!ctx.IsOwner) return "Only the book's owner can change its LLM settings.";
+                if (!ctx.IsOwner) return Texts.T("cards.svc.ownerLlm");
                 return await ApplyPresetAsync(ctx, int.Parse(arg));
             case "ans":
                 s.Awaiting = $"answer.{arg}";
-                return "Reply to the card with the answer.";
+                return Texts.T("cards.svc.replyAnswer");
             case "note":
                 s.Awaiting = "note";
-                return "Reply to the card with the note.";
+                return Texts.T("cards.svc.replyNote");
             case "skip":
             {
                 var c = await repo.GetClarificationAsync(ctx.Book!.Id, int.Parse(arg));
                 if (c is not null) await clarifications.UpdateAsync(c, null, null, archived: true, OriginOf(ctx));
-                s.Note = "Archived.";
+                s.Note = Texts.T("cards.svc.archived");
                 return null;
             }
             case "code":   // 🔗 a one-time code that connects a chat at this level
@@ -389,11 +389,11 @@ public sealed partial class TelegramCardService(
     private async Task<string?> SaveAsync(Ctx ctx, bool force)
     {
         var s = ctx.State;
-        if (s.Draft.Count == 0) return "Nothing to save.";
+        if (s.Draft.Count == 0) return Texts.T("cards.svc.nothingToSave");
         if (s.Kind != "newbook" && await RefuseWhileBusyAsync(ctx)) return null;
         if (!force && s.BaseHash is { } baseHash && baseHash != "new" && baseHash != await CurrentHashAsync(ctx))
         {
-            s.Note = "⚠️ It changed since you started editing. 💾 Save anyway to overwrite, or ↩️ discard.";
+            s.Note = Texts.T("cards.svc.staleEdit");
             return null;
         }
         try
@@ -412,12 +412,12 @@ public sealed partial class TelegramCardService(
             s.Draft.Clear();
             s.BaseHash = null;
             s.Awaiting = null;
-            s.Note = "✅ " + (note ?? "Saved.");
-            return "Saved.";
+            s.Note = "✅ " + (note ?? Texts.T("cards.svc.saved"));
+            return Texts.T("cards.svc.saved");
         }
         catch (StoryBibleLockedException)
         {
-            s.Note = "🔒 The premise and Story Bible are locked since writing started. Unlock them in abook's Book Settings.";
+            s.Note = Texts.T("cards.svc.bibleLocked");
         }
         catch (InvalidOperationException ex)
         {
@@ -433,7 +433,7 @@ public sealed partial class TelegramCardService(
         var mode = d.TryGetValue("mode", out var m) && Enum.TryParse<BookMode>(m, out var parsed) ? parsed : book.Mode;
         var target = d.TryGetValue("chapters", out var c) ? (int.TryParse(c, out var n) ? n : 0) : book.TargetChapterCount;
         if (mode == BookMode.Autonomous && target < 1)
-            throw new InvalidOperationException("An Autonomous book needs a target chapter count.");
+            throw new InvalidOperationException(Texts.T("cards.svc.autonomousNeedsCount"));
         if (d.ContainsKey("premise") && d["premise"].Trim() != book.Premise.Trim() && BookContentService.IsBibleLocked(book))
             throw new StoryBibleLockedException();
 
@@ -448,7 +448,7 @@ public sealed partial class TelegramCardService(
         await repo.UpdateAsync(book);
         await content.RecordBookEditAsync(before, book, EditSources.TelegramEdit);
         ctx.Book = book;
-        return "Book settings saved.";
+        return Texts.T("cards.svc.settingsSaved");
     }
 
     private async Task<string> SaveCharacterAsync(Ctx ctx)
@@ -458,17 +458,17 @@ public sealed partial class TelegramCardService(
         if (ctx.State.ItemId is int id)
         {
             var card = (await repo.GetAllCharacterCardsAsync(ctx.Book!.Id)).FirstOrDefault(c => c.Id == id)
-                ?? throw new InvalidOperationException("That character is gone.");
+                ?? throw new InvalidOperationException(Texts.T("cards.svc.characterGone"));
             name = card.Name;
             if (d.Remove("name", out var newName) && newName != card.Name)
             {
                 if ((await repo.GetCharacterCardsAsync(ctx.Book.Id)).Any(c => c.Id != id && c.Name.Equals(newName, StringComparison.OrdinalIgnoreCase)))
-                    throw new InvalidOperationException($"There is already a character called {newName}.");
+                    throw new InvalidOperationException(Texts.T("cards.svc.characterExists", new { name = newName }));
                 card.Name = name = newName;
                 await repo.UpdateCharacterCardAsync(card);
             }
         }
-        else if (!d.Remove("name", out name!)) throw new InvalidOperationException("The character needs a name.");
+        else if (!d.Remove("name", out name!)) throw new InvalidOperationException(Texts.T("cards.svc.characterNeedsName"));
         var change = await content.UpsertCharacterAsync(ctx.Book!.Id, name, d, AgentCreatedBy.Telegram);
         ctx.State.ItemId ??= (await content.FindCharacterAsync(ctx.Book.Id, name))?.Id;
         return change.Note;
@@ -481,17 +481,17 @@ public sealed partial class TelegramCardService(
         if (ctx.State.ItemId is int id)
         {
             var thread = (await repo.GetAllPlotThreadsAsync(ctx.Book!.Id)).FirstOrDefault(t => t.Id == id)
-                ?? throw new InvalidOperationException("That plot thread is gone.");
+                ?? throw new InvalidOperationException(Texts.T("cards.svc.threadGone"));
             name = thread.Name;
             if (d.Remove("name", out var newName) && newName != thread.Name)
             {
                 if ((await repo.GetPlotThreadsAsync(ctx.Book.Id)).Any(t => t.Id != id && t.Name.Equals(newName, StringComparison.OrdinalIgnoreCase)))
-                    throw new InvalidOperationException($"There is already a plot thread called {newName}.");
+                    throw new InvalidOperationException(Texts.T("cards.svc.threadExists", new { name = newName }));
                 thread.Name = name = newName;
                 await repo.UpdatePlotThreadAsync(thread);
             }
         }
-        else if (!d.Remove("name", out name!)) throw new InvalidOperationException("The plot thread needs a name.");
+        else if (!d.Remove("name", out name!)) throw new InvalidOperationException(Texts.T("cards.svc.threadNeedsName"));
         var change = await content.UpsertPlotThreadAsync(ctx.Book!.Id, name, d, AgentCreatedBy.Telegram);
         ctx.State.ItemId ??= (await content.FindThreadAsync(ctx.Book.Id, name))?.Id;
         return change.Note;
@@ -521,7 +521,7 @@ public sealed partial class TelegramCardService(
     {
         var chapters = (await repo.GetChaptersAsync(bookId)).Where(c => !c.IsArchived).OrderBy(c => c.Number).ToList();
         var i = chapters.FindIndex(c => c.Id == nearId);
-        if (i < 0) throw new InvalidOperationException("That chapter isn't in the book any more.");
+        if (i < 0) throw new InvalidOperationException(Texts.T("cards.svc.chapterGone"));
         var near = chapters[i];
         var previous = i > 0 ? chapters[i - 1] : null;
         var shared = near.SectionId is int sid && chapters.Count(c => c.SectionId == sid) > 1;
@@ -536,7 +536,7 @@ public sealed partial class TelegramCardService(
     {
         if (ctx.Book is null || runState.GetStatus(ctx.Book.Id) is not { IsActive: true, State: not RunStates.WaitingForInput })
             return Task.FromResult(false);
-        ctx.State.Note = "⏳ An agent is working on the book — wait for it to finish (or stop it), then save.";
+        ctx.State.Note = Texts.T("cards.svc.agentWorking");
         return Task.FromResult(true);
     }
 
@@ -581,8 +581,8 @@ public sealed partial class TelegramCardService(
         if (ctx.State.Kind != "section" || ctx.State.ItemId is not int sectionId) return null;
         ctx.State.Note = RunNote(await runs.BreakDownSectionAsync(ctx.Book!.Id, sectionId, count),
             ctx.Book.Mode == BookMode.Interactive
-                ? "⋔ Breaking the section down — its chapters come as suggestions in the book chat."
-                : "⋔ Breaking the section down into chapters — they appear here when it is done.");
+                ? Texts.T("cards.svc.breakingChat")
+                : Texts.T("cards.svc.breaking"));
         return null;
     }
 
@@ -653,9 +653,9 @@ public sealed partial class TelegramCardService(
             }
             s.View = "main";
             s.VersionId = null;
-            s.Note = "♻️ Restored — the restored state is saved as the newest version.";
+            s.Note = Texts.T("cards.svc.restored");
         }
-        catch (StoryBibleLockedException) { s.Note = "🔒 The Story Bible is locked since writing started."; }
+        catch (StoryBibleLockedException) { s.Note = Texts.T("cards.svc.bibleLockedShort"); }
         catch (InvalidOperationException ex) { s.Note = "⚠️ " + ex.Message; }
         return null;
     }
@@ -663,12 +663,12 @@ public sealed partial class TelegramCardService(
     private async Task<string?> ApplyPresetAsync(Ctx ctx, int presetId)
     {
         var preset = await repo.GetPresetAsync(presetId);
-        if (preset is null || (preset.UserId is not null && preset.UserId != ctx.Owner.Id)) return "That preset is gone.";
+        if (preset is null || (preset.UserId is not null && preset.UserId != ctx.Owner.Id)) return Texts.T("cards.svc.presetGone");
         var config = new LlmConfiguration { BookId = ctx.Book!.Id };
         config.CopyFrom(preset);
         await repo.UpsertLlmConfigAsync(config);
         ctx.State.View = "main";
-        ctx.State.Note = $"🧠 LLM settings copied from “{preset.Name}”.";
+        ctx.State.Note = Texts.T("cards.svc.presetCopied", new { name = preset.Name });
         return null;
     }
 
@@ -681,36 +681,36 @@ public sealed partial class TelegramCardService(
         var mode = d.TryGetValue("mode", out var m) && Enum.TryParse<BookMode>(m, out var parsed) ? parsed : BookMode.Autonomous;
         var chapters = d.TryGetValue("chapters", out var c) && int.TryParse(c, out var n) ? n : 0;
         if (string.IsNullOrWhiteSpace(d.GetValueOrDefault("title")) || string.IsNullOrWhiteSpace(d.GetValueOrDefault("premise")))
-        { s.Note = "⚠️ A book needs a title and a premise."; return null; }
+        { s.Note = Texts.T("cards.svc.needsTitlePremise"); return null; }
         if (mode == BookMode.Autonomous && chapters < 1)
-        { s.Note = "⚠️ An Autonomous book needs a number of chapters."; s.Awaiting = "chapters"; return null; }
+        { s.Note = Texts.T("cards.svc.needsChapters"); s.Awaiting = "chapters"; return null; }
         if (await repo.GetDefaultPresetAsync(ctx.Owner.Id) is null)
-        { s.Note = "⚠️ You have no default LLM preset, so the book would have no model to write with. Choose one in abook: Settings → Default LLM Preset."; return null; }
+        { s.Note = Texts.T("cards.svc.noPreset"); return null; }
 
         var book = await repo.AddAsync(new Book
         {
             Title = d["title"].Trim(), Premise = d["premise"].Trim(), Genre = d.GetValueOrDefault("genre", ""),
-            Language = ABook.Core.Localization.SupportedLanguages.NormalizeBookLanguage(d.GetValueOrDefault("language", "English")), Mode = mode,
+            Language = ABook.Core.Localization.SupportedLanguages.NormalizeBookLanguage(d.GetValueOrDefault("language", ABook.Core.Localization.SupportedLanguages.Find(ctx.Owner.Language)?.EnglishName ?? "English")), Mode = mode,
             TargetChapterCount = mode == BookMode.Autonomous ? chapters : 0, UserId = ctx.Owner.Id,
         });
         await repo.AddMessageAsync(new AgentMessage
         {
             BookId = book.Id, AgentRole = AgentRole.Planner, MessageType = MessageType.SystemNote,
-            Content = "📘 Book created from Telegram.", IsResolved = true, Origin = OriginOf(ctx),
+            Content = Texts.T("cards.svc.bookCreatedNote"), IsResolved = true, Origin = OriginOf(ctx),
         });
 
         // The card becomes the new book's card; following it in a chat is a separate, explicit step (🔗 Connect a chat).
         ShowBook(ctx, book);
-        s.Note = $"✅ “{book.Title}” is created. To get its updates in a chat, use 🔗 Connect a chat.";
-        return "Created.";
+        s.Note = Texts.T("cards.svc.created", new { title = book.Title });
+        return Texts.T("cards.svc.createdAnswer");
     }
 
     /// <summary>A book of the list, opened in this same card — nothing is followed or subscribed.</summary>
     private async Task<string?> OpenBookAsync(Ctx ctx, int bookId)
     {
-        if (!ctx.IsOwner) return "Only the book's owner can do that.";
+        if (!ctx.IsOwner) return Texts.T("cards.svc.ownerOnly");
         var book = await repo.GetByIdAsync(bookId);
-        if (book is null || book.UserId != ctx.Owner.Id) return "That book isn't yours.";
+        if (book is null || book.UserId != ctx.Owner.Id) return Texts.T("cards.svc.notYourBook");
         ShowBook(ctx, book);
         return null;
     }
@@ -746,11 +746,11 @@ public sealed partial class TelegramCardService(
         var bookId = ctx.Book!.Id;
         ctx.State.Note = what switch
         {
-            "write" => WriteNote(await runs.WriteChapterAsync(bookId, chapterId), "the chapter"),
+            "write" => WriteNote(await runs.WriteChapterAsync(bookId, chapterId), "chapter"),
             "edit" => RunNote(await runs.EditChapterAsync(bookId, chapterId), ctx.Book.Mode == BookMode.Interactive
-                ? "🖋 Editing the prose in the book chat — it is checked afterwards, and can be undone there."
-                : "🖋 The Editor is polishing the prose — its notes arrive in the book's messages."),
-            _ => RunNote(await runs.CheckChapterAsync(bookId, chapterId), CheckNote(ctx.Book, "the chapter")),
+                ? Texts.T("cards.svc.editingChat")
+                : Texts.T("cards.svc.editing")),
+            _ => RunNote(await runs.CheckChapterAsync(bookId, chapterId), CheckNote(ctx.Book, "chapter")),
         };
         return null;
     }
@@ -761,17 +761,18 @@ public sealed partial class TelegramCardService(
         if (ctx.State.Kind != "section" || ctx.State.ItemId is not int sectionId) return null;
         var bookId = ctx.Book!.Id;
         ctx.State.Note = write
-            ? WriteNote(await runs.WriteSectionAsync(bookId, sectionId), "the section")
-            : RunNote(await runs.CheckSectionAsync(bookId, sectionId), CheckNote(ctx.Book, "the section's chapters"));
+            ? WriteNote(await runs.WriteSectionAsync(bookId, sectionId), "section")
+            : RunNote(await runs.CheckSectionAsync(bookId, sectionId), CheckNote(ctx.Book, "section"));
         return null;
     }
 
-    private static string CheckNote(Book book, string what) => book.Mode == BookMode.Interactive
-        ? $"🔍 Checking {what} — the fixes come as suggestions in the book chat."
-        : $"🔍 Checking {what} — findings arrive in the book's messages.";
+    /// <param name="what">"chapter" or "section".</param>
+    private static string CheckNote(Book book, string what) =>
+        Texts.T($"cards.svc.check.{what}.{(book.Mode == BookMode.Interactive ? "chat" : "messages")}");
 
+    /// <param name="what">"chapter" or "section".</param>
     private static string WriteNote(BookChatOutcome outcome, string what) =>
-        RunNote(outcome, $"✍️ Writing {what} — follow it in the book's chat or on its status card.");
+        RunNote(outcome, Texts.T($"cards.svc.writing.{what}"));
 
     private static string RunNote(BookChatOutcome outcome, string started) => outcome.Result == BookChatResult.Started
         ? started
@@ -781,12 +782,13 @@ public sealed partial class TelegramCardService(
     {
         if (ctx.State.ItemId is not int chapterId) return null;
         var chapter = await repo.GetChapterAsync(ctx.Book!.Id, chapterId);
-        if (chapter is null || string.IsNullOrWhiteSpace(chapter.Content)) { ctx.State.Note = "This chapter has no text yet."; return null; }
+        if (chapter is null || string.IsNullOrWhiteSpace(chapter.Content)) { ctx.State.Note = Texts.T("cards.svc.noText"); return null; }
         var binding = (await tg.GetActiveBindingsInChatAsync(ctx.Card.ChatId)).FirstOrDefault(b => b.BookId == ctx.Book.Id);
         var (bytes, contentType, fileName) = await exporter.ExportChapterAsync(ctx.Book.Id, chapterId, binding?.FileFormat ?? "epub");
         await api.SendDocumentAsync(ctx.Card.ChatId, ctx.Card.ThreadId, fileName, bytes, contentType,
-            $"📄 <b>Chapter {chapter.Number}: {H(Clip(chapter.Title, 150))}</b>\n{N(CountWords(chapter.Content))} words", ctx.Card.MessageId);
-        return "Sent.";
+            Texts.T("cards.svc.fileCaption", new { n = chapter.Number, title = H(Clip(chapter.Title, 150)) }) + "\n" +
+            Texts.T("cards.r.words", new { count = CountWords(chapter.Content) }), ctx.Card.MessageId);
+        return Texts.T("cards.svc.sent");
     }
 
     /// <summary>
@@ -796,29 +798,29 @@ public sealed partial class TelegramCardService(
     /// </summary>
     private async Task<string?> SendConnectCodeAsync(Ctx ctx, string levelName)
     {
-        if (!ctx.IsOwner) return "Only the book's owner can connect chats.";
+        if (!ctx.IsOwner) return Texts.T("cards.svc.ownerChats");
         if (!Enum.TryParse<TelegramAccessLevel>(levelName, out var level) || !Enum.IsDefined(level)) return null;
         var code = await bindings.CreateCodeAsync(ctx.Book!.Id, level, ctx.Owner.Id);
-        var sb = new StringBuilder("<h4>🔗 Connect a chat to “").Append(H(Clip(ctx.Book.Title, 80))).Append("” · ").Append(level).Append("</h4>")
-            .Append("<p>Works once, for 15 minutes. Everyone who can post in that chat gets ").Append(H(LevelText(level))).Append(".</p><ul>");
+        var sb = new StringBuilder("<h4>").Append(Texts.T("cards.svc.connectTitle", new { title = H(Clip(ctx.Book.Title, 80)), level })).Append("</h4>")
+            .Append("<p>").Append(Texts.T("cards.svc.connectOnce", new { level = H(LevelText(level)) })).Append("</p><ul>");
         if (bot.PrivateLink(code.Code) is { } privateLink)
-            sb.Append("<li><a href=\"").Append(H(privateLink)).Append("\">This private chat</a> — a private chat follows one book</li>");
+            sb.Append("<li><a href=\"").Append(H(privateLink)).Append("\">").Append(Texts.T("cards.svc.connectPrivate")).Append("</a>").Append(Texts.T("cards.svc.connectPrivateHint")).Append("</li>");
         if (bot.GroupLink(code.Code) is { } groupLink)
-            sb.Append("<li><a href=\"").Append(H(groupLink)).Append("\">Add the bot to a group</a> — it follows the book there</li>");
-        sb.Append("<li>A forum topic or a channel: send <code>/bind ").Append(H(code.Code)).Append("</code> there</li></ul>");
+            sb.Append("<li><a href=\"").Append(H(groupLink)).Append("\">").Append(Texts.T("cards.svc.connectGroup")).Append("</a>").Append(Texts.T("cards.svc.connectGroupHint")).Append("</li>");
+        sb.Append("<li>").Append(Texts.T("cards.svc.connectBind", new { code = H(code.Code) })).Append("</li></ul>");
         await TelegramRich.SendAsync(api, ctx.Card.ChatId, ctx.Card.ThreadId, sb.ToString(), replyTo: ctx.Card.MessageId);
-        ctx.State.Note = "🔗 The code is in the message below.";
-        return "Code sent.";
+        ctx.State.Note = Texts.T("cards.svc.codeBelow");
+        return Texts.T("cards.svc.codeSent");
     }
 
     /// <summary>Disconnects one of the chats that follow the book (owner only), like /unbind there.</summary>
     private async Task<string?> DisconnectAsync(Ctx ctx, int bindingId)
     {
-        if (!ctx.IsOwner) return "Only the book's owner can disconnect chats.";
+        if (!ctx.IsOwner) return Texts.T("cards.svc.ownerDisconnect");
         var binding = await tg.GetBindingAsync(bindingId);
-        if (binding is not { IsActive: true } || binding.BookId != ctx.Book!.Id) return "That chat isn't connected any more.";
-        await bindings.RevokeAsync(binding, $"disconnected by {ctx.From.Display} from the book card", tellChat: true, OriginOf(ctx));
-        ctx.State.Note = $"🔌 Disconnected: {binding.ChatTitle}.";
+        if (binding is not { IsActive: true } || binding.BookId != ctx.Book!.Id) return Texts.T("cards.svc.chatGone");
+        await bindings.RevokeAsync(binding, Texts.T("tgbind.cardDisconnected", new { who = ctx.From.Display }), tellChat: true, OriginOf(ctx));
+        ctx.State.Note = Texts.T("cards.svc.disconnected", new { chat = binding.ChatTitle });
         return null;
     }
 
@@ -829,15 +831,15 @@ public sealed partial class TelegramCardService(
         var book = ctx.Book!;
         if (format != "metadata" && !(await repo.GetChaptersAsync(book.Id)).Any(c => !string.IsNullOrWhiteSpace(c.Content)))
         {
-            ctx.State.Note = "No chapter has text yet — the 🗂 metadata download already shows the plan.";
+            ctx.State.Note = Texts.T("cards.svc.noChapterText");
             return null;
         }
         var (bytes, contentType, fileName) = await exporter.ExportAsync(book.Id, format);
         var caption = format == "metadata"
-            ? $"🗂 <b>{H(Clip(book.Title, 150))}</b> — metadata: each section as it is now, then the full timeline"
-            : $"📕 <b>{H(Clip(book.Title, 150))}</b> — the book as it stands";
+            ? Texts.T("cards.svc.metadataCaption", new { title = H(Clip(book.Title, 150)) })
+            : Texts.T("cards.svc.bookCaption", new { title = H(Clip(book.Title, 150)) });
         await api.SendDocumentAsync(ctx.Card.ChatId, ctx.Card.ThreadId, fileName, bytes, contentType, caption, ctx.Card.MessageId);
-        return "Sent.";
+        return Texts.T("cards.svc.sent");
     }
 
     // ── Helpers ───────────────────────────────────────────────────────────────

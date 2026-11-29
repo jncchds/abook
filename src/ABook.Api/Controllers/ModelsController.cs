@@ -49,7 +49,7 @@ public class ModelsController : ControllerBase
             if (string.Equals(provider, "GoogleAIStudio", StringComparison.OrdinalIgnoreCase))
             {
                 if (string.IsNullOrWhiteSpace(apiKey))
-                    return BadRequest(new { message = "API key is required for Google AI Studio." });
+                    return BadRequest(new { message = Texts.T("api.models.googleKey") });
                 // The key goes in a header, not the URL, so it stays out of logs.
                 var googleRequest = new HttpRequestMessage(HttpMethod.Get,
                     "https://generativelanguage.googleapis.com/v1beta/models?pageSize=1000");
@@ -100,7 +100,7 @@ public class ModelsController : ControllerBase
                     request.Headers.Add("Authorization", $"Bearer {apiKey}");
                 var resp = await client.SendAsync(request);
                 if (!resp.IsSuccessStatusCode)
-                    return UpstreamError(resp, "The OpenAI-compatible endpoint");
+                    return UpstreamError(resp, Texts.T("api.models.openAiCompatible"));
                 var json = await resp.Content.ReadAsStringAsync();
                 using var doc = JsonDocument.Parse(json);
                 var models = doc.RootElement.GetProperty("data")
@@ -130,20 +130,20 @@ public class ModelsController : ControllerBase
         }
         catch (HttpRequestException)
         {
-            return StatusCode(503, new { message = "LLM provider is not reachable." });
+            return StatusCode(503, new { message = Texts.T("api.models.unreachable") });
         }
         catch (TaskCanceledException)
         {
-            return StatusCode(504, new { message = "LLM provider did not respond in time." });
+            return StatusCode(504, new { message = Texts.T("api.models.timeout") });
         }
         catch (Exception ex) when (ex is UriFormatException or InvalidOperationException && !Uri.IsWellFormedUriString(baseUrl, UriKind.Absolute))
         {
-            return BadRequest(new { message = $"'{baseUrl}' is not a valid endpoint URL." });
+            return BadRequest(new { message = Texts.T("api.models.badUrl", new { url = baseUrl }) });
         }
         catch (Exception ex) when (ex is JsonException or KeyNotFoundException or InvalidOperationException)
         {
             _logger.LogWarning(ex, "Unexpected model list response from {Provider} at {Endpoint}", provider, baseUrl);
-            return StatusCode(502, new { message = "LLM provider returned an unexpected response — check the endpoint (OpenAI-compatible endpoints usually end in /v1)." });
+            return StatusCode(502, new { message = Texts.T("api.models.unexpected") });
         }
     }
 
@@ -154,8 +154,8 @@ public class ModelsController : ControllerBase
     private ObjectResult UpstreamError(HttpResponseMessage resp, string providerName)
     {
         var status = (int)resp.StatusCode;
-        var hint = status is 401 or 403 ? " — check the API key" : status == 404 ? " — check the endpoint URL" : "";
-        return StatusCode(502, new { message = $"{providerName} returned {status} {resp.ReasonPhrase}{hint}." });
+        var key = status is 401 or 403 ? "api.models.upstreamKey" : status == 404 ? "api.models.upstreamUrl" : "api.models.upstream";
+        return StatusCode(502, new { message = Texts.T(key, new { provider = providerName, status, reason = resp.ReasonPhrase }) });
     }
 
     [HttpPost("ollama/pull")]

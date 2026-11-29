@@ -69,7 +69,7 @@ public class PublicController : ControllerBase
         [FromQuery] int? chapterCount = null)
     {
         if (!_mode.IsEnabled && CurrentUserId is null)
-            return Unauthorized(new { message = "Authentication required in non-public mode." });
+            return Unauthorized(new { message = Texts.T("api.auth.publicOnly") });
 
         page = Math.Max(1, page);
         pageSize = Math.Clamp(pageSize, 1, 100);
@@ -100,7 +100,7 @@ public class PublicController : ControllerBase
     public async Task<IActionResult> GetBook(int id)
     {
         if (!_mode.IsEnabled && CurrentUserId is null)
-            return Unauthorized(new { message = "Authentication required in non-public mode." });
+            return Unauthorized(new { message = Texts.T("api.auth.publicOnly") });
 
         var book = await _repo.GetByIdWithActiveDetailsAsync(id);
         if (book is null) return NotFound();
@@ -154,7 +154,7 @@ public class PublicController : ControllerBase
     public async Task<IActionResult> Image(int id, int imageId)
     {
         if (!_mode.IsEnabled && CurrentUserId is null)
-            return Unauthorized(new { message = "Authentication required in non-public mode." });
+            return Unauthorized(new { message = Texts.T("api.auth.publicOnly") });
 
         var book = await _repo.GetByIdAsync(id);
         if (book is null) return NotFound();
@@ -172,7 +172,7 @@ public class PublicController : ControllerBase
     public async Task<IActionResult> Export(int id, [FromQuery] string format = "html")
     {
         if (!_mode.IsEnabled && CurrentUserId is null)
-            return Unauthorized(new { message = "Authentication required in non-public mode." });
+            return Unauthorized(new { message = Texts.T("api.auth.publicOnly") });
 
         var book = await _repo.GetByIdAsync(id);
         if (book is null) return NotFound();

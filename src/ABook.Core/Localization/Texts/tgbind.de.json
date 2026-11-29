@@ -1,0 +1,32 @@
+{
+  "tgbind": {
+    "codeInvalid": "❌ Dieser Code ist ungültig. Der Besitzer des Buchs kann in abook einen neuen erstellen: Bucheinstellungen → Telegram.",
+    "codeUsed": "❌ Dieser Code wurde bereits verwendet. Bitte den Besitzer des Buchs um einen neuen.",
+    "codeExpired": "❌ Dieser Code ist abgelaufen. Bitte den Besitzer des Buchs um einen neuen.",
+    "bookGone": "❌ Das Buch gibt es nicht mehr.",
+    "justBound": "❌ Dieser Chat wurde gerade eben mit einem Buch verbunden. Sende zuerst /unbind.",
+    "connectedNote": "🔗 Mit Telegram verbunden: {chat} ({level}).",
+    "privateChat": "Privater Chat mit {who}",
+    "topic": " · Thema",
+    "alreadyChat": "ℹ️ Dieser Chat folgt diesem Buch bereits.",
+    "alreadyTopic": "ℹ️ Dieses Thema folgt diesem Buch bereits.",
+    "anotherBook": "einem anderen Buch",
+    "otherChat": "❌ Dieser Chat folgt bereits „{title}“. Sende hier zuerst /unbind oder nutze für das andere Buch eine Gruppe (oder eines ihrer Themen).",
+    "otherTopic": "❌ Dieses Thema folgt bereits „{title}“. Sende hier zuerst /unbind oder nutze ein anderes Thema.",
+    "theBook": "dem Buch",
+    "disconnectedChat": "🔌 Dieser Chat ist nicht mehr mit <b>{title}</b> verbunden: {reason}",
+    "disconnectedTopic": "🔌 Dieses Thema ist nicht mehr mit <b>{title}</b> verbunden: {reason}",
+    "disconnectedNote": "🔌 Von Telegram getrennt: {chat} — {reason}",
+    "bookDeleted": "🗑 Das hier verbundene Buch wurde in abook gelöscht. Dieser Chat ist nicht mehr verbunden.",
+    "linkPrivate": "🔒 Verknüpfe dein Konto im privaten Chat mit dem Bot, nicht hier.",
+    "linkInvalid": "❌ Dieser Link ist ungültig. Erstelle in abook einen neuen: Einstellungen → Telegram.",
+    "linkUsed": "❌ Dieser Link wurde bereits verwendet. Erstelle in abook einen neuen: Einstellungen → Telegram.",
+    "linkExpired": "❌ Dieser Link ist abgelaufen. Erstelle in abook einen neuen: Einstellungen → Telegram.",
+    "accountGone": "❌ Dieses abook-Konto gibt es nicht mehr.",
+    "alreadyLinked": "❌ Dieses Telegram-Konto ist bereits mit dem abook-Konto <b>{name}</b> verknüpft. Sende zuerst /unlink.",
+    "linkUsedShort": "❌ Dieser Link wurde bereits verwendet.",
+    "linked": "✅ Mit dem abook-Konto <b>{name}</b> verknüpft.\n\nHier kannst du deine Bücher verwalten: /newbook startet eins, /books öffnet eins, /book im Thema eines Buchs zeigt seine Einstellungen und Inhalte. In jedem Chat, der mit einem deiner Bücher verbunden ist, hast du jetzt alle Rechte. /unlink macht es rückgängig.",
+    "ownerDisconnected": "vom Besitzer des Buchs getrennt",
+    "cardDisconnected": "von {who} über die Buchkarte getrennt"
+  }
+}

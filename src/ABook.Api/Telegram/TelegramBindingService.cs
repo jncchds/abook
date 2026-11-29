@@ -15,6 +15,7 @@ namespace ABook.Api.Telegram;
 public sealed partial class TelegramBindingService(
     ITelegramRepository tg,
     IBookRepository books,
+    IUserRepository users,
     IBookNotifier notifier,
     TelegramApi api,
     TelegramDispatcher dispatcher,
@@ -52,11 +53,13 @@ public sealed partial class TelegramBindingService(
     public async Task<string?> BindAsync(TgMessage message, string code)
     {
         var found = LooksLikeCode(code) ? await tg.FindBindCodeAsync(HashCode(code)) : null;
-        if (found is null) return "❌ This code isn't valid. The book's owner can make a new one in abook: Book Settings → Telegram.";
-        if (found.UsedAt is not null) return "❌ This code was already used. Ask the book's owner for a new one.";
-        if (found.ExpiresAt < DateTime.UtcNow) return "❌ This code has expired. Ask the book's owner for a new one.";
+        if (found is null) return Texts.T("tgbind.codeInvalid");
+        if (found.UsedAt is not null) return Texts.T("tgbind.codeUsed");
+        if (found.ExpiresAt < DateTime.UtcNow) return Texts.T("tgbind.codeExpired");
         var book = await books.GetByIdAsync(found.BookId);
-        if (book is null) return "❌ The book no longer exists.";
+        if (book is null) return Texts.T("tgbind.bookGone");
+        // From here on the chat follows the book: it is answered in the book's author language.
+        using var texts = Texts.Use(await TelegramLanguage.OfBookAsync(books, users, book.Id));
 
         var chat = message.Chat;
         var thread = message.TopicId;
@@ -64,7 +67,7 @@ public sealed partial class TelegramBindingService(
         var title = ChatTitle(message);
         if (await BusyAsync(chat.Id, thread, book.Id) is { } busy) return busy;
 
-        if (!await tg.TryUseBindCodeAsync(found.Id)) return "❌ This code was already used. Ask the book's owner for a new one.";
+        if (!await tg.TryUseBindCodeAsync(found.Id)) return Texts.T("tgbind.codeUsed");
 
         TelegramBinding binding;
         try
@@ -83,11 +86,11 @@ public sealed partial class TelegramBindingService(
         }
         catch (DbUpdateException)
         {
-            return "❌ This chat was connected to a book a moment ago. Send /unbind first.";
+            return Texts.T("tgbind.justBound");
         }
 
         await RecordExistingContentAsync(binding);
-        await AddBookNoteAsync(book.Id, $"🔗 Connected to Telegram: {binding.ChatTitle} ({binding.Level}).",
+        await AddBookNoteAsync(book.Id, Texts.T("tgbind.connectedNote", new { chat = binding.ChatTitle, level = binding.Level }),
             Origin(message.From, binding));
         dispatcher.Attach(binding);
         logger.LogInformation("Telegram: book {BookId} bound to chat {ChatId} topic {ThreadId} ({Level}).",
@@ -97,18 +100,16 @@ public sealed partial class TelegramBindingService(
 
     private static string ChatTitle(TgMessage message) =>
         message.Chat.Type == "private"
-            ? $"Private chat with {message.From?.Display ?? message.Chat.Display}{(message.TopicId is not null ? " · topic" : "")}"
-            : message.Chat.Display + (message.TopicId is not null ? " · topic" : "");
+            ? Texts.T("tgbind.privateChat", new { who = message.From?.Display ?? message.Chat.Display }) + (message.TopicId is not null ? Texts.T("tgbind.topic") : "")
+            : message.Chat.Display + (message.TopicId is not null ? Texts.T("tgbind.topic") : "");
 
     /// <summary>Why this chat (or topic) can't take the book: it already follows it, or another one. Null when free.</summary>
     private async Task<string?> BusyAsync(long chatId, int? thread, int bookId)
     {
         if (await tg.FindActiveBindingAsync(chatId, thread) is not { } existing) return null;
-        var where = thread is null ? "chat" : "topic";
-        if (existing.BookId == bookId) return $"ℹ️ This {where} already follows this book.";
+        if (existing.BookId == bookId) return Texts.T(thread is null ? "tgbind.alreadyChat" : "tgbind.alreadyTopic");
         var other = await books.GetByIdAsync(existing.BookId);
-        return $"❌ This {where} already follows “{H(other?.Title ?? "another book")}”. Send /unbind here first" +
-               (thread is null ? ", or use a group (or one of its topics) for the other book." : ", or use another topic.");
+        return Texts.T(thread is null ? "tgbind.otherChat" : "tgbind.otherTopic", new { title = H(other?.Title ?? Texts.T("tgbind.anotherBook")) });
     }
 
     /// <summary>
@@ -149,12 +150,14 @@ public sealed partial class TelegramBindingService(
         dispatcher.Detach(binding.Id);
 
         var book = await books.GetByIdAsync(binding.BookId);
+        using var texts = Texts.Use(await TelegramLanguage.OfBookAsync(books, users, binding.BookId));
         if (tellChat)
         {
             try
             {
                 await api.SendMessageAsync(binding.ChatId, binding.ThreadId,
-                    $"🔌 This {(binding.ThreadId is null ? "chat" : "topic")} is no longer connected to <b>{H(book?.Title ?? "the book")}</b>: {H(reason)}");
+                    Texts.T(binding.ThreadId is null ? "tgbind.disconnectedChat" : "tgbind.disconnectedTopic",
+                        new { title = H(book?.Title ?? Texts.T("tgbind.theBook")), reason = H(reason) }));
             }
             catch (Exception ex) when (ex is TelegramApiException or HttpRequestException or TaskCanceledException)
             {
@@ -162,12 +165,13 @@ public sealed partial class TelegramBindingService(
             }
         }
         if (book is not null)
-            await AddBookNoteAsync(book.Id, $"🔌 Disconnected from Telegram: {binding.ChatTitle} — {reason}", origin);
+            await AddBookNoteAsync(book.Id, Texts.T("tgbind.disconnectedNote", new { chat = binding.ChatTitle, reason }), origin);
     }
 
     /// <summary>The book is about to be deleted: tell its chats (the bindings go with the book).</summary>
     public async Task NotifyBookDeletedAsync(int bookId)
     {
+        using var texts = Texts.Use(await TelegramLanguage.OfBookAsync(books, users, bookId));
         foreach (var binding in await tg.GetBindingsForBookAsync(bookId))
         {
             dispatcher.Detach(binding.Id);
@@ -175,7 +179,7 @@ public sealed partial class TelegramBindingService(
             {
                 using var cts = new CancellationTokenSource(TimeSpan.FromSeconds(5));
                 await api.SendMessageAsync(binding.ChatId, binding.ThreadId,
-                    "🗑 The book connected here was deleted in abook. This chat is no longer connected.", ct: cts.Token);
+                    Texts.T("tgbind.bookDeleted"), ct: cts.Token);
             }
             catch (Exception ex) when (ex is TelegramApiException or HttpRequestException or TaskCanceledException) { }
         }

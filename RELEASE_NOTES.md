@@ -8,7 +8,9 @@
 - feat(i18n): **book language field with suggestions** — new books start in your interface language; the field (new book, Book Settings) suggests every supported language under its name in all five languages (*German*, *Deutsch*, *Німецька*, *Немецкий*, *Niemiecki* …) and warns when the language you type has no prompts (the agents then get English instructions). Telegram's new-book card and MCP `create_book` / `update_book` accept the same names
 - change(db): **existing books' languages are normalised** — a migration stores any of the 25 recognised names (or a code such as `de`) under its listed spelling, so those books get prompts in their language; other values are left as they are
 - fix(ui): the plot-thread form offered types and statuses the server does not know (Main, Open, Abandoned …); it now lists the real ones (Main plot, Subplot … / Active, Resolved, Dormant)
-- Not yet translated: messages the server writes itself (agent progress notes, error messages, rewind moment labels) and the Telegram bot
+- feat(i18n): **everything abook writes for you is in your language** — agent progress and system notes, the checker's and Editor's reports, book-chat notes, suggestion labels and results, error messages, rewind moments, restart notices and the metadata export now come from translated catalogs (with real plural forms: «3 розділи», «5 глав», «2 rozdziały»). The web app sends its language with every request; agent runs use the book owner's language
+- feat(telegram): **the bot speaks your language** — a chat or topic that follows a book uses its owner's language, the private chat uses your account's language (or your Telegram app's before you link one), and the command menu is registered in all five languages. Replies such as «відхилити 2» / «ablehnen 2» work like "reject 2"
+- feat(i18n): **exported books are in the book's language** — chapter headings, the table of contents, the FB2 annotation labels and the HTML reader's buttons follow the book's language (English when abook has no texts for it)
 
 ## v0.6.0 — 2026-11-29
 

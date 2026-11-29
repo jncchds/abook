@@ -1,0 +1,42 @@
+{
+  "rewind": {
+    "beforeMessage": "Перед вашим сообщением «{text}»",
+    "afterReply": "После ответа «{text}»",
+    "afterVersion": "После главы {n} v{version}",
+    "afterVersionBy": "После главы {n} v{version} ({by})",
+    "afterRewind": "После отката",
+    "before": "Перед началом: {what}",
+    "after": {
+      "Completed": "После завершения: {what}",
+      "Failed": "После ошибки: {what}",
+      "Cancelled": "После остановки: {what}",
+      "Ended": "После окончания: {what}"
+    },
+    "run": {
+      "workflow": "процесс",
+      "plan": "планирование",
+      "write": "написание",
+      "edit": "редактура",
+      "continuity": "проверка согласованности",
+      "illustrate-plan": "планирование иллюстраций",
+      "illustrate": "иллюстрирование",
+      "chat": "ответ чата книги",
+      "chat-apply": "применение изменений",
+      "chat-undo": "отмена"
+    },
+    "label": {
+      "book": "Книга (замысел, название, ход планирования, память чата)",
+      "bible": "Библия истории",
+      "chapter": "Глава {n}",
+      "chapterTitled": "Глава {n}: {title}",
+      "section": "Часть {n}",
+      "sectionTitled": "Часть {n}: {title}",
+      "character": "Персонаж {name}",
+      "thread": "Сюжетная линия {name}",
+      "clarification": "Уточнение «{text}»",
+      "proposal": "Предложение чата книги «{text}»"
+    },
+    "interrupted": "Прервано перезапуском сервера.",
+    "rewoundProposal": "Откачено — сделано после момента, к которому откатили книгу."
+  }
+}

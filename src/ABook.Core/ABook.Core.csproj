@@ -10,4 +10,9 @@
     <PackageReference Include="Microsoft.Extensions.AI.Abstractions" Version="11.0.1" />
   </ItemGroup>
 
+  <ItemGroup>
+    <!-- "agents.en.json" is not a satellite resource: keep every catalog in this assembly under a fixed name. -->
+    <EmbeddedResource Include="Localization/Texts/*.json" WithCulture="false" LogicalName="ABook.Core.Localization.Texts.%(Filename)%(Extension)" />
+  </ItemGroup>
+
 </Project>

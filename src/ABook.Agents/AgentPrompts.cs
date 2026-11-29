@@ -112,27 +112,31 @@ public static class Prompts
     /// <summary>The set in use in this async flow — the run's book language (see <see cref="Use"/>), English outside one.</summary>
     public static PromptTemplates Current => Scope.Value?.Set ?? English;
 
-    /// <summary>The language the agents speak to the author in during this async flow (see <see cref="Use"/>).</summary>
-    public static SupportedLanguage Author => Scope.Value?.Author ?? SupportedLanguages.English;
+    /// <summary>The language the agents speak to the author in during this async flow (see <see cref="Use"/>) — also the
+    /// language of abook's own texts (<see cref="Texts.Current"/>).</summary>
+    public static SupportedLanguage Author => Scope.Value?.Author ?? Texts.Current;
 
     /// <summary>The author's language for a book: the owner's UI language, else the book's language when supported, else English.</summary>
     public static SupportedLanguage AuthorFor(string? bookLanguage, string? authorLanguage) =>
-        SupportedLanguages.Find(authorLanguage) ?? SupportedLanguages.Find(bookLanguage) ?? SupportedLanguages.English;
+        SupportedLanguages.AuthorLanguage(bookLanguage, authorLanguage);
 
     /// <summary>
     /// Makes the set for the book's <paramref name="language"/> current for this async flow until disposed, with the
-    /// author spoken to in <paramref name="authorLanguage"/> (see <see cref="AuthorFor"/>).
+    /// author spoken to in <paramref name="authorLanguage"/> (see <see cref="AuthorFor"/>) — abook's own texts
+    /// (<see cref="Texts"/>) follow the author too.
     /// </summary>
     public static IDisposable Use(string? language, string? authorLanguage = null)
     {
         var previous = Scope.Value;
-        Scope.Value = new PromptScope(For(language), AuthorFor(language, authorLanguage));
-        return new Restore(previous);
+        var author = AuthorFor(language, authorLanguage);
+        Scope.Value = new PromptScope(For(language), author);
+        var texts = Texts.Use(author);
+        return new Restore(previous, texts);
     }
 
-    private sealed class Restore(PromptScope? previous) : IDisposable
+    private sealed class Restore(PromptScope? previous, IDisposable texts) : IDisposable
     {
-        public void Dispose() => Scope.Value = previous;
+        public void Dispose() { texts.Dispose(); Scope.Value = previous; }
     }
 }
 

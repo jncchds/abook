@@ -1,0 +1,18 @@
+{
+  "export": {
+    "chapter": "Rozdział {n}",
+    "contents": "Spis treści",
+    "setting": "Świat:",
+    "tone": "Ton:",
+    "theme": "Motyw",
+    "size": "Rozmiar",
+    "smaller": "Zmniejsz czcionkę",
+    "larger": "Zwiększ czcionkę",
+    "light": "Jasny",
+    "dark": "Ciemny",
+    "contrast": "Kontrastowy",
+    "sepia": "Sepia",
+    "solarized": "Solarized",
+    "retro": "Retro"
+  }
+}

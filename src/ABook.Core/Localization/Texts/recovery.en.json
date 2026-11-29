@@ -1,0 +1,11 @@
+{
+  "recovery": {
+    "chat": "The book chat was interrupted by a server restart. Retry your message, or apply the change again.",
+    "run": "Agent run was interrupted by a server restart.",
+    "clarifications": "The server restarted while the planner was waiting for your clarifications. Your answers are kept — answer the open ones on the Clarifications page.",
+    "question": "The server restarted while the agent was waiting for your answer, so that question can no longer be answered.",
+    "rewindHint": "Nothing was changed; start the rewind again.",
+    "resumeHint": "Plan Book and Write Book pick up where it stopped (Telegram: /plan, /continue); a chapter or section run can simply be started again.",
+    "run_id": "(run {id})"
+  }
+}

@@ -161,7 +161,7 @@ public class EditorAgentFeedbackTests
     public void BuildEditorialFeedback_NoPatches_HeaderOnly()
     {
         var text = EditorAgent.BuildEditorialFeedback([], []).ToString();
-        Assert.Contains("0 patch(es) applied", text);
+        Assert.Contains("0 patches applied", text);
         Assert.DoesNotContain("###", text);
     }
 
@@ -188,7 +188,7 @@ public class EditorAgentFeedbackTests
     {
         var applied = new[] { MakeIssue("grammar"), MakeIssue("grammar"), MakeIssue("style") };
         var text = EditorAgent.BuildEditorialFeedback(applied, []).ToString();
-        Assert.Contains("3 patch(es) applied", text);
+        Assert.Contains("3 patches applied", text);
     }
 
     [Fact]

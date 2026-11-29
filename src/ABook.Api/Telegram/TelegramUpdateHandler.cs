@@ -40,28 +40,26 @@ public sealed class TelegramUpdateHandler(
     private static readonly TimeSpan HintInterval = TimeSpan.FromMinutes(10);
     private readonly ConcurrentDictionary<(long Chat, long User), (bool IsAdmin, DateTime Until)> _admins = new();
 
-    public static readonly (string Command, string Description)[] Commands =
-    [
-        ("status", "Post a fresh status card"),
-        ("run", "Start the book (plan and write)"),
-        ("plan", "Only plan the book, to review the plan before writing"),
-        ("continue", "Continue where the book stopped"),
-        ("stop", "Stop the running agent"),
-        ("export", "Send the book as a file (epub, fb2, html or metadata)"),
-        ("note", "Add a note the agents follow: /note text"),
-        ("questions", "Show the planner's open question"),
-        ("lock", "Lock the premise and Story Bible and start writing (Interactive books)"),
-        ("write", "Write the next chapter, or /write N"),
-        ("rewind", "Rewind the book to an earlier moment (reply to a message, or pick one)"),
-        ("unbind", "Disconnect this chat from the book"),
-        ("newbook", "Start a new book (private chat, linked account)"),
-        ("books", "See and edit your books (private chat, linked account)"),
-        ("book", "The book's card: settings, content, downloads"),
-        ("help", "What the bot does here"),
-    ];
+    private static readonly string[] CommandNames =
+        ["status", "run", "plan", "continue", "stop", "export", "note", "questions", "lock", "write", "rewind", "unbind", "newbook", "books", "book", "help"];
+
+    /// <summary>The command menu, described in the current text language.</summary>
+    public static (string Command, string Description)[] Commands() =>
+        [.. CommandNames.Select(c => (c, Texts.T($"tg.commands.{c}")))];
 
     public async Task HandleAsync(TgUpdate update, CancellationToken ct)
     {
+        SupportedLanguage language;
+        using (var scope = scopes.CreateScope())
+        {
+            try { language = await TelegramLanguage.OfUpdateAsync(scope.ServiceProvider, update); }
+            catch (Exception ex) when (ex is not OperationCanceledException)
+            {
+                logger.LogWarning(ex, "Telegram: language of update {UpdateId} unknown — {Message}", update.UpdateId, ex.Message);
+                language = SupportedLanguages.English;
+            }
+        }
+        using var texts = Texts.Use(language);
         try
         {
             if (update.Message is { } message) await OnMessageAsync(message, isChannel: false, ct);
@@ -198,25 +196,25 @@ public sealed class TelegramUpdateHandler(
     {
         if (message.Chat.Type != "private" || message.From is not { } from)
         {
-            await ReplyAsync(message, "🔒 Books are managed in the private chat with the bot — open it and send the command there.");
+            await ReplyAsync(message, Texts.T("tg.privateOnly"));
             return;
         }
         var accounts = sp.GetRequiredService<TelegramAccountService>();
         var user = await accounts.LinkedUserAsync(from.Id);
         if (user is null)
         {
-            await ReplyAsync(message, "🔗 This Telegram account isn't linked to abook yet. In abook open <b>Settings → Telegram</b> and use the link there.");
+            await ReplyAsync(message, Texts.T("tg.notLinked"));
             return;
         }
         var cards = sp.GetRequiredService<Cards.TelegramCardService>();
         switch (command)
         {
             case "account":
-                await ReplyAsync(message, $"👤 Linked to the abook account <b>{H(user.Username)}</b>. /unlink to undo.");
+                await ReplyAsync(message, Texts.T("tg.account", new { name = H(user.Username) }));
                 break;
             case "unlink":
                 await accounts.UnlinkAsync(user);
-                await ReplyAsync(message, "🔌 Unlinked. Chats connected with a code keep working; book management here stops.");
+                await ReplyAsync(message, Texts.T("tg.unlinked"));
                 break;
             case "newbook":
                 await cards.OpenAsync(message.Chat.Id, message.TopicId, from, user, new Cards.CardState { Kind = "newbook", Awaiting = "title" }, null, message.MessageId);
@@ -244,7 +242,7 @@ public sealed class TelegramUpdateHandler(
             if (message.Chat.Type == "private" && linked is not null)
                 await cards.OpenAsync(message.Chat.Id, message.TopicId, from, linked, new Cards.CardState { Kind = "books" }, null, message.MessageId);
             else
-                await ReplyAsync(message, "📖 This chat doesn't follow a book. A book's owner can connect it from the book's card (🔗 Chats) or from Book Settings → Telegram in abook.");
+                await ReplyAsync(message, Texts.T("tg.noBookHere"));
             return;
         }
         if (linked is not null && book.UserId == linked.Id)
@@ -254,13 +252,13 @@ public sealed class TelegramUpdateHandler(
         }
         if (await DenialAsync(binding, TelegramAccessLevel.Participate, from, message) is { } denied)
         {
-            await ReplyAsync(message, H(denied) + " The book's card needs Participate access here.");
+            await ReplyAsync(message, H(denied) + Texts.T("tg.cardNeedsParticipate"));
             return;
         }
         var owner = book.UserId is int ownerId ? await sp.GetRequiredService<IUserRepository>().GetByIdAsync(ownerId) : null;
         if (owner is null)
         {
-            await ReplyAsync(message, "📖 This book has no owner account, so it has no card.");
+            await ReplyAsync(message, Texts.T("tg.noOwner"));
             return;
         }
         await cards.OpenAsync(message.Chat.Id, message.TopicId, from, owner,
@@ -286,8 +284,7 @@ public sealed class TelegramUpdateHandler(
         if (message.Chat.Type == "private" && message.From is { } from
             && await sp.GetRequiredService<TelegramAccountService>().LinkedUserAsync(from.Id) is { } linked)
         {
-            await ReplyAsync(message, $"👋 You're linked as <b>{H(linked.Username)}</b>.\n\n/newbook — start a book\n/books — see and edit your books here\n" +
-                                      "To get a book's updates in this chat or a group: its card → 🔗 Chats");
+            await ReplyAsync(message, Texts.T("tg.linkedHello", new { name = H(linked.Username) }));
             return;
         }
 
@@ -296,16 +293,14 @@ public sealed class TelegramUpdateHandler(
         {
             var titles = new List<string>();
             foreach (var b in elsewhere)
-                titles.Add((await sp.GetRequiredService<IBookRepository>().GetByIdAsync(b.BookId))?.Title ?? "a book");
+                titles.Add((await sp.GetRequiredService<IBookRepository>().GetByIdAsync(b.BookId))?.Title ?? Texts.T("tg.aBook"));
             await ReplyAsync(message,
-                $"📚 Books here have their own {(elsewhere.Any(b => b.ThreadId is not null) ? "topics" : "chats")}: " +
-                string.Join(", ", titles.Select(t => $"<b>{H(Clip(t, 80))}</b>")) + ". Write in the book's topic.");
+                Texts.T(elsewhere.Any(b => b.ThreadId is not null) ? "tg.booksInTopics" : "tg.booksInChats",
+                    new { titles = string.Join(", ", titles.Select(t => $"<b>{H(Clip(t, 80))}</b>")) }));
             return;
         }
         await ReplyAsync(message,
-            "👋 This is the abook bot. It isn't connected to a book here yet.\n\n" +
-            "To connect one, the book's owner opens <b>Book Settings → Telegram</b> in abook, makes a code and sends it here " +
-            "(<code>/bind CODE</code>), or uses the links shown there.");
+            Texts.T("tg.hello"));
     }
 
     private async Task OnCommandAsync(IServiceProvider sp, TelegramBinding binding, TgMessage message, string command, string args)
@@ -369,14 +364,14 @@ public sealed class TelegramUpdateHandler(
             case "unbind":
                 if (!await RequireAsync(binding, TelegramAccessLevel.Control, message.From, message, adminsAlways: true)) return;
                 await sp.GetRequiredService<TelegramBindingService>()
-                    .RevokeAsync(binding, $"disconnected by {message.From?.Display ?? "an admin"} with /unbind", tellChat: true, origin);
+                    .RevokeAsync(binding, Texts.T("tg.unbindReason", new { who = message.From?.Display ?? Texts.T("tg.anAdmin") }), tellChat: true, origin);
                 break;
             case var details when details.StartsWith(DetailsCommandPrefix[1..], StringComparison.Ordinal)
                                   && int.TryParse(details[(DetailsCommandPrefix.Length - 1)..], out var proposalId):
                 await SendProposalDetailsAsync(sp, binding, message, proposalId);
                 break;
             default:
-                await ReplyAsync(message, "🤔 Unknown command. /help lists what the bot can do here.");
+                await ReplyAsync(message, Texts.T("tg.unknownCommand"));
                 break;
         }
     }
@@ -390,8 +385,8 @@ public sealed class TelegramUpdateHandler(
         return outcome.Result switch
         {
             BookChatResult.Done when outcome.Message is not null => "🔒 " + H(outcome.Message),
-            BookChatResult.Done => "🔒 Premise and Story Bible locked — the book chat now writes chapters. Only the owner can unlock them, in Book Settings.",
-            _ => "⚠️ " + H(outcome.Message ?? "Not possible right now."),
+            BookChatResult.Done => Texts.T("tg.locked"),
+            _ => "⚠️ " + H(outcome.Message ?? Texts.T("tg.notPossible")),
         };
     }
 
@@ -410,27 +405,27 @@ public sealed class TelegramUpdateHandler(
         if (words.Length > 0 && int.TryParse(words[0], out var number))
         {
             chapter = chapters.FirstOrDefault(c => c.Number == number);
-            if (chapter is null) return ($"📚 The book has no Chapter {number}.", null);
+            if (chapter is null) return (Texts.T("tg.noChapter", new { n = number }), null);
         }
         else
         {
             chapter = NextUnwritten(chapters);
-            if (chapter is null) return ("📚 Every chapter is written. <code>/write N</code> rewrites Chapter N from its outline; to add one, ask the book chat.", null);
+            if (chapter is null) return (Texts.T("tg.allWritten"), null);
             words = args.Trim().Length > 0 ? ["", args.Trim()] : [];
         }
         var instructions = words.Length > 1 ? words[1] : null;
         var skipped = BookContentService.UnwrittenBefore(chapters, chapter.Number);
         if (skipped.Count > 0)
-            return ($"⚠️ {BookContentService.ChapterList(skipped)} not written yet. Write Chapter {chapter.Number}: {H(chapter.Title)} first anyway?" +
-                    (instructions is null ? "" : "\n<i>The button writes it without your instructions — to keep them, write the chapters before it first.</i>"),
-                [[new TgButton($"✍️ Write Chapter {chapter.Number} anyway", Callback(binding.Id, "wrch", chapter.Id), Style: "danger"),
-                  new TgButton($"✍️ Write Chapter {skipped[0].Number} instead", Callback(binding.Id, "wrch", skipped[0].Id))]]);
+            return (Texts.T("tg.notWrittenBefore", new { chapters = BookContentService.ChapterList(skipped), n = chapter.Number, title = H(chapter.Title) }) +
+                    (instructions is null ? "" : Texts.T("tg.buttonDropsInstructions")),
+                [[new TgButton(Texts.T("tg.writeAnyway", new { n = chapter.Number }), Callback(binding.Id, "wrch", chapter.Id), Style: "danger"),
+                  new TgButton(Texts.T("tg.writeInstead", new { n = skipped[0].Number }), Callback(binding.Id, "wrch", skipped[0].Id))]]);
         var outcome = await runs.WriteChapterAsync(binding.BookId, chapter.Id, instructions);
         dispatcher.Worker(binding.Id)?.SyncChatSoon();
         dispatcher.Worker(binding.Id)?.RefreshStatus();
         return (outcome.Result == BookChatResult.Started
-            ? $"✍️ {(chapter.Content.Trim().Length > 0 ? "Rewriting" : "Writing")} Chapter {chapter.Number}: {H(chapter.Title)} — follow it here."
-            : "⚠️ " + H(outcome.Message ?? "Not possible right now."), null);
+            ? Texts.T(chapter.Content.Trim().Length > 0 ? "tg.rewriting" : "tg.writing", new { n = chapter.Number, title = H(chapter.Title) })
+            : "⚠️ " + H(outcome.Message ?? Texts.T("tg.notPossible")), null);
     }
 
     /// <summary>/help as a rich message: what the thread follows and can do, then the commands for its level.</summary>
@@ -439,44 +434,42 @@ public sealed class TelegramUpdateHandler(
         var book = await sp.GetRequiredService<IBookRepository>().GetByIdAsync(binding.BookId);
         var interactive = book?.Mode == BookMode.Interactive;
         var sb = new System.Text.StringBuilder();
-        sb.Append("<h3>📖 ").Append(H(book?.Title ?? "A book")).Append("</h3>")
-          .Append("<p>This ").Append(binding.ThreadId is null ? "chat" : "topic").Append(" follows the book. Everyone here can ")
-          .Append(H(LevelText(binding.Level))).Append(".</p>")
-          .Append("<p>The pinned card shows what the agents are doing. Chapter files arrive after each chapter edit, and the whole book when it is finished.</p>");
+        sb.Append("<h3>📖 ").Append(H(book?.Title ?? Texts.T("tg.help.aBook"))).Append("</h3>")
+          .Append("<p>").Append(Texts.T(binding.ThreadId is null ? "tg.help.followsChat" : "tg.help.followsTopic", new { level = H(LevelText(binding.Level)) })).Append("</p>")
+          .Append("<p>").Append(Texts.T("tg.help.card")).Append("</p>");
         if (binding.Level >= TelegramAccessLevel.Participate)
             sb.Append("<p>").Append(interactive
-                ? "💬 Write here to talk to the book chat; its suggested changes come with buttons — tick several, or tap <i>details</i>. Reply to them with anything else to change and get a revised list."
-                : "❓ When the planner asks something, <b>reply to its question message</b> to answer.").Append("</p>");
+                ? Texts.T("tg.help.interactive")
+                : Texts.T("tg.help.autonomous")).Append("</p>");
 
-        var commands = new List<(string Command, string What)> { ("/status", "post a fresh status card") };
+        var commands = new List<(string Command, string What)> { ("/status", Texts.T("tg.help.status")) };
         if (binding.Level >= TelegramAccessLevel.Participate)
         {
-            commands.Add(("/export [epub|fb2|html|metadata]", "the book as it stands"));
-            commands.Add(("/note text", "a note the agents follow from now on"));
-            commands.Add(("/questions", "the planner's open question"));
-            if (interactive) commands.Add(("/lock", "lock the premise and Story Bible and start writing"));
-            commands.Add((interactive ? "/write [N] [instructions]" : "/write [N]",
-                "write the next chapter (or Chapter N; a written one is rewritten from its outline)"));
+            commands.Add(("/export [epub|fb2|html|metadata]", Texts.T("tg.help.export")));
+            commands.Add((Texts.T("tg.help.noteArg"), Texts.T("tg.help.note")));
+            commands.Add(("/questions", Texts.T("tg.help.questions")));
+            if (interactive) commands.Add(("/lock", Texts.T("tg.help.lock")));
+            commands.Add((interactive ? Texts.T("tg.help.writeArgs") : "/write [N]", Texts.T("tg.help.write")));
             commands.Add(("/book", binding.Level == TelegramAccessLevel.Control
-                ? "the book's card: settings, content, downloads"
-                : "the book's card: content and downloads (settings, archiving and runs need Control)"));
+                ? Texts.T("tg.help.bookControl")
+                : Texts.T("tg.help.bookParticipate")));
         }
         if (binding.Level == TelegramAccessLevel.Control)
         {
             if (!interactive)
             {
-                commands.Add(("/run · /continue", "start or continue the book"));
-                commands.Add(("/plan", "only plan it (Story Bible, characters, plot threads, sections) and stop for review"));
+                commands.Add(("/run · /continue", Texts.T("tg.help.run")));
+                commands.Add(("/plan", Texts.T("tg.help.plan")));
             }
-            commands.Add(("/stop", "stop the running agent"));
-            commands.Add(("/rewind", "reply to a message to rewind the book to that moment (or pick one)"));
-            commands.Add(("/unbind", "disconnect this chat"));
+            commands.Add(("/stop", Texts.T("tg.help.stop")));
+            commands.Add(("/rewind", Texts.T("tg.help.rewind")));
+            commands.Add(("/unbind", Texts.T("tg.help.unbind")));
         }
-        sb.Append("<h4>Commands</h4><ul>");
+        sb.Append("<h4>").Append(Texts.T("tg.help.commands")).Append("</h4><ul>");
         foreach (var (command, what) in commands) sb.Append("<li><code>").Append(H(command)).Append("</code> — ").Append(H(what)).Append("</li>");
         sb.Append("</ul>");
         if (binding.Level == TelegramAccessLevel.Control && binding.ControlAdminsOnly)
-            sb.Append("<footer>🔒 Starting and stopping runs are for chat admins only.</footer>");
+            sb.Append("<footer>").Append(Texts.T("tg.help.adminsOnly")).Append("</footer>");
         return sb.ToString();
     }
 
@@ -484,16 +477,16 @@ public sealed class TelegramUpdateHandler(
     {
         if (string.IsNullOrWhiteSpace(text))
         {
-            await ReplyAsync(message, "✍️ Write the note after the command: <code>/note The heroine never lies.</code>");
+            await ReplyAsync(message, Texts.T("tg.noteHowTo"));
             return;
         }
         // An author note: the agents read it with the premise from the next step on (Clarifications page in abook).
         await sp.GetRequiredService<IBookRepository>().AddClarificationAsync(new Clarification
         {
             BookId = binding.BookId, Source = ClarificationSource.Author,
-            Question = "Note from Telegram", Answer = Clip(text, 4000), Origin = origin,
+            Question = Texts.T("tg.noteQuestion"), Answer = Clip(text, 4000), Origin = origin,
         });
-        await ReplyAsync(message, "📝 Note added. The agents follow it from their next step; it is on the Clarifications page in abook.");
+        await ReplyAsync(message, Texts.T("tg.noteAdded"));
     }
 
     private async Task ShowQuestionsAsync(IServiceProvider sp, TelegramBinding binding, TgMessage message)
@@ -501,14 +494,13 @@ public sealed class TelegramUpdateHandler(
         var open = (await sp.GetRequiredService<IBookRepository>().GetClarificationsAsync(binding.BookId)).Count(c => c.IsOpen);
         if (open == 0)
         {
-            await ReplyAsync(message, "✅ No open questions.");
+            await ReplyAsync(message, Texts.T("tg.noQuestions"));
             return;
         }
         if (runState.GetStatus(binding.BookId) is { State: RunStates.WaitingForInput })
             dispatcher.Worker(binding.Id)?.AskNextClarification(again: true);
         else
-            await ReplyAsync(message, $"❓ {open} open question(s). They are asked here while planning waits for them; " +
-                                      "you can also answer them on the Clarifications page in abook.");
+            await ReplyAsync(message, Texts.T("tg.openQuestions", new { count = open }));
     }
 
     private async Task OnAnswerAsync(IServiceProvider sp, TelegramBinding binding, TgMessage message, TelegramMessageLink link, string text)
@@ -522,7 +514,7 @@ public sealed class TelegramUpdateHandler(
             var clarification = await repo.GetClarificationAsync(binding.BookId, link.RefId);
             if (clarification is null || !clarification.IsOpen)
             {
-                await ReplyAsync(message, $"ℹ️ This question was already answered{(clarification?.Origin is { } by ? $" ({H(by)})" : "")}.");
+                await ReplyAsync(message, clarification?.Origin is { } by ? Texts.T("tg.alreadyAnsweredBy", new { by = H(by) }) : Texts.T("tg.alreadyAnswered"));
             }
             else
             {
@@ -538,7 +530,7 @@ public sealed class TelegramUpdateHandler(
         if (question is not { MessageType: MessageType.Question } || question.BookId != binding.BookId) return;
         if (question.IsResolved)
         {
-            await ReplyAsync(message, "ℹ️ This question was already answered.");
+            await ReplyAsync(message, Texts.T("tg.alreadyAnswered"));
             return;
         }
         await sp.GetRequiredService<IAgentOrchestrator>().ResumeWithAnswerAsync(question.Id, text, origin: origin);
@@ -567,7 +559,7 @@ public sealed class TelegramUpdateHandler(
                 ContentHash = outcome.Result == BookChatResult.Started ? nameof(BookChatMessageStatus.Pending) : null,
             });
         if (outcome.Result == BookChatResult.Started) await ReactAsync(message, "👀");
-        else await ReplyAsync(message, "⏳ " + H(outcome.Message ?? "The book chat can't take a message right now."));
+        else await ReplyAsync(message, "⏳ " + H(outcome.Message ?? Texts.T("tg.chatBusy")));
         dispatcher.Worker(binding.Id)?.SyncChatSoon();
         return true;
     }
@@ -587,7 +579,7 @@ public sealed class TelegramUpdateHandler(
                     ContentHash = outcome.Result == BookChatResult.Started ? nameof(BookChatMessageStatus.Pending) : null,
                 });
             if (outcome.Result == BookChatResult.Started) await ReactAsync(message, "👀");
-            else await ReplyAsync(message, "⏳ " + H(outcome.Message ?? "The book chat can't take a message right now."));
+            else await ReplyAsync(message, "⏳ " + H(outcome.Message ?? Texts.T("tg.chatBusy")));
             dispatcher.Worker(binding.Id)?.SyncChatSoon();
             return;
         }
@@ -596,9 +588,8 @@ public sealed class TelegramUpdateHandler(
         if (worker is null || DateTime.UtcNow - worker.LastHint < HintInterval) return;
         worker.LastHint = DateTime.UtcNow;
         await ReplyAsync(message, book?.Mode == BookMode.Interactive
-            ? "ℹ️ This chat can only follow the book, not write in its chat."
-            : "ℹ️ Messages here don't reach the agents. Use the buttons, <b>reply to a question</b> to answer it, " +
-              "or /note to add a note for the book. /help lists the commands.");
+            ? Texts.T("tg.followOnly")
+            : Texts.T("tg.messagesIgnored"));
     }
 
     // ── Runs ──────────────────────────────────────────────────────────────────
@@ -610,9 +601,9 @@ public sealed class TelegramUpdateHandler(
     {
         var repo = sp.GetRequiredService<IBookRepository>();
         var book = await repo.GetByIdAsync(binding.BookId);
-        if (book is null) return "❌ The book no longer exists.";
+        if (book is null) return Texts.T("tg.bookGone");
         if (book.Mode == BookMode.Interactive)
-            return "💬 This is an Interactive book: it is written in the book chat — just write here.";
+            return Texts.T("tg.interactiveBook");
 
         var bookId = book.Id;
         var result = kind switch
@@ -629,9 +620,9 @@ public sealed class TelegramUpdateHandler(
             BookId = bookId, AgentRole = kind == RunKind.Continue ? AgentRole.Writer : AgentRole.Planner, MessageType = MessageType.SystemNote,
             Content = kind switch
             {
-                RunKind.Continue => "⏩ Workflow continued from Telegram.",
-                RunKind.Plan => "🗂 Planning started from Telegram.",
-                _ => "▶️ Workflow started from Telegram.",
+                RunKind.Continue => Texts.T("tg.noteContinued"),
+                RunKind.Plan => Texts.T("tg.notePlanning"),
+                _ => Texts.T("tg.noteStarted"),
             },
             IsResolved = true, Origin = origin,
         });
@@ -639,23 +630,23 @@ public sealed class TelegramUpdateHandler(
         dispatcher.Worker(binding.Id)?.RefreshStatus();
         return kind switch
         {
-            RunKind.Continue => "⏩ Continuing the book.",
-            RunKind.Plan => "🗂 Planning the book — it stops when the plan (Story Bible, characters, plot threads, sections) is ready, so you can review it. /run or Continue writes it.",
-            _ => "▶️ Starting the book.",
+            RunKind.Continue => Texts.T("tg.continuing"),
+            RunKind.Plan => Texts.T("tg.planning"),
+            _ => Texts.T("tg.starting"),
         };
     }
 
     private async Task<string> StopRunAsync(IServiceProvider sp, TelegramBinding binding, string origin)
     {
-        if (runState.GetStatus(binding.BookId) is not { IsActive: true }) return "ℹ️ Nothing is running.";
+        if (runState.GetStatus(binding.BookId) is not { IsActive: true }) return Texts.T("tg.nothingRunning");
         runState.CancelRun(binding.BookId);
         await sp.GetRequiredService<IBookRepository>().AddMessageAsync(new AgentMessage
         {
             BookId = binding.BookId, AgentRole = runState.GetStatus(binding.BookId)?.Role ?? AgentRole.Writer,
-            MessageType = MessageType.SystemNote, Content = "⏹ Stopped from Telegram.", IsResolved = true, Origin = origin,
+            MessageType = MessageType.SystemNote, Content = Texts.T("tg.noteStopped"), IsResolved = true, Origin = origin,
         });
         await sp.GetRequiredService<IBookNotifier>().NotifyMessagesUpdatedAsync(binding.BookId);
-        return "⏹ Stopping…";
+        return Texts.T("tg.stopping");
     }
 
     // ── Buttons ───────────────────────────────────────────────────────────────
@@ -673,7 +664,7 @@ public sealed class TelegramUpdateHandler(
             }
             if (!TryParseCallback(callback.Data, out var bindingId, out var action, out var arg) || callback.Message is not { } message)
             {
-                answer = "This button is no longer valid.";
+                answer = Texts.T("tg.buttonInvalid");
                 return;
             }
             await WithScopeAsync(async sp =>
@@ -683,7 +674,7 @@ public sealed class TelegramUpdateHandler(
                 if (binding is not { IsActive: true } || binding.ChatId != message.Chat.Id
                     || (message.Date != 0 && message.TopicId != binding.ThreadId))
                 {
-                    answer = "This chat is no longer connected to the book.";
+                    answer = Texts.T("tg.chatDisconnected");
                     return;
                 }
                 (answer, alert) = await OnButtonAsync(sp, binding, callback, message, action, arg);
@@ -723,7 +714,7 @@ public sealed class TelegramUpdateHandler(
             {
                 // A suggestion's "details" link (or ‹ / ›): the suggestions message itself shows it in full.
                 var proposal = await sp.GetRequiredService<IBookRepository>().GetProposalAsync(binding.BookId, arg);
-                if (proposal is null) return ("That suggestion isn't part of this book's chat any more.", false);
+                if (proposal is null) return (Texts.T("tg.suggestionGone"), false);
                 dispatcher.SetViewing(binding.Id, proposal.MessageId, proposal.Id);
                 dispatcher.Enqueue(binding.Id, w => w.RedrawProposalsAsync(proposal.MessageId));
                 return (null, false);
@@ -735,10 +726,10 @@ public sealed class TelegramUpdateHandler(
                 return (null, false);
             case "refresh":
                 worker?.RefreshStatus();
-                return ("Refreshed.", false);
+                return (Texts.T("tg.refreshed"), false);
             case "export":
                 dispatcher.Enqueue(binding.Id, w => WithScopeAsync(s => w.SendExportAsync(s, null, origin)));
-                return ("Preparing the file…", false);
+                return (Texts.T("tg.preparingFile"), false);
             case "start":
             case "cont":
             case "plan":
@@ -757,7 +748,7 @@ public sealed class TelegramUpdateHandler(
             {
                 // All open suggestions that are not alternatives (those are chosen one option at a time).
                 var open = (await OpenProposalsAsync(sp, binding, arg)).Where(p => p.OptionGroup is not { Length: > 0 }).Select(p => p.Id).ToList();
-                if (open.Count == 0) return ("Nothing left to do here.", false);
+                if (open.Count == 0) return (Texts.T("tg.nothingLeft"), false);
                 dispatcher.ClearTicks(binding.Id, arg);
                 var outcome = action == "applyall"
                     ? await chat.ApplyAsync(binding.BookId, open, force: false)
@@ -767,22 +758,22 @@ public sealed class TelegramUpdateHandler(
             case "tick":
             {
                 var proposal = await sp.GetRequiredService<IBookRepository>().GetProposalAsync(binding.BookId, arg);
-                if (proposal is null || !IsOpen(proposal)) return ("This suggestion is no longer open.", false);
+                if (proposal is null || !IsOpen(proposal)) return (Texts.T("tg.suggestionClosed"), false);
                 var nowTicked = dispatcher.ToggleTick(binding.Id, proposal.MessageId, proposal.Id);
                 dispatcher.Enqueue(binding.Id, w => w.RedrawProposalsAsync(proposal.MessageId));
-                return (nowTicked ? "Ticked." : "Unticked.", false);
+                return (nowTicked ? Texts.T("tg.ticked") : Texts.T("tg.unticked"), false);
             }
             case "clrtk":
                 dispatcher.ClearTicks(binding.Id, arg);
                 dispatcher.Enqueue(binding.Id, w => w.RedrawProposalsAsync(arg));
-                return ("Cleared.", false);
+                return (Texts.T("tg.cleared"), false);
             case "aptk":
             case "aptkf":
             case "rjtk":
             {
                 var ticked = dispatcher.Ticks(binding.Id, arg);
                 var ids = (await OpenProposalsAsync(sp, binding, arg)).Where(p => ticked.Contains(p.Id)).Select(p => p.Id).ToList();
-                if (ids.Count == 0) return ("Tick one or more suggestions first.", true);
+                if (ids.Count == 0) return (Texts.T("tg.tickFirst"), true);
                 var outcome = action == "rjtk"
                     ? await chat.RejectAsync(binding.BookId, ids)
                     : await chat.ApplyAsync(binding.BookId, ids, force: action == "aptkf");
@@ -793,9 +784,9 @@ public sealed class TelegramUpdateHandler(
             {
                 // One alternative (option A/B…) of a reply, applied as a whole; applying it rejects the other options.
                 var first = await sp.GetRequiredService<IBookRepository>().GetProposalAsync(binding.BookId, arg);
-                if (first is not { OptionGroup: { Length: > 0 } group }) return ("This option is no longer open.", false);
+                if (first is not { OptionGroup: { Length: > 0 } group }) return (Texts.T("tg.optionClosed"), false);
                 var ids = (await OpenProposalsAsync(sp, binding, first.MessageId)).Where(p => p.OptionGroup == group).Select(p => p.Id).ToList();
-                if (ids.Count == 0) return ("This option is no longer open.", false);
+                if (ids.Count == 0) return (Texts.T("tg.optionClosed"), false);
                 return await ChatOutcomeAsync(binding, message, await chat.ApplyAsync(binding.BookId, ids, force: false), null, arg, redraw: first.MessageId);
             }
             case "reject":
@@ -811,7 +802,7 @@ public sealed class TelegramUpdateHandler(
             case "wrch":
                 return await ChatOutcomeAsync(binding, message, await runs.WriteChapterAsync(binding.BookId, arg), null, arg);
             default:
-                return ("This button is no longer valid.", false);
+                return (Texts.T("tg.buttonInvalid"), false);
         }
     }
 
@@ -825,17 +816,17 @@ public sealed class TelegramUpdateHandler(
         {
             case BookChatResult.Started:
             case BookChatResult.Done:
-                return (outcome.Message ?? "Done.", false);
+                return (outcome.Message ?? Texts.T("tg.done"), false);
             case BookChatResult.Stale when confirmAction is not null:
                 var keyboard = new List<IReadOnlyList<TgButton>>
                 {
-                    new[] { new TgButton(confirmAction is "applyf" or "aptkf" ? "⚠️ Apply anyway" : "⚠️ Undo anyway", Callback(binding.Id, confirmAction, arg), Style: "danger") },
+                    new[] { new TgButton(confirmAction is "applyf" or "aptkf" ? Texts.T("tg.applyAnyway") : Texts.T("tg.undoAnyway"), Callback(binding.Id, confirmAction, arg), Style: "danger") },
                 };
-                await api.SendMessageAsync(binding.ChatId, binding.ThreadId, "⚠️ " + H(outcome.Message ?? "It changed since."),
+                await api.SendMessageAsync(binding.ChatId, binding.ThreadId, "⚠️ " + H(outcome.Message ?? Texts.T("tg.changedSince")),
                     keyboard, replyTo: message.Date != 0 ? message.MessageId : null);
-                return ("It changed since — confirm below.", false);
+                return (Texts.T("tg.confirmBelow"), false);
             default:
-                return (Clip(outcome.Message ?? "Not possible right now.", 190), true);
+                return (Clip(outcome.Message ?? Texts.T("tg.notPossible"), 190), true);
         }
     }
 
@@ -852,7 +843,7 @@ public sealed class TelegramUpdateHandler(
         var chatMessage = proposal is null ? null : await repo.GetChatMessageAsync(binding.BookId, proposal.MessageId);
         if (proposal is null || chatMessage is not { HiddenAt: null })
         {
-            await api.SendMessageAsync(binding.ChatId, binding.ThreadId, "ℹ️ That suggestion isn't part of this book's chat any more.", replyTo: replyTo);
+            await api.SendMessageAsync(binding.ChatId, binding.ThreadId, Texts.T("tg.suggestionGoneInfo"), replyTo: replyTo);
             return;
         }
         var number = chatMessage.Proposals.OrderBy(p => p.Ordinal).ToList().FindIndex(p => p.Id == proposal.Id) + 1;
@@ -886,7 +877,7 @@ public sealed class TelegramUpdateHandler(
         var bad = numbers.Where(n => n < 1 || n > listed.Count).ToList();
         if (bad.Count > 0)
         {
-            await ReplyAsync(message, $"ℹ️ There {(listed.Count == 1 ? "is 1 suggestion" : $"are {listed.Count} suggestions")} — no number {string.Join(", ", bad)}.");
+            await ReplyAsync(message, Texts.T("tg.badNumbers", new { count = listed.Count, numbers = string.Join(", ", bad) }));
             return true;
         }
         var picked = numbers.Select(n => listed[n - 1]).ToList();
@@ -894,7 +885,7 @@ public sealed class TelegramUpdateHandler(
         var ids = picked.Where(IsOpen).Select(p => p.Id).ToList();
         if (ids.Count == 0)
         {
-            await ReplyAsync(message, $"ℹ️ {(closed.Count == 1 ? $"Suggestion {closed[0]} is" : $"Suggestions {string.Join(", ", closed)} are")} no longer open.");
+            await ReplyAsync(message, Texts.T(closed.Count == 1 ? "tg.closedOne" : "tg.closedMany", new { numbers = string.Join(", ", closed) }));
             return true;
         }
 
@@ -907,16 +898,16 @@ public sealed class TelegramUpdateHandler(
                 dispatcher.ClearTicks(binding.Id, chatMessageId);
                 await ReactAsync(message, "👍");
                 if (closed.Count > 0)
-                    await ReplyAsync(message, $"ℹ️ Skipped {string.Join(", ", closed)} — no longer open.");
+                    await ReplyAsync(message, Texts.T("tg.skippedClosed", new { numbers = string.Join(", ", closed) }));
                 break;
             case BookChatResult.Stale:
                 // Offer the same set with the ticked-apply confirm button.
                 dispatcher.SetTicks(binding.Id, chatMessageId, ids);
-                await ReplyAsync(message, "⚠️ " + H(outcome.Message ?? "Something changed since it was suggested."),
-                    [[new TgButton("⚠️ Apply anyway", Callback(binding.Id, "aptkf", chatMessageId), Style: "danger")]]);
+                await ReplyAsync(message, "⚠️ " + H(outcome.Message ?? Texts.T("tg.staleSuggestion")),
+                    [[new TgButton(Texts.T("tg.applyAnyway"), Callback(binding.Id, "aptkf", chatMessageId), Style: "danger")]]);
                 break;
             default:
-                await ReplyAsync(message, "⏳ " + H(outcome.Message ?? "Not possible right now."));
+                await ReplyAsync(message, "⏳ " + H(outcome.Message ?? Texts.T("tg.notPossible")));
                 break;
         }
         return true;
@@ -934,7 +925,7 @@ public sealed class TelegramUpdateHandler(
         }
         dispatcher.Worker(binding.Id)?.AskNextClarification();
         dispatcher.Worker(binding.Id)?.RefreshStatus();
-        return clarification is { IsOpen: false } && clarification.IsArchived ? "Skipped." : "Already answered.";
+        return clarification is { IsOpen: false } && clarification.IsArchived ? Texts.T("tg.skipped") : Texts.T("tg.answered");
     }
 
     // ── Rewind ────────────────────────────────────────────────────────────────
@@ -945,7 +936,7 @@ public sealed class TelegramUpdateHandler(
         var rewinder = sp.GetRequiredService<IBookRewinder>();
         if (await rewinder.EarliestAsync(binding.BookId) is not { } earliest)
         {
-            await ReplyAsync(message, "⏪ The book has no history to rewind yet.");
+            await ReplyAsync(message, Texts.T("tg.noHistory"));
             return;
         }
         if (message.ReplyToMessage is { } replied)
@@ -953,7 +944,7 @@ public sealed class TelegramUpdateHandler(
             var at = await MomentOfAsync(sp, binding, replied);
             if (at < earliest)
             {
-                await ReplyAsync(message, $"⏪ That's before the book's history begins ({MomentText(earliest)}).");
+                await ReplyAsync(message, Texts.T("tg.beforeHistory", new { moment = MomentText(earliest) }));
                 return;
             }
             await SendRewindPreviewAsync(sp, binding, at, message.MessageId);
@@ -963,13 +954,13 @@ public sealed class TelegramUpdateHandler(
         var points = await rewinder.PointsAsync(binding.BookId, null, 8);
         if (points.Count == 0)
         {
-            await ReplyAsync(message, "⏪ No moments to rewind to yet.");
+            await ReplyAsync(message, Texts.T("tg.noMoments"));
             return;
         }
         var keyboard = points
-            .Select(p => (IReadOnlyList<TgButton>)[new TgButton($"{p.At:dd MMM HH:mm} · {Clip(p.Label, 48)}", Callback(binding.Id, "rwat", Micros(p.At)))])
+            .Select(p => (IReadOnlyList<TgButton>)[new TgButton($"{p.At.ToString("dd MMM HH:mm", Texts.Culture)} · {Clip(p.Label, 48)}", Callback(binding.Id, "rwat", Micros(p.At)))])
             .ToList();
-        await ReplyAsync(message, "⏪ <b>Rewind to which moment?</b>\n<i>Or reply /rewind to any message of this thread to rewind to when it was posted.</i>", keyboard);
+        await ReplyAsync(message, Texts.T("tg.whichMoment"), keyboard);
     }
 
     /// <summary>
@@ -1003,7 +994,7 @@ public sealed class TelegramUpdateHandler(
         if (plan.IsEmpty)
         {
             await api.SendMessageAsync(binding.ChatId, binding.ThreadId,
-                $"⏪ The book is already as it was at {MomentText(at)} — nothing to rewind.", replyTo: replyTo);
+                Texts.T("tg.nothingToRewind", new { moment = MomentText(at) }), replyTo: replyTo);
             return;
         }
 
@@ -1013,7 +1004,7 @@ public sealed class TelegramUpdateHandler(
         _rewindOffers[id] = new RewindOffer(binding.Id, at, plan.Fingerprint, DateTime.UtcNow + RewindPreviewLifetime);
         var keyboard = new List<IReadOnlyList<TgButton>>
         {
-            new[] { new TgButton("⏪ Rewind", Callback(binding.Id, "rwgo", id), Style: "danger"), new TgButton("Cancel", Callback(binding.Id, "rwno", id)) },
+            new[] { new TgButton(Texts.T("tg.rewindButton"), Callback(binding.Id, "rwgo", id), Style: "danger"), new TgButton(Texts.T("tg.cancel"), Callback(binding.Id, "rwno", id)) },
         };
         await TelegramRich.SendAsync(api, binding.ChatId, binding.ThreadId, RewindPreview(plan), keyboard, replyTo);
     }
@@ -1025,29 +1016,29 @@ public sealed class TelegramUpdateHandler(
         {
             case "rwat":
                 await SendRewindPreviewAsync(sp, binding, FromMicros(arg), message.Date != 0 ? message.MessageId : null);
-                return ("Preview below.", false);
+                return (Texts.T("tg.previewBelow"), false);
             case "rwno":
                 _rewindOffers.TryRemove((int)arg, out _);
-                await EditAsync(binding, message, "⏪ <i>Rewind cancelled.</i>");
-                return ("Cancelled.", false);
+                await EditAsync(binding, message, Texts.T("tg.rewindCancelled"));
+                return (Texts.T("tg.cancelled"), false);
         }
 
         // rwgo
         if (!_rewindOffers.TryRemove((int)arg, out var offer) || offer.BindingId != binding.Id || offer.Expires < DateTime.UtcNow)
         {
-            await EditAsync(binding, message, "⏪ <i>This preview expired. Use /rewind again.</i>");
-            return ("This preview expired — use /rewind again.", true);
+            await EditAsync(binding, message, Texts.T("tg.previewExpired"));
+            return (Texts.T("tg.previewExpiredAnswer"), true);
         }
         var by = callback.From.Display;
         var outcome = await rewinds.StartAsync(binding.BookId, offer.At, offer.Fingerprint, Origin(callback.From, binding));
         switch (outcome.Result)
         {
             case RewindStartResult.Started:
-                await EditAsync(binding, message, $"⏪ <b>Rewinding to {MomentText(offer.At)}</b> — confirmed by {H(by)}.");
-                return ("Rewinding…", false);
+                await EditAsync(binding, message, Texts.T("tg.rewinding", new { moment = MomentText(offer.At), who = H(by) }));
+                return (Texts.T("tg.rewindingAnswer"), false);
             case RewindStartResult.Stale:
-                await EditAsync(binding, message, "⚠️ <i>The book changed since this preview. Use /rewind again.</i>");
-                return ("The book changed since — preview again.", true);
+                await EditAsync(binding, message, Texts.T("tg.rewindStale"));
+                return (Texts.T("tg.rewindStaleAnswer"), true);
             default:
                 // Busy and the like: the preview stays good for another try.
                 _rewindOffers[(int)arg] = offer;
@@ -1072,7 +1063,7 @@ public sealed class TelegramUpdateHandler(
         {
             var service = sp.GetRequiredService<TelegramBindingService>();
             foreach (var binding in await sp.GetRequiredService<ITelegramRepository>().GetActiveBindingsInChatAsync(update.Chat.Id))
-                await service.RevokeAsync(binding, "the bot was removed from the chat", tellChat: false, Origin(update.From, binding));
+                await service.RevokeAsync(binding, Texts.T("tg.removedReason"), tellChat: false, Origin(update.From, binding));
         });
     }
 
@@ -1096,13 +1087,13 @@ public sealed class TelegramUpdateHandler(
     /// <summary>Null when allowed; otherwise why not.</summary>
     private async Task<string?> DenialAsync(TelegramBinding binding, TelegramAccessLevel need, TgUser? user, TgMessage? message, bool adminsAlways = false)
     {
-        if (binding.IsChannel && need > TelegramAccessLevel.Read) return "This channel only receives updates.";
+        if (binding.IsChannel && need > TelegramAccessLevel.Read) return Texts.T("tg.channelOnly");
         // The book's owner, through their linked account, may do anything with it wherever it is connected.
         if (user is not null && await IsOwnerAsync(binding.BookId, user.Id)) return null;
-        if (binding.Level < need) return $"🔒 Here everyone can {LevelText(binding.Level)} — not more.";
+        if (binding.Level < need) return Texts.T("tg.levelOnly", new { level = LevelText(binding.Level) });
         var adminsOnly = need == TelegramAccessLevel.Control && (binding.ControlAdminsOnly || adminsAlways);
         if (adminsOnly && !binding.IsPrivate && !await IsAdminAsync(binding.ChatId, user, message))
-            return "🔒 Only chat admins can do that here.";
+            return Texts.T("tg.adminsOnly");
         return null;
     }
 

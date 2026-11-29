@@ -127,7 +127,7 @@ public class EditorAgent : AgentBase
         {
             if (string.IsNullOrEmpty(issue.OriginalText))
             {
-                skippedIssues.Add((issue, "no verbatim text provided"));
+                skippedIssues.Add((issue, Texts.T("agents.editor.noVerbatim")));
                 continue;
             }
 
@@ -135,7 +135,7 @@ public class EditorAgent : AgentBase
             if (match.Offset >= 0)
                 appliedPatches.Add((match.Offset, issue));
             else
-                skippedIssues.Add((issue, match.Reason ?? "text not found in chapter"));
+                skippedIssues.Add((issue, match.Reason ?? Texts.T("agents.editor.notFound")));
         }
 
         appliedPatches.Sort((a, b) => b.Offset.CompareTo(a.Offset));
@@ -148,7 +148,7 @@ public class EditorAgent : AgentBase
             var removeLength = NormalizeWhitespace(issue.OriginalText).Length;
             if (offset + removeLength > limit)
             {
-                skippedIssues.Add((issue, "overlaps another fix applied with it"));
+                skippedIssues.Add((issue, Texts.T("agents.editor.overlaps")));
                 continue;
             }
             content = content.Remove(offset, removeLength)
@@ -315,12 +315,12 @@ public class EditorAgent : AgentBase
 
         var noteSb = new System.Text.StringBuilder();
         noteSb.AppendLine(rewrites.Count > 0
-            ? $"✏️ Creative edit — resolved {rewrites.Count} inconsistency issue(s):"
-            : "✏️ Creative edit — applied the author's instructions:");
+            ? Texts.T("agents.editor.creativeResolved", new { count = rewrites.Count })
+            : Texts.T("agents.editor.creativeInstructions"));
         foreach (var issue in rewrites)
             noteSb.AppendLine($"  - {issue.Description}");
         if (!string.IsNullOrWhiteSpace(authorNotes))
-            noteSb.AppendLine($"  - Author notes: {authorNotes.Trim()}");
+            noteSb.AppendLine("  - " + Texts.T("agents.editor.authorNotes", new { notes = authorNotes.Trim() }));
         await Repo.AddMessageAsync(new AgentMessage
         {
             BookId = bookId,
@@ -341,7 +341,7 @@ public class EditorAgent : AgentBase
         var normOriginal = NormalizeWhitespace(issue.OriginalText);
 
         if (string.IsNullOrEmpty(normOriginal))
-            return PatchMatch.Skipped("original text is empty");
+            return PatchMatch.Skipped(Texts.T("agents.editor.emptyOriginal"));
 
         var p1 = TryLocate(normalized, normOriginal, issue.Position);
         if (p1.Offset >= 0) return p1;
@@ -349,7 +349,7 @@ public class EditorAgent : AgentBase
         var p2 = TryLocate(NormalizeQuotes(normalized), NormalizeQuotes(normOriginal), issue.Position);
         if (p2.Offset >= 0) return p2;
 
-        return PatchMatch.Skipped("text not found in chapter");
+        return PatchMatch.Skipped(Texts.T("agents.editor.notFound"));
     }
 
     internal static PatchMatch TryLocate(string haystack, string needle, int? positionHint)
@@ -362,7 +362,7 @@ public class EditorAgent : AgentBase
         }
 
         int firstIdx = haystack.IndexOf(needle, StringComparison.Ordinal);
-        if (firstIdx < 0) return PatchMatch.Skipped("not found");
+        if (firstIdx < 0) return PatchMatch.Skipped(Texts.T("agents.editor.notFoundShort"));
 
         int count = CountOccurrences(haystack, needle);
         if (count == 1) return PatchMatch.Found(firstIdx);
@@ -388,7 +388,7 @@ public class EditorAgent : AgentBase
             if (best >= 0) return PatchMatch.Found(best);
         }
 
-        return PatchMatch.Skipped("ambiguous — multiple matches and position did not confirm");
+        return PatchMatch.Skipped(Texts.T("agents.editor.ambiguous"));
     }
 
     internal static int FindInLineWindow(string[] lines, string needle, int lineNumber, int window = 3)
@@ -444,34 +444,34 @@ public class EditorAgent : AgentBase
         var skippedList = skipped.ToList();
         var appliedByType = appliedList.GroupBy(i => i.Type).ToDictionary(g => g.Key, g => g.ToList());
 
-        var skippedPart = skippedList.Count > 0 ? $", {skippedList.Count} skipped" : string.Empty;
-        sb.AppendLine($"✏️ Editorial Notes — {appliedList.Count} patch(es) applied{skippedPart}");
+        var skippedPart = skippedList.Count > 0 ? Texts.T("agents.editor.skippedPart", new { count = skippedList.Count }) : string.Empty;
+        sb.AppendLine(Texts.T("agents.editor.notesHeader", new { count = appliedList.Count, skipped = skippedPart }));
 
         foreach (var typeName in types)
         {
             if (!appliedByType.TryGetValue(typeName, out var items) || items.Count == 0) continue;
 
-            sb.AppendLine($"\n### {Capitalize(typeName)} ({items.Count} fix(es))");
+            sb.AppendLine("\n### " + Texts.T("agents.editor.typeHeader", new { type = Texts.T($"agents.editor.type.{typeName}"), count = items.Count }));
             for (int n = 0; n < items.Count; n++)
             {
                 var issue = items[n];
-                var lineHint = issue.Position.HasValue ? $"Line {issue.Position.Value}: " : string.Empty;
+                var lineHint = issue.Position.HasValue ? Texts.T("agents.editor.line", new { n = issue.Position.Value }) : string.Empty;
                 if (!string.IsNullOrWhiteSpace(issue.ReplacementText) && !string.IsNullOrEmpty(issue.OriginalText))
                     sb.AppendLine($"{n + 1}. **{lineHint}`{EscapeMarkdown(issue.OriginalText)}` → `{EscapeMarkdown(issue.ReplacementText)}`** — {issue.Description}");
                 else
                     sb.AppendLine($"{n + 1}. **{lineHint}{issue.Description}**");
                 if (!string.IsNullOrWhiteSpace(issue.OriginalText))
-                    sb.Append($"   Original: `{EscapeMarkdown(issue.OriginalText)}`\n");
+                    sb.Append($"   {Texts.T("agents.editor.original")}: `{EscapeMarkdown(issue.OriginalText)}`\n");
             }
         }
 
         if (skippedList.Count > 0)
         {
-            sb.AppendLine("\n⚠️ Could not apply:");
+            sb.AppendLine("\n" + Texts.T("agents.editor.couldNotApply"));
             foreach (var (issue, reason) in skippedList)
             {
-                var posHint = issue.Position.HasValue ? $" on line {issue.Position.Value}" : string.Empty;
-                sb.AppendLine($"- {Capitalize(issue.Type)}{posHint} — {reason}");
+                var posHint = issue.Position.HasValue ? Texts.T("agents.editor.onLine", new { n = issue.Position.Value }) : string.Empty;
+                sb.AppendLine($"- {Texts.T($"agents.editor.type.{issue.Type}")}{posHint} — {reason}");
             }
         }
 

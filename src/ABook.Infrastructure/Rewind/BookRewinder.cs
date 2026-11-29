@@ -47,8 +47,8 @@ public sealed class BookRewinder(AppDbContext db) : IBookRewinder
         {
             var at = await MomentOfAsync(m.Role, m.CreatedAt, m.Proposals, ct);
             points.Add(m.Role == BookChatRole.Author
-                ? new RewindPoint(at, "chat-before", $"Before your message “{Short(m.Content, 80)}”")
-                : new RewindPoint(at, "chat-after", $"After the reply “{Short(m.Content, 80)}”"));
+                ? new RewindPoint(at, "chat-before", Texts.T("rewind.beforeMessage", new { text = Short(m.Content, 80) }))
+                : new RewindPoint(at, "chat-after", Texts.T("rewind.afterReply", new { text = Short(m.Content, 80) })));
         }
 
         // A rewind's own versions are written part-way through it: a moment there would be half rewound. The rewind's
@@ -65,7 +65,9 @@ public sealed class BookRewinder(AppDbContext db) : IBookRewinder
                 .Where(r => r.EntityType == nameof(Chapter) && r.EntityId == v.ChapterId && r.At >= v.CreatedAt && r.At <= v.CreatedAt.AddSeconds(10))
                 .MinAsync(r => (DateTime?)r.At, ct);
             points.Add(new RewindPoint(synced ?? v.CreatedAt, "chapter-version",
-                $"After Chapter {v.Number} v{v.VersionNumber}{(v.CreatedBy.Length > 0 ? $" ({v.CreatedBy})" : "")}"));
+                v.CreatedBy.Length > 0
+                    ? Texts.T("rewind.afterVersionBy", new { n = v.Number, version = v.VersionNumber, by = v.CreatedBy })
+                    : Texts.T("rewind.afterVersion", new { n = v.Number, version = v.VersionNumber })));
         }
 
         var runs = await db.AgentRuns.AsNoTracking()
@@ -78,13 +80,13 @@ public sealed class BookRewinder(AppDbContext db) : IBookRewinder
             {
                 // Only its end: the moment just after the whole rewind was applied.
                 if (r.Status == AgentRunPersistStatus.Completed && r.UpdatedAt < upTo)
-                    points.Add(new RewindPoint(r.UpdatedAt, "run-after", "After the rewind"));
+                    points.Add(new RewindPoint(r.UpdatedAt, "run-after", Texts.T("rewind.afterRewind")));
                 continue;
             }
             var what = RunWords(r.RunType);
-            if (r.CreatedAt >= earliest) points.Add(new RewindPoint(r.CreatedAt.AddTicks(-1), "run-before", $"Before {what} started"));
+            if (r.CreatedAt >= earliest) points.Add(new RewindPoint(r.CreatedAt.AddTicks(-1), "run-before", Texts.T("rewind.before", new { what })));
             if (r.Status is not (AgentRunPersistStatus.Running or AgentRunPersistStatus.WaitingForInput) && r.UpdatedAt < upTo)
-                points.Add(new RewindPoint(r.UpdatedAt, "run-after", $"After {what} {StatusWords(r.Status)}"));
+                points.Add(new RewindPoint(r.UpdatedAt, "run-after", Texts.T($"rewind.after.{StatusKey(r.Status)}", new { what })));
         }
 
         return points.Where(p => p.At >= earliest && p.At < upTo)
@@ -122,27 +124,15 @@ public sealed class BookRewinder(AppDbContext db) : IBookRewinder
         return text.Length <= max ? text : text[..(max - 1)] + "…";
     }
 
-    private static string RunWords(string runType) => runType switch
-    {
-        "workflow" => "the workflow",
-        "plan" => "planning",
-        "write" => "writing",
-        "edit" => "editing",
-        "continuity" => "a continuity check",
-        "illustrate-plan" => "illustration planning",
-        "illustrate" => "illustrating",
-        "chat" => "a book-chat reply",
-        "chat-apply" => "applying changes",
-        "chat-undo" => "an undo",
-        _ => runType,
-    };
+    private static readonly HashSet<string> KnownRunTypes =
+        ["workflow", "plan", "write", "edit", "continuity", "illustrate-plan", "illustrate", "chat", "chat-apply", "chat-undo"];
 
-    private static string StatusWords(AgentRunPersistStatus s) => s switch
+    private static string RunWords(string runType) => KnownRunTypes.Contains(runType) ? Texts.T($"rewind.run.{runType}") : runType;
+
+    private static string StatusKey(AgentRunPersistStatus s) => s switch
     {
-        AgentRunPersistStatus.Completed => "finished",
-        AgentRunPersistStatus.Failed => "failed",
-        AgentRunPersistStatus.Cancelled => "was stopped",
-        _ => "ended",
+        AgentRunPersistStatus.Completed or AgentRunPersistStatus.Failed or AgentRunPersistStatus.Cancelled => s.ToString(),
+        _ => "Ended",
     };
 
     // ── Preview ───────────────────────────────────────────────────────────────
@@ -445,7 +435,7 @@ public sealed class BookRewinder(AppDbContext db) : IBookRewinder
             if (await db.ChatProposals.FindAsync([change.Key.Id], ct) is { } p)
             {
                 p.Status = ChatProposalStatus.Rejected;
-                p.ResultNote = "Rewound — made after the moment the book was rewound to.";
+                p.ResultNote = Texts.T("rewind.rewoundProposal");
                 p.UpdatedAt = DateTime.UtcNow;
             }
         }

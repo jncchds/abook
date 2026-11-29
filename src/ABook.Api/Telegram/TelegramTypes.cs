@@ -43,6 +43,8 @@ public sealed class TgUser
     public string FirstName { get; set; } = string.Empty;
     public string? LastName { get; set; }
     public string? Username { get; set; }
+    /// <summary>The user's Telegram language (an IETF tag such as "uk" or "pt-br"); not always sent.</summary>
+    public string? LanguageCode { get; set; }
     /// <summary>getMe only: the bot has forum topic mode in private chats (a BotFather setting).</summary>
     public bool? HasTopicsEnabled { get; set; }
 

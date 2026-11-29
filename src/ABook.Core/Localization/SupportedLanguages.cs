@@ -68,6 +68,21 @@ public static class SupportedLanguages
         return l.Names.Values.FirstOrDefault(n => Same(n, key)) ?? l.EnglishName;
     }
 
+    /// <summary>
+    /// The language abook speaks to a book's author in: the owner's UI language, else the book's language when supported,
+    /// else English.
+    /// </summary>
+    public static SupportedLanguage AuthorLanguage(string? bookLanguage, string? ownerLanguage) =>
+        Find(ownerLanguage) ?? Find(bookLanguage) ?? English;
+
+    /// <summary>The supported language a browser or Telegram language tag means ("uk-UA" → Ukrainian), or null.</summary>
+    public static SupportedLanguage? FromTag(string? tag)
+    {
+        if (string.IsNullOrWhiteSpace(tag)) return null;
+        var first = tag.Split(',')[0].Split(';')[0].Trim();
+        return Find(first) ?? Find(first.Split('-', '_')[0]);
+    }
+
     /// <summary>The supported language's code for a UI language preference, or null (unset or unsupported).</summary>
     public static string? NormalizeCode(string? codeOrName) => Find(codeOrName)?.Code;
 

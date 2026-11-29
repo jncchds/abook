@@ -1,0 +1,293 @@
+{
+  "agents": {
+    "rewinding": "Cofam książkę do {at} UTC…",
+    "rewound": {
+      "one": "⏪ Książka cofnięta do {at} UTC — {count} zmiana",
+      "few": "⏪ Książka cofnięta do {at} UTC — {count} zmiany",
+      "many": "⏪ Książka cofnięta do {at} UTC — {count} zmian",
+      "other": "⏪ Książka cofnięta do {at} UTC — {count} zmiany"
+    },
+    "rewoundHidden": {
+      "one": ", ukryto {count} wiadomość czatu książki",
+      "few": ", ukryto {count} wiadomości czatu książki",
+      "many": ", ukryto {count} wiadomości czatu książki",
+      "other": ", ukryto {count} wiadomości czatu książki"
+    },
+    "rewoundHistory": ". Wszystko pomiędzy zostaje w historii każdej części.",
+    "changeKind": {
+      "Restore": "Przywrócono",
+      "Archive": "Zarchiwizowano",
+      "Recreate": "Odzyskano"
+    },
+    "planningAllComplete": "Wszystkie fazy planowania są już ukończone. Aby zacząć fazę od nowa, użyj „Otwórz ponownie” lub „Wyczyść”.",
+    "continuingPlanning": "Kontynuuję planowanie...",
+    "notCheckable": "Rozdział {n} nie jest jeszcze napisany ({status}) — sprawdzać można tylko napisane rozdziały (Review lub Done).",
+    "writingSection": "Piszę część {n}: {title}…",
+    "chapterDoneSkipping": "Rozdział {n} jest już gotowy — pomijam.",
+    "sectionNothingToCheck": "Ta część nie ma napisanych rozdziałów do sprawdzenia.",
+    "startingWorkflow": "Uruchamiam proces…",
+    "planningOutlined": {
+      "one": "Planowanie ukończone — zaplanowano {count} rozdział.",
+      "few": "Planowanie ukończone — zaplanowano {count} rozdziały.",
+      "many": "Planowanie ukończone — zaplanowano {count} rozdziałów.",
+      "other": "Planowanie ukończone — zaplanowano {count} rozdziału."
+    },
+    "finalCheck": "Końcowa kontrola spójności…",
+    "noChaptersToContinue": "Brak rozdziałów do kontynuowania. Najpierw uruchom planistę.",
+    "continuingWorkflow": "Kontynuuję proces…",
+    "runningCheck": "Sprawdzam spójność…",
+    "workflowStopped": "Proces zatrzymany.",
+    "cancelledUnexpectedly": "Żądanie nieoczekiwanie anulowane — możliwy limit czasu LLM lub problem z połączeniem. Szczegóły: {detail}",
+    "failedCancelled": "Proces zakończył się błędem (żądanie anulowane).",
+    "roleFailed": "{role}: błąd — {detail}",
+    "workflowFailed": "Proces zakończył się błędem.",
+    "done": {
+      "write": "Pisanie ukończone.",
+      "writeSection": "Część napisana.",
+      "edit": "Redakcja ukończona.",
+      "continuity": "Kontrola spójności ukończona.",
+      "plan": "Planowanie ukończone.",
+      "illustratePlan": "Planowanie ilustracji ukończone.",
+      "illustrate": "Ilustrowanie ukończone.",
+      "chat": "Odpowiedź gotowa.",
+      "chatApply": "Zmiany zastosowane.",
+      "chatUndo": "Zmiana cofnięta.",
+      "rewind": "Cofanie ukończone.",
+      "other": "Proces ukończony!"
+    },
+    "preWriteReview": "Przegląd przed napisaniem rozdziału {n}…",
+    "applyingFixes": {
+      "one": "Stosuję {count} mechaniczną poprawkę w rozdziale {n}…",
+      "few": "Stosuję {count} mechaniczne poprawki w rozdziale {n}…",
+      "many": "Stosuję {count} mechanicznych poprawek w rozdziale {n}…",
+      "other": "Stosuję {count} mechanicznej poprawki w rozdziale {n}…"
+    },
+    "checksPassed": "Kontrole rozdziału {n} zaliczone.",
+    "creativeRewrite": "Twórcze przepisanie rozdziału {n}…",
+    "skipClarifications": "Planowanie: pomijam doprecyzowania (oznaczone jako ukończone).",
+    "skipStoryBible": "Planowanie: pomijam Biblię historii (oznaczone jako ukończone).",
+    "skipCharacters": "Planowanie: pomijam postacie (oznaczone jako ukończone).",
+    "skipPlotThreads": "Planowanie: pomijam wątki fabularne (oznaczone jako ukończone).",
+    "skipChapterOutlines": "Planowanie: pomijam plany rozdziałów (oznaczone jako ukończone).",
+    "phaseStoryBible": "Planowanie: faza 1/4 — Biblia historii...",
+    "phaseCharacters": "Planowanie: faza 2/4 — postacie...",
+    "phasePlotThreads": "Planowanie: faza 3/4 — wątki fabularne...",
+    "phaseChapterOutlines": "Planowanie: faza 4/4 — plany rozdziałów...",
+    "noImageEndpoint": "Nie skonfigurowano serwera obrazów. Ustaw go w ustawieniach generowania obrazów książki.",
+    "nothingToRender": "Nie ma czego generować — wszystkie zaplanowane ilustracje są aktualne.",
+    "imageServerNotReady": "Serwer obrazów {endpoint} nie jest gotowy (stan: {status}{detail}).",
+    "noImageModel": "Żaden model obrazów nie jest jeszcze załadowany: {detail}.",
+    "renderFailures": {
+      "one": "Nie udało się wygenerować {count} ilustracji — błędy są na stronie Ilustracje; potem wygeneruj ponownie.",
+      "few": "Nie udało się wygenerować {count} ilustracji — błędy są na stronie Ilustracje; potem wygeneruj ponownie.",
+      "many": "Nie udało się wygenerować {count} ilustracji — błędy są na stronie Ilustracje; potem wygeneruj ponownie.",
+      "other": "Nie udało się wygenerować {count} ilustracji — błędy są na stronie Ilustracje; potem wygeneruj ponownie."
+    },
+    "unloaded": "Wyładowano {model} z Ollamy, aby zwolnić VRAM.",
+    "unloadFailed": "Nie udało się wyładować LLM ({detail}) — generuję mimo to.",
+    "renderPortraitOf": "portret: {name}",
+    "aCharacter": "postać",
+    "renderChapter": "Rozdział {n}",
+    "outlinesCutOff": "Odpowiedź urwała się przed końcem listy planów (model prawdopodobnie osiągnął limit tokenów).",
+    "threadsCutOff": "Odpowiedź urwała się przed końcem listy wątków (model prawdopodobnie osiągnął limit tokenów).",
+    "charactersCutOff": "Odpowiedź urwała się przed końcem listy postaci (model prawdopodobnie osiągnął limit tokenów).",
+    "sectionHasChapters": {
+      "one": "Część {n} ma teraz {count} rozdział.",
+      "few": "Część {n} ma teraz {count} rozdziały.",
+      "many": "Część {n} ma teraz {count} rozdziałów.",
+      "other": "Część {n} ma teraz {count} rozdziału."
+    },
+    "sectionArchived": "Część {n} jest zarchiwizowana. Najpierw ją przywróć.",
+    "sectionWritten": "Część {n} ma już napisane rozdziały. Podziel rozdział albo najpierw wyczyść ich tekst.",
+    "breakingDown": "Dzielę część {n} „{title}” na rozdziały…",
+    "noOutlinesSaved": "Nie udało się zapisać żadnego planu rozdziału: {detail} Spróbuj ponownie.",
+    "outlinesFailedNothing": "Planowanie rozdziałów nie powiodło się przed pierwszym pełnym planem. Nic nie zapisano — spróbuj ponownie.",
+    "outlinesInterrupted": {
+      "one": "Planowanie rozdziałów przerwano. Zachowano {count} plan otrzymany przed awarią — uruchom ponownie, aby uzupełnić.",
+      "few": "Planowanie rozdziałów przerwano. Zachowano {count} plany otrzymane przed awarią — uruchom ponownie, aby uzupełnić.",
+      "many": "Planowanie rozdziałów przerwano. Zachowano {count} planów otrzymanych przed awarią — uruchom ponownie, aby uzupełnić.",
+      "other": "Planowanie rozdziałów przerwano. Zachowano {count} planu otrzymanego przed awarią — uruchom ponownie, aby uzupełnić."
+    },
+    "outlinesKeptProgress": {
+      "one": "Planowanie: zachowano {count} plan rozdziału z przerwanego uruchomienia.",
+      "few": "Planowanie: zachowano {count} plany rozdziałów z przerwanego uruchomienia.",
+      "many": "Planowanie: zachowano {count} planów rozdziałów z przerwanego uruchomienia.",
+      "other": "Planowanie: zachowano {count} planu rozdziałów z przerwanego uruchomienia."
+    },
+    "noThreadsSaved": "Nie udało się zapisać żadnego wątku fabularnego: {detail} Spróbuj ponownie.",
+    "threadsFailedNothing": "Planowanie wątków nie powiodło się przed pierwszym pełnym wątkiem. Nic nie zapisano — spróbuj ponownie.",
+    "threadsInterrupted": {
+      "one": "Planowanie wątków przerwano. Zachowano {count} wątek otrzymany przed awarią — uruchom ponownie, aby uzupełnić mapę.",
+      "few": "Planowanie wątków przerwano. Zachowano {count} wątki otrzymane przed awarią — uruchom ponownie, aby uzupełnić mapę.",
+      "many": "Planowanie wątków przerwano. Zachowano {count} wątków otrzymanych przed awarią — uruchom ponownie, aby uzupełnić mapę.",
+      "other": "Planowanie wątków przerwano. Zachowano {count} wątku otrzymanego przed awarią — uruchom ponownie, aby uzupełnić mapę."
+    },
+    "threadsKeptProgress": {
+      "one": "Planowanie: zachowano {count} wątek fabularny z przerwanego uruchomienia.",
+      "few": "Planowanie: zachowano {count} wątki fabularne z przerwanego uruchomienia.",
+      "many": "Planowanie: zachowano {count} wątków fabularnych z przerwanego uruchomienia.",
+      "other": "Planowanie: zachowano {count} wątku fabularnego z przerwanego uruchomienia."
+    },
+    "threadsSaved": {
+      "one": "Planowanie: zapisano {count} wątek fabularny. (ukończone)",
+      "few": "Planowanie: zapisano {count} wątki fabularne. (ukończone)",
+      "many": "Planowanie: zapisano {count} wątków fabularnych. (ukończone)",
+      "other": "Planowanie: zapisano {count} wątku fabularnego. (ukończone)"
+    },
+    "noCharactersSaved": "Nie udało się zapisać żadnej postaci: {detail} Spróbuj ponownie.",
+    "charactersFailedNothing": "Tworzenie postaci nie powiodło się przed pierwszym pełnym profilem. Nic nie zapisano — spróbuj ponownie.",
+    "charactersInterrupted": {
+      "one": "Tworzenie postaci przerwano. Zachowano {count} profil otrzymany przed awarią — uruchom ponownie, aby uzupełnić.",
+      "few": "Tworzenie postaci przerwano. Zachowano {count} profile otrzymane przed awarią — uruchom ponownie, aby uzupełnić.",
+      "many": "Tworzenie postaci przerwano. Zachowano {count} profili otrzymanych przed awarią — uruchom ponownie, aby uzupełnić.",
+      "other": "Tworzenie postaci przerwano. Zachowano {count} profilu otrzymanego przed awarią — uruchom ponownie, aby uzupełnić."
+    },
+    "charactersKeptProgress": {
+      "one": "Planowanie: zachowano {count} postać z przerwanego uruchomienia.",
+      "few": "Planowanie: zachowano {count} postacie z przerwanego uruchomienia.",
+      "many": "Planowanie: zachowano {count} postaci z przerwanego uruchomienia.",
+      "other": "Planowanie: zachowano {count} postaci z przerwanego uruchomienia."
+    },
+    "bibleParseFailed": "Nie udało się odczytać JSON Biblii historii. Spróbuj ponownie lub uprość założenie fabuły. Powód: {detail}",
+    "bibleSaved": "Planowanie: Biblia historii zapisana. (ukończone)",
+    "keptOutlines": {
+      "one": "{count} plan części",
+      "few": "{count} plany części",
+      "many": "{count} planów części",
+      "other": "{count} planu części"
+    },
+    "keptThreads": {
+      "one": "{count} wątek fabularny",
+      "few": "{count} wątki fabularne",
+      "many": "{count} wątków fabularnych",
+      "other": "{count} wątku fabularnego"
+    },
+    "keptCharacters": {
+      "one": "{count} postać",
+      "few": "{count} postacie",
+      "many": "{count} postaci",
+      "other": "{count} postaci"
+    },
+    "parse": {
+      "empty": "Model zwrócił pustą odpowiedź.",
+      "started": "Model zwrócił {length} znaków, zaczynając od: \"{snippet}\"",
+      "emptyList": "Odpowiedź zawierała pustą listę. {detail}",
+      "allRejected": "Odrzucono wszystkie zwrócone wpisy ({count}):",
+      "kept": {
+        "one": "Zachowano {kept}; odrzucono {count} wpis, który model zwrócił w nieużytecznej postaci:",
+        "few": "Zachowano {kept}; odrzucono {count} wpisy, które model zwrócił w nieużytecznej postaci:",
+        "many": "Zachowano {kept}; odrzucono {count} wpisów, które model zwrócił w nieużytecznej postaci:",
+        "other": "Zachowano {kept}; odrzucono {count} wpisu, które model zwrócił w nieużytecznej postaci:"
+      }
+    },
+    "editor": {
+      "creativeResolved": {
+        "one": "✏️ Redakcja twórcza — usunięto {count} niespójność:",
+        "few": "✏️ Redakcja twórcza — usunięto {count} niespójności:",
+        "many": "✏️ Redakcja twórcza — usunięto {count} niespójności:",
+        "other": "✏️ Redakcja twórcza — usunięto {count} niespójności:"
+      },
+      "creativeInstructions": "✏️ Redakcja twórcza — zastosowano polecenia autora:",
+      "authorNotes": "Uwagi autora: {notes}",
+      "notesHeader": {
+        "one": "✏️ Uwagi redakcyjne — zastosowano {count} poprawkę{skipped}",
+        "few": "✏️ Uwagi redakcyjne — zastosowano {count} poprawki{skipped}",
+        "many": "✏️ Uwagi redakcyjne — zastosowano {count} poprawek{skipped}",
+        "other": "✏️ Uwagi redakcyjne — zastosowano {count} poprawki{skipped}"
+      },
+      "skippedPart": ", pominięto {count}",
+      "typeHeader": {
+        "one": "{type} ({count} poprawka)",
+        "few": "{type} ({count} poprawki)",
+        "many": "{type} ({count} poprawek)",
+        "other": "{type} ({count} poprawki)"
+      },
+      "type": {
+        "continuity": "Spójność",
+        "grammar": "Gramatyka",
+        "repetition": "Powtórzenia",
+        "style": "Styl",
+        "rewrite": "Przepisanie"
+      },
+      "line": "Wiersz {n}: ",
+      "original": "Było",
+      "couldNotApply": "⚠️ Nie udało się zastosować:",
+      "onLine": " w wierszu {n}",
+      "noVerbatim": "nie podano dokładnego tekstu",
+      "notFound": "nie znaleziono tekstu w rozdziale",
+      "overlaps": "nakłada się na inną poprawkę zastosowaną razem z nią",
+      "emptyOriginal": "tekst oryginalny jest pusty",
+      "notFoundShort": "nie znaleziono",
+      "ambiguous": "niejednoznaczne — kilka dopasowań, a pozycja ich nie rozstrzygnęła"
+    },
+    "questions": {
+      "checking": "Planowanie: sprawdzam, czy potrzebne są doprecyzowania…",
+      "posted": {
+        "one": "Planista ma {count} pytanie, aby doprecyzować plan — odpowiedz na stronie Doprecyzowania. Planowanie będzie kontynuowane po odpowiedzi.",
+        "few": "Planista ma {count} pytania, aby doprecyzować plan — odpowiedz na stronie Doprecyzowania. Planowanie będzie kontynuowane po odpowiedzi na ostatnie.",
+        "many": "Planista ma {count} pytań, aby doprecyzować plan — odpowiedz na stronie Doprecyzowania. Planowanie będzie kontynuowane po odpowiedzi na ostatnie.",
+        "other": "Planista ma {count} pytania, aby doprecyzować plan — odpowiedz na stronie Doprecyzowania. Planowanie będzie kontynuowane po odpowiedzi na ostatnie."
+      }
+    },
+    "illustrations": {
+      "describing": {
+        "one": "Opisuję wygląd {count} postaci…",
+        "few": "Opisuję wygląd {count} postaci…",
+        "many": "Opisuję wygląd {count} postaci…",
+        "other": "Opisuję wygląd {count} postaci…"
+      },
+      "noVisual": "Nie otrzymano opisu wyglądu dla: {names}. Zaplanuj ponownie, aby powtórzyć.",
+      "artDirection": "Piszę kierunek artystyczny książki…",
+      "noText": "Rozdział {n} nie ma jeszcze tekstu do zilustrowania.",
+      "planningChapter": "Planuję ilustracje do rozdziału {n}…",
+      "interrupted": {
+        "one": "Planowanie ilustracji do rozdziału {n} przerwano — zachowano {count} ilustrację zaplanowaną przed zatrzymaniem.",
+        "few": "Planowanie ilustracji do rozdziału {n} przerwano — zachowano {count} ilustracje zaplanowane przed zatrzymaniem.",
+        "many": "Planowanie ilustracji do rozdziału {n} przerwano — zachowano {count} ilustracji zaplanowanych przed zatrzymaniem.",
+        "other": "Planowanie ilustracji do rozdziału {n} przerwano — zachowano {count} ilustracji zaplanowanych przed zatrzymaniem."
+      },
+      "planningCover": "Planuję okładkę…",
+      "coverPlanned": "Okładka zaplanowana."
+    },
+    "archivedChapter": "Rozdział {n} jest zarchiwizowany i nie może brać udziału w generowaniu.",
+    "reason": " Powód: {detail}",
+    "rendering": "Generuję {i}/{total}: {what}…",
+    "renderCover": "okładka",
+    "rendered": {
+      "one": "Wygenerowano {rendered} z {count} ilustracji.",
+      "few": "Wygenerowano {rendered} z {count} ilustracji.",
+      "many": "Wygenerowano {rendered} z {count} ilustracji.",
+      "other": "Wygenerowano {rendered} z {count} ilustracji."
+    },
+    "outlineAutoCorrected": "ℹ️ Przegląd przed pisaniem automatycznie poprawił plan rozdziału {n}.\n\n**Znalezione problemy:**\n{issues}\n\n**Pierwotny plan:**\n{outline}",
+    "noChaptersToReview": "Brak rozdziałów do przeglądu.",
+    "checkerUnparsed": "(Nie udało się odczytać odpowiedzi kontrolera — surowa odpowiedź poniżej)\n\n{raw}",
+    "checker": {
+      "issuesFound": {
+        "one": "⚠️ Znaleziono problemy — łącznie {count}.",
+        "few": "⚠️ Znaleziono problemy — łącznie {count}.",
+        "many": "⚠️ Znaleziono problemy — łącznie {count}.",
+        "other": "⚠️ Znaleziono problemy — łącznie {count}."
+      },
+      "noIssues": "✅ Nie znaleziono problemów.",
+      "typeHeader": {
+        "one": "{type} ({count} problem)",
+        "few": "{type} ({count} problemy)",
+        "many": "{type} ({count} problemów)",
+        "other": "{type} ({count} problemu)"
+      },
+      "rewriteIn": " w {location}",
+      "rewrite": "Przepisz",
+      "problem": "Problem",
+      "canonicalFact": "Fakt kanoniczny",
+      "onLine": " w wierszu {n}"
+    },
+    "charactersSaved": {
+      "one": "Planowanie: zapisano {count} postać. (ukończone)",
+      "few": "Planowanie: zapisano {count} postacie. (ukończone)",
+      "many": "Planowanie: zapisano {count} postaci. (ukończone)",
+      "other": "Planowanie: zapisano {count} postaci. (ukończone)"
+    },
+    "thinking": "Rozumowanie"
+  }
+}

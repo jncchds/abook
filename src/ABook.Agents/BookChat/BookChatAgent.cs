@@ -76,7 +76,7 @@ public class BookChatAgent : AgentBase
         {
             Logger.LogWarning(ex, "[Book {BookId}] Book chat reply failed.", bookId);
             await MarkFailedAsync(bookId, author);
-            await AddEventAsync(bookId, $"{FailedPrefix} The reply failed: {DescribeFailure(ex, false)}");
+            await AddEventAsync(bookId, $"{FailedPrefix} {Texts.T("chat.replyFailed", new { detail = DescribeFailure(ex, false) })}");
             return;
         }
 
@@ -147,7 +147,7 @@ public class BookChatAgent : AgentBase
         foreach (var p in revised.Proposals.Where(IsRevisable))
         {
             p.Status = ChatProposalStatus.Superseded;
-            p.ResultNote = "Replaced by the revised list below.";
+            p.ResultNote = Texts.T("chat.replacedByRevision");
             await Repo.UpdateProposalAsync(p);
         }
         await Notifier.NotifyBookChatAsync(bookId, revised.Id, CancellationToken.None);
@@ -217,8 +217,8 @@ public class BookChatAgent : AgentBase
             // only the request — the event tells the author what is being read (and clears the streamed text).
             var resolved = ResolveParts(parsed.Parts, chapters, characters, threads, sections: sections);
             await AddEventAsync(bookId, resolved.Labels.Count > 0
-                ? $"{ReadingPrefix} Reading {string.Join(", ", resolved.Labels)} before replying…"
-                : $"{ReadingPrefix} The parts it asked for do not exist — replying without them…");
+                ? $"{ReadingPrefix} {Texts.T("chat.reading", new { parts = string.Join(", ", resolved.Labels) })}"
+                : $"{ReadingPrefix} {Texts.T("chat.partsMissing")}");
             var second = new List<LlmChatMessage>(messages)
             {
                 new(LlmChatRole.Assistant, raw),
@@ -234,7 +234,7 @@ public class BookChatAgent : AgentBase
                 BookId = bookId,
                 Role = BookChatRole.Assistant,
                 Content = (raw.Trim().Length > 0 ? raw.Trim() : "(no reply)") +
-                          "\n\n⚠️ _The reply was not in the expected format, so no changes could be read from it. Send your message again to retry._",
+                          "\n\n" + Texts.T("chat.badFormat"),
             }, false);
 
         var state = BookChatState.Of(book, locked, characters, threads, chapters, sections);
@@ -258,9 +258,9 @@ public class BookChatAgent : AgentBase
             }
         }
 
-        var content = parsed.Message.Length > 0 ? parsed.Message : actions.Count > 0 ? "Here is what I propose." : "(no reply)";
+        var content = parsed.Message.Length > 0 ? parsed.Message : actions.Count > 0 ? Texts.T("chat.defaultProposal") : Texts.T("chat.noReply");
         if (dropped.Count > 0)
-            content += "\n\n⚠️ _Left out — these could not be proposed:_\n" + string.Join("\n", dropped.Select(d => $"- {d}"));
+            content += "\n\n" + Texts.T("chat.leftOut") + "\n" + string.Join("\n", dropped.Select(d => $"- {d}"));
 
         var proposals = new List<ChatProposal>();
         foreach (var (action, ordinal) in actions.Select((a, i) => (a, i)))
@@ -372,7 +372,7 @@ public class BookChatAgent : AgentBase
                 && t != BookContentService.NoteTarget && !t.StartsWith("prose:"))
             {
                 old.Status = ChatProposalStatus.Superseded;
-                old.ResultNote = "A later reply proposed another change to the same thing.";
+                old.ResultNote = Texts.T("chat.supersededLater");
                 await Repo.UpdateProposalAsync(old);
             }
     }
@@ -427,7 +427,7 @@ public class BookChatAgent : AgentBase
                     var chapter = r.Chapter is int number ? chapters.FirstOrDefault(c => c.Number == number) : null;
                     if (chapter is null) reason = Prompts.Current.BookChatPartNoChapter;
                     else if (r.Kind == BookChatActions.PartChapterPlan)
-                        (part, label) = (Prompts.Current.BookChatChapterPlanPart(chapter), $"the plan of Chapter {chapter.Number}");
+                        (part, label) = (Prompts.Current.BookChatChapterPlanPart(chapter), Texts.T("chat.partChapterPlan", new { n = chapter.Number }));
                     else if (chapter.Content.Trim().Length == 0) reason = Prompts.Current.BookChatPartNotWritten;
                     else
                     {
@@ -437,7 +437,7 @@ public class BookChatAgent : AgentBase
                         else
                         {
                             if (text.Length > room) text = text[..room] + Prompts.Current.BookChatPartCut;
-                            (part, label) = (Prompts.Current.BookChatChapterTextPart(chapter, text), $"Chapter {chapter.Number}");
+                            (part, label) = (Prompts.Current.BookChatChapterTextPart(chapter, text), Texts.T("chat.partChapter", new { n = chapter.Number }));
                         }
                     }
                     break;
@@ -449,7 +449,7 @@ public class BookChatAgent : AgentBase
                         : null;
                     if (section is null) reason = Prompts.Current.BookChatPartNoSection;
                     else (part, label) = (Prompts.Current.BookChatSectionPlanPart(section, chapters.Where(c => c.SectionId == section.Id).ToList()),
-                        $"the plan of Section {section.Number}");
+                        Texts.T("chat.partSectionPlan", new { n = section.Number }));
                     break;
                 }
                 case BookChatActions.PartCharacter:
@@ -463,7 +463,7 @@ public class BookChatAgent : AgentBase
                 {
                     var thread = threads.FirstOrDefault(t => t.Name.Equals(r.Name?.Trim(), StringComparison.OrdinalIgnoreCase));
                     if (thread is null) reason = Prompts.Current.BookChatPartNoThread;
-                    else (part, label) = (Prompts.Current.BookChatThreadPart(thread), $"the thread {thread.Name}");
+                    else (part, label) = (Prompts.Current.BookChatThreadPart(thread), Texts.T("chat.partThread", new { name = thread.Name }));
                     break;
                 }
                 default:

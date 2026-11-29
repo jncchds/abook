@@ -1,0 +1,128 @@
+{
+  "chat": {
+    "replyFailed": "The reply failed: {detail}",
+    "replacedByRevision": "Replaced by the revised list below.",
+    "reading": "Reading {parts} before replying…",
+    "partsMissing": "The parts it asked for do not exist — replying without them…",
+    "badFormat": "⚠️ _The reply was not in the expected format, so no changes could be read from it. Send your message again to retry._",
+    "defaultProposal": "Here is what I propose.",
+    "noReply": "(no reply)",
+    "leftOut": "⚠️ _Left out — these could not be proposed:_",
+    "supersededLater": "A later reply proposed another change to the same thing.",
+    "partChapterPlan": "the plan of Chapter {n}",
+    "partChapter": "Chapter {n}",
+    "partSectionPlan": "the plan of Section {n}",
+    "partThread": "the thread {name}",
+    "undo": {
+      "step": "A check, summary or breakdown changes nothing in the book — there is nothing to undo.",
+      "section": "Writing a section only queued its chapters — undo each chapter's writing on its own card.",
+      "notApplied": "Only an applied change can be undone.",
+      "locked": "The premise and Story Bible are locked. Unlock them in Book Settings first.",
+      "later": "\"{label}\" changed the same thing later — undo it first.",
+      "dependent": "\"{label}\" builds on this change — undo it first.",
+      "chapterWritten": "Chapter {n} has been written — undo its writing first.",
+      "sectionChapterWritten": "Chapter {n} of this section has been written — undo its writing first.",
+      "together": "Undone together with \"{label}\" (they were one edit).",
+      "failed": "Undo failed: {detail}",
+      "noTarget": "The change has no recorded target to undo."
+    },
+    "notStartedGone": "Not started: what it waited for is gone. Apply it when you are ready.",
+    "notStartedFailed": "Not started: \"{label}\" did not go through. Apply it when you are ready.",
+    "queuedAfter": "Queued: starts after \"{label}\" is written and checked, and its follow-ups are applied or rejected.",
+    "locked": "📌 The premise and Story Bible are now locked — writing has started.",
+    "alreadyDone": "Already done after the chapter changed — see its follow-up.",
+    "sectionGone": "The section no longer exists.",
+    "chapterGone": "The chapter no longer exists.",
+    "sectionAllWritten": "Every chapter of Section {n} is written (or being written in this batch).",
+    "writeChapter": "Write Chapter {n}: {title}",
+    "writingSection": {
+      "one": "✍️ Writing Section {n} \"{title}\": {count} chapter — it starts once it is checked, and its follow-ups are applied or rejected.",
+      "other": "✍️ Writing Section {n} \"{title}\": {count} chapters, one at a time — each starts once the one before it is written and checked, and its follow-ups are applied or rejected."
+    },
+    "queuedSection": {
+      "one": "Queued {count} chapter of Section {n} — see the message below.",
+      "other": "Queued {count} chapters of Section {n} — see the message below."
+    },
+    "stopped": "Stopped before it finished.",
+    "breakDownLabel": "Break Section {n} down into {count} chapters",
+    "breakDownLine": "Section {n} \"{title}\" is planned for {count} chapters — break it down into them when you are ready.",
+    "writeSectionLabel": "Write Section {n}: {title}",
+    "writeSectionLine": "The chapters of Section {n} \"{title}\" are planned — write them one after another when you are ready.",
+    "chapterName": "Chapter {n}: {title}",
+    "chapterNameShort": "Chapter {n}",
+    "chapterQuoted": "Chapter {n} \"{title}\"",
+    "sectionQuoted": "Section {n} \"{title}\"",
+    "writeLabel": "Write {name}",
+    "outlineReady": "The outline of {name} is ready — write it when you are.",
+    "reviseToOutlineLabel": "Revise {name} to follow its new outline",
+    "reviseToOutlineLine": "{name} is already written — revise it to follow the new outline, or keep it as it is.",
+    "otherAlternative": "Another alternative was chosen.",
+    "needsDependency": "It needs the change it depends on applied first.",
+    "noTextsToReplace": "None of the texts to replace are in the chapter any more ({reason}).",
+    "textGone": "The text to replace is no longer in the chapter ({reason}).",
+    "oneEdit": {
+      "one": "{note} One edit with {count} other fix — undoing it undoes them both.",
+      "other": "{note} One edit with {count} other fixes — undoing it undoes them all."
+    },
+    "notApplied": "Not applied: {reason}.",
+    "chapterWrittenNoMove": "Chapter {n} has been written — only chapters not written yet can be moved.",
+    "unknownAction": "Unknown action \"{type}\".",
+    "sectionWrittenMoved": "Chapter {n} of Section {section} has been written — only sections with nothing written can be moved.",
+    "sectionWrittenRemoved": "Chapter {n} of Section {section} has been written — only sections with nothing written can be removed.",
+    "chapterNotAdded": "The chapter to write was not added.",
+    "sectionNotAdded": "The section to break down was not added.",
+    "summaryFailed": "⚠️ The chapter summary could not be written: {detail}",
+    "checkFailed": "⚠️ The continuity check failed: {detail}",
+    "followUps": "Proposed follow-ups are below — apply the ones you want.",
+    "next": "⏭ Next: \"{label}\" — it starts once every suggestion below is applied or rejected.",
+    "addCharacter": "Add {name}, who appears in Chapter {n}",
+    "reviseForIssues": {
+      "one": "Revise Chapter {n} for {count} issue",
+      "other": "Revise Chapter {n} for {count} issues"
+    },
+    "checkNoIssues": "The continuity check found no issues.",
+    "checkFound": {
+      "one": "The continuity check found {count} issue: {summary}",
+      "other": "The continuity check found {count} issues: {summary}"
+    },
+    "notWritten": "Chapter {n} is not written yet.",
+    "notFinished": "Chapter {n} is not finished (it is {status}).",
+    "checkOf": "🔎 Continuity check of {name}: {line}",
+    "noIssues": "No issues found.",
+    "foundFixes": {
+      "one": "Found {count} fix — see the message below.",
+      "other": "Found {count} fixes — see the message below."
+    },
+    "summarizedAgain": "📝 {name} is summarized again.",
+    "noNewThings": " It introduces no new characters or plot-thread changes.",
+    "summaryRewritten": "Summary rewritten.",
+    "summaryRewrittenProposed": {
+      "one": "Summary rewritten; {count} update proposed below.",
+      "other": "Summary rewritten; {count} updates proposed below."
+    },
+    "noOutline": "Chapter {n} has no outline to check.",
+    "outlineConsistent": "🔎 The outline of {name} is consistent with the book — no contradictions found.",
+    "fixOutlineLabel": "Fix the outline of Chapter {n}",
+    "outlineContradictions": "🔎 The outline check of {name} found contradictions with the book:\n\n{issues}",
+    "correctedProposed": "\n\nA corrected outline is proposed below.",
+    "noCorrection": "\n\n⚠️ No corrected outline could be written — ask me to fix it, or edit the outline yourself.",
+    "foundContradictionsFix": "Found contradictions — a fix is proposed below.",
+    "foundContradictions": "Found contradictions.",
+    "breakdownTooFew": {
+      "one": "⋔ The breakdown of {name} came back with {count} chapter — nothing to propose. Run it again, or ask me to plan its chapters.",
+      "other": "⋔ The breakdown of {name} came back with {count} chapters — nothing to propose. Run it again, or ask me to plan its chapters."
+    },
+    "breakdownTooFewNote": "The breakdown came back with fewer than two chapters.",
+    "addPartLabel": "Add chapter {i} of {count} to Section {n}: {title}",
+    "makeChapterLabel": "Make Chapter {n} chapter {i} of {count}: {title}",
+    "removeExtraLabel": "Remove Chapter {n} \"{title}\" — the breakdown has no place for it",
+    "divided": "⋔ The planner divided {name} into {count} chapters:\n\n{list}\n\nApply them together (Apply all)",
+    "dividedFirst": " — the first chapter's new outline is applied after a chapter is added, so the section keeps its overall plan.",
+    "dividedNote": "Divided into {count} chapters — apply them below.",
+    "prose": {
+      "Wrote": { "one": "Wrote Chapter {n} ({count} word).", "other": "Wrote Chapter {n} ({count} words)." },
+      "Revised": { "one": "Revised Chapter {n} ({count} word).", "other": "Revised Chapter {n} ({count} words)." },
+      "Edited": { "one": "Edited Chapter {n} ({count} word).", "other": "Edited Chapter {n} ({count} words)." }
+    }
+  }
+}

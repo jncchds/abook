@@ -9,8 +9,7 @@ namespace ABook.Agents;
 public sealed record ContentChange(string Note, string Before, string After, int? ChapterId = null, int? ClarificationId = null, int? SectionId = null);
 
 /// <summary>Thrown when an Interactive book's locked premise or Story Bible would be changed.</summary>
-public class StoryBibleLockedException() : InvalidOperationException(
-    "The premise and Story Bible are locked because writing has started. Unlock them in Book Settings to change them.");
+public class StoryBibleLockedException() : InvalidOperationException(Texts.T("content.locked"));
 
 /// <summary>
 /// The changes the book chat can make to a book, one piece of content at a time. Each returns the target
@@ -92,7 +91,7 @@ public class BookContentService : AgentBase
     {
         var book = await LoadBookAsync(bookId);
         if (IsBibleLocked(book) && !ignoreLock) throw new StoryBibleLockedException();
-        if (string.IsNullOrWhiteSpace(premise)) throw new InvalidOperationException("The premise cannot be empty.");
+        if (string.IsNullOrWhiteSpace(premise)) throw new InvalidOperationException(Texts.T("content.premiseEmpty"));
 
         var before = book.Premise;
         await Repo.AddBookSnapshotAsync(new BookSnapshot
@@ -102,7 +101,7 @@ public class BookContentService : AgentBase
         });
         book.Premise = premise.Trim();
         await Repo.UpdateAsync(book);
-        return new ContentChange("Updated the premise.", before, book.Premise);
+        return new ContentChange(Texts.T("content.premiseUpdated"), before, book.Premise);
     }
 
     /// <summary>Turns the book chat's two-step replies on or off (also the undo of the chat's own suggestion).</summary>
@@ -113,8 +112,7 @@ public class BookContentService : AgentBase
         book.ChatPartRequestsEnabled = enabled;
         await Repo.UpdateAsync(book);
         return new ContentChange(
-            enabled ? "The chat may now read the parts of the book it needs before answering."
-                    : "The chat no longer asks for parts of the book.",
+            enabled ? Texts.T("content.partRequestsOn") : Texts.T("content.partRequestsOff"),
             before, enabled ? "on" : "off");
     }
 
@@ -189,7 +187,7 @@ public class BookContentService : AgentBase
         book = await LoadBookAsync(bookId);
         book.StoryBibleStatus = PlanningPhaseStatus.Complete;
         await Repo.UpdateAsync(book);
-        return new ContentChange(existing is null ? "Created the Story Bible." : "Updated the Story Bible.",
+        return new ContentChange(existing is null ? Texts.T("content.bibleCreated") : Texts.T("content.bibleUpdated"),
             before, BookContentRender.Render(saved));
     }
 
@@ -207,7 +205,7 @@ public class BookContentService : AgentBase
         await Repo.DeleteStoryBibleAsync(bookId);
         book.StoryBibleStatus = PlanningPhaseStatus.NotStarted;
         await Repo.UpdateAsync(book);
-        return new ContentChange("Removed the Story Bible.", BookContentRender.Render(existing), "");
+        return new ContentChange(Texts.T("content.bibleRemoved"), BookContentRender.Render(existing), "");
     }
 
     private static bool SameBible(StoryBibleSnapshot s, StoryBible b) =>
@@ -246,7 +244,7 @@ public class BookContentService : AgentBase
             if (p.Type is BookChatActions.UpdateStoryBible or BookChatActions.UpdatePremise)
             {
                 p.Status = ChatProposalStatus.Superseded;
-                p.ResultNote = "The premise and Story Bible were locked.";
+                p.ResultNote = Texts.T("content.lockedNote");
                 await Repo.UpdateProposalAsync(p);
             }
         return true;
@@ -271,7 +269,7 @@ public class BookContentService : AgentBase
     public async Task<ContentChange> UpsertCharacterAsync(int bookId, string name, IReadOnlyDictionary<string, string> changes, string createdBy = AgentCreatedBy.BookChat)
     {
         name = name.Trim();
-        if (name.Length == 0) throw new InvalidOperationException("A character needs a name.");
+        if (name.Length == 0) throw new InvalidOperationException(Texts.T("content.characterNeedsName"));
         var all = (await Repo.GetAllCharacterCardsAsync(bookId)).ToList();
         var card = all.FirstOrDefault(c => !c.IsArchived && c.Name.Equals(name, StringComparison.OrdinalIgnoreCase));
         var before = BookContentRender.Render(card);
@@ -280,7 +278,7 @@ public class BookContentService : AgentBase
         {
             card = all.Where(c => c.IsArchived && c.Name.Equals(name, StringComparison.OrdinalIgnoreCase))
                       .MaxBy(c => c.Id);
-            if (card is not null) { card.IsArchived = false; verb = "Brought back"; }
+            if (card is not null) { card.IsArchived = false; verb = "BroughtBack"; }
             else { card = new CharacterCard { BookId = bookId, Name = name }; verb = "Added"; }
         }
 
@@ -299,16 +297,16 @@ public class BookContentService : AgentBase
         // One at a time: the single-version save numbers it after the card's earlier versions.
         await Repo.AddCharacterVersionAsync(CharactersAgent.VersionsOf(bookId, [card], createdBy).Single());
         await MarkPhaseCompleteAsync(bookId, b => b.CharactersStatus = PlanningPhaseStatus.Complete);
-        return new ContentChange($"{verb} character {card.Name}.", before, BookContentRender.Render(card));
+        return new ContentChange(Texts.T($"content.character.{verb}", new { name = card.Name }), before, BookContentRender.Render(card));
     }
 
     public async Task<ContentChange> ArchiveCharacterAsync(int bookId, string name)
     {
         var card = await FindCharacterAsync(bookId, name)
-            ?? throw new InvalidOperationException($"There is no character called {name}.");
+            ?? throw new InvalidOperationException(Texts.T("content.noCharacter", new { name }));
         var before = BookContentRender.Render(card);
         await Repo.ArchiveCharacterCardAsync(bookId, card.Id);
-        return new ContentChange($"Archived character {card.Name}.", before, "");
+        return new ContentChange(Texts.T("content.characterArchived", new { name = card.Name }), before, "");
     }
 
     /// <summary>Puts a character back to <paramref name="rendered"/>; "" archives the one the chat added.</summary>
@@ -323,7 +321,7 @@ public class BookContentService : AgentBase
     public async Task<ContentChange> UpsertPlotThreadAsync(int bookId, string name, IReadOnlyDictionary<string, string> changes, string createdBy = AgentCreatedBy.BookChat)
     {
         name = name.Trim();
-        if (name.Length == 0) throw new InvalidOperationException("A plot thread needs a name.");
+        if (name.Length == 0) throw new InvalidOperationException(Texts.T("content.threadNeedsName"));
         var all = (await Repo.GetAllPlotThreadsAsync(bookId)).ToList();
         var thread = all.FirstOrDefault(t => !t.IsArchived && t.Name.Equals(name, StringComparison.OrdinalIgnoreCase));
         var before = BookContentRender.Render(thread);
@@ -332,7 +330,7 @@ public class BookContentService : AgentBase
         {
             thread = all.Where(t => t.IsArchived && t.Name.Equals(name, StringComparison.OrdinalIgnoreCase))
                         .MaxBy(t => t.Id);
-            if (thread is not null) { thread.IsArchived = false; verb = "Brought back"; }
+            if (thread is not null) { thread.IsArchived = false; verb = "BroughtBack"; }
             else { thread = new PlotThread { BookId = bookId, Name = name, Type = PlotThreadType.Subplot }; verb = "Added"; }
         }
 
@@ -347,16 +345,16 @@ public class BookContentService : AgentBase
         else await Repo.UpdatePlotThreadAsync(thread);
         await Repo.AddPlotThreadVersionAsync(PlotThreadsAgent.VersionsOf(bookId, [thread], createdBy).Single());
         await MarkPhaseCompleteAsync(bookId, b => b.PlotThreadsStatus = PlanningPhaseStatus.Complete);
-        return new ContentChange($"{verb} plot thread {thread.Name}.", before, BookContentRender.Render(thread));
+        return new ContentChange(Texts.T($"content.thread.{verb}", new { name = thread.Name }), before, BookContentRender.Render(thread));
     }
 
     public async Task<ContentChange> ArchivePlotThreadAsync(int bookId, string name)
     {
         var thread = await FindThreadAsync(bookId, name)
-            ?? throw new InvalidOperationException($"There is no plot thread called {name}.");
+            ?? throw new InvalidOperationException(Texts.T("content.noThread", new { name }));
         var before = BookContentRender.Render(thread);
         await Repo.ArchivePlotThreadAsync(bookId, thread.Id);
-        return new ContentChange($"Archived plot thread {thread.Name}.", before, "");
+        return new ContentChange(Texts.T("content.threadArchived", new { name = thread.Name }), before, "");
     }
 
     public Task<ContentChange> RestorePlotThreadAsync(int bookId, string name, string rendered) =>
@@ -380,7 +378,7 @@ public class BookContentService : AgentBase
         chapter = await Repo.AddChapterAsync(chapter);
         await MarkPhaseCompleteAsync(bookId, b => b.ChaptersStatus = PlanningPhaseStatus.Complete);
         await Notifier.NotifyChapterUpdatedAsync(bookId, chapter.Id);
-        return new ContentChange($"Added Chapter {chapter.Number} \"{chapter.Title}\".", "", BookContentRender.Render(chapter), chapter.Id);
+        return new ContentChange(Texts.T("content.chapterAdded", new { n = chapter.Number, title = chapter.Title }), "", BookContentRender.Render(chapter), chapter.Id);
     }
 
     /// <summary>Sets outline fields of a chapter; its number, prose and status stay as they are.</summary>
@@ -400,7 +398,7 @@ public class BookContentService : AgentBase
             CreatedBy = createdBy,   // the prose is unchanged: the repository moves its embeddings over
         });
         await Notifier.NotifyChapterUpdatedAsync(bookId, chapterId);
-        return new ContentChange($"Updated the outline of Chapter {chapter.Number}.", before, BookContentRender.Render(chapter), chapterId);
+        return new ContentChange(Texts.T("content.outlineUpdated", new { n = chapter.Number }), before, BookContentRender.Render(chapter), chapterId);
     }
 
     private static void ApplyOutline(Chapter chapter, IReadOnlyDictionary<string, string> fields)
@@ -424,13 +422,13 @@ public class BookContentService : AgentBase
         var chapter = await LoadActiveChapterAsync(bookId, chapterId);
         var last = (await Repo.GetChaptersAsync(bookId)).MaxBy(c => c.Number);
         if (last?.Id != chapterId && chapter.Content.Trim().Length > 0)
-            throw new InvalidOperationException($"Chapter {chapter.Number} is written and not the last — only the last written chapter can be removed.");
+            throw new InvalidOperationException(Texts.T("content.onlyLastWritten", new { n = chapter.Number }));
         var before = BookContentRender.Render(chapter);
         await Repo.ArchiveChapterAsync(bookId, chapterId);
         try { await VectorStore.DeleteChapterChunksAsync(bookId, chapterId); }
         catch (Exception ex) { Logger.LogWarning(ex, "[Book {BookId}] Removing archived chapter chunks failed.", bookId); }
         await Notifier.NotifyChapterUpdatedAsync(bookId, chapterId);
-        return new ContentChange($"Removed Chapter {chapter.Number} \"{chapter.Title}\" (archived).", before, "", chapterId);
+        return new ContentChange(Texts.T("content.chapterRemoved", new { n = chapter.Number, title = chapter.Title }), before, "", chapterId);
     }
 
     /// <summary>Brings an archived chapter back in its place (the chapters after it are renumbered).</summary>
@@ -438,11 +436,11 @@ public class BookContentService : AgentBase
     {
         var chapter = await Repo.GetChapterAsync(bookId, chapterId)
             ?? throw new InvalidOperationException($"Chapter {chapterId} not found.");
-        if (!chapter.IsArchived) throw new InvalidOperationException($"Chapter {chapter.Number} is not archived.");
+        if (!chapter.IsArchived) throw new InvalidOperationException(Texts.T("content.chapterNotArchived", new { n = chapter.Number }));
         await Repo.RestoreChapterAsync(bookId, chapterId);
         var restored = await LoadActiveChapterAsync(bookId, chapterId);
         await Notifier.NotifyChapterUpdatedAsync(bookId, chapterId);
-        return new ContentChange($"Brought back Chapter {restored.Number}.", "", BookContentRender.Render(restored), chapterId);
+        return new ContentChange(Texts.T("content.chapterBroughtBack", new { n = restored.Number }), "", BookContentRender.Render(restored), chapterId);
     }
 
     // ── Chapter order: insert, move, split ──────────────────────────────────────
@@ -451,8 +449,7 @@ public class BookContentService : AgentBase
     /// Thrown by the structure changes below while an agent run works on the book: a run holds its own list of
     /// chapters, and moving them under it would write the wrong one.
     /// </summary>
-    public sealed class BookBusyException() : InvalidOperationException(
-        "An agent is working on this book. Wait until it finishes (or stop it) before changing the chapter order.");
+    public sealed class BookBusyException() : InvalidOperationException(Texts.T("content.busy"));
 
     /// <summary>
     /// The active chapters before Chapter <paramref name="number"/> with no prose yet — writing it first skips them, so
@@ -495,7 +492,7 @@ public class BookContentService : AgentBase
         }
         await MarkPhaseCompleteAsync(bookId, b => b.ChaptersStatus = PlanningPhaseStatus.Complete);
         await Notifier.NotifyChapterUpdatedAsync(bookId, chapter.Id);
-        return new ContentChange($"Added Chapter {chapter.Number} \"{chapter.Title}\".", "", BookContentRender.Render(chapter), chapter.Id);
+        return new ContentChange(Texts.T("content.chapterAdded", new { n = chapter.Number, title = chapter.Title }), "", BookContentRender.Render(chapter), chapter.Id);
     }
 
     /// <summary>Moves a chapter to right after <paramref name="afterChapterId"/> (null = to the start).</summary>
@@ -508,9 +505,9 @@ public class BookContentService : AgentBase
         await Repo.MoveChapterAsync(bookId, chapterId, afterChapterId);
         var moved = (await Repo.GetChapterAsync(bookId, chapterId))!;
         await Notifier.NotifyChapterUpdatedAsync(bookId, chapterId);
-        var note = moved.IsArchived ? $"Moved archived chapter \"{moved.Title}\"."
-            : wasNumber == moved.Number ? $"Chapter {moved.Number} stays Chapter {moved.Number}."
-            : $"Chapter {wasNumber} is now Chapter {moved.Number}.";
+        var note = moved.IsArchived ? Texts.T("content.movedArchivedChapter", new { title = moved.Title })
+            : wasNumber == moved.Number ? Texts.T("content.chapterStays", new { n = moved.Number })
+            : Texts.T("content.chapterMoved", new { from = wasNumber, n = moved.Number });
         return new ContentChange(note, before, BookContentRender.Render(moved), chapterId);
     }
 
@@ -526,7 +523,7 @@ public class BookContentService : AgentBase
     {
         var chapter = await LoadActiveChapterAsync(bookId, chapterId);
         if (string.IsNullOrWhiteSpace(firstOutline) || string.IsNullOrWhiteSpace(secondOutline))
-            throw new InvalidOperationException("Both halves need an outline.");
+            throw new InvalidOperationException(Texts.T("content.halvesNeedOutline"));
 
         // The second half first: once the section has two chapters, the first half's outline is no longer mirrored
         // onto the section, which keeps the whole one.
@@ -601,7 +598,7 @@ public class BookContentService : AgentBase
             if (active.Count > 0) await Notifier.NotifyChapterUpdatedAsync(bookId, active[0].Id);
         }
         var after = (await Repo.GetSectionAsync(bookId, sectionId))!;
-        return new ContentChange($"Updated the plan of Section {after.Number}.", before, BookContentRender.RenderPlan(after), SectionId: sectionId);
+        return new ContentChange(Texts.T("content.sectionPlanUpdated", new { n = after.Number }), before, BookContentRender.RenderPlan(after), SectionId: sectionId);
     }
 
     /// <summary>
@@ -617,7 +614,7 @@ public class BookContentService : AgentBase
             var after = await LoadActiveSectionAsync(bookId, afterId);
             // Any chapter of it will do: the new section goes after the anchor's whole section.
             anchorChapterId = (await Repo.GetChaptersAsync(bookId)).FirstOrDefault(c => c.SectionId == after.Id)?.Id
-                ?? throw new InvalidOperationException($"Section {after.Number} has no active chapter.");
+                ?? throw new InvalidOperationException(Texts.T("content.sectionNoChapter", new { n = after.Number }));
         }
         var chapter = new Chapter { BookId = bookId };
         ApplyOutline(chapter, fields);
@@ -636,8 +633,9 @@ public class BookContentService : AgentBase
         await Notifier.NotifyChapterUpdatedAsync(bookId, chapter.Id);
         section = (await Repo.GetSectionAsync(bookId, section.Id))!;
         return new ContentChange(
-            $"Added Section {section.Number} \"{section.Title}\" (Chapter {chapter.Number}" +
-            (section.PlannedChapters > 1 ? $", planned for {section.PlannedChapters} chapters)." : ")."),
+            section.PlannedChapters > 1
+                ? Texts.T("content.sectionAddedPlanned", new { n = section.Number, title = section.Title, chapter = chapter.Number, count = section.PlannedChapters })
+                : Texts.T("content.sectionAdded", new { n = section.Number, title = section.Title, chapter = chapter.Number }),
             "", BookContentRender.RenderPlan(section), chapter.Id, SectionId: section.Id);
     }
 
@@ -651,9 +649,9 @@ public class BookContentService : AgentBase
         await Repo.MoveSectionAsync(bookId, sectionId, afterSectionId);
         var moved = (await Repo.GetSectionAsync(bookId, sectionId))!;
         await NotifySectionAsync(bookId, sectionId);
-        return new ContentChange(moved.IsArchived ? $"Moved archived section \"{moved.Title}\"."
-            : wasNumber == moved.Number ? $"Section {moved.Number} stays Section {moved.Number}."
-            : $"Section {wasNumber} is now Section {moved.Number}.",
+        return new ContentChange(moved.IsArchived ? Texts.T("content.movedArchivedSection", new { title = moved.Title })
+            : wasNumber == moved.Number ? Texts.T("content.sectionStays", new { n = moved.Number })
+            : Texts.T("content.sectionMoved", new { from = wasNumber, n = moved.Number }),
             before, moved.IsArchived ? "" : BookContentRender.RenderPlan(moved), SectionId: sectionId);
     }
 
@@ -664,7 +662,7 @@ public class BookContentService : AgentBase
         var moved = (await Repo.GetChapterAsync(bookId, chapterId))!;
         var section = await Repo.GetSectionAsync(bookId, sectionId);
         await Notifier.NotifyChapterUpdatedAsync(bookId, chapterId);
-        return new ContentChange($"Chapter {moved.Number} is now in Section {section?.Number}.", "", "", chapterId);
+        return new ContentChange(Texts.T("content.chapterInSection", new { n = moved.Number, section = section?.Number }), "", "", chapterId);
     }
 
     public async Task<ContentChange> ArchiveSectionAsync(int bookId, int sectionId)
@@ -679,7 +677,7 @@ public class BookContentService : AgentBase
             catch (Exception ex) { Logger.LogWarning(ex, "[Book {BookId}] Removing archived chapter chunks failed.", bookId); }
         }
         await NotifySectionAsync(bookId, sectionId);
-        return new ContentChange($"Archived Section {section.Number} \"{section.Title}\" ({chapters.Count} chapter(s)).", before, "", SectionId: sectionId);
+        return new ContentChange(Texts.T("content.sectionArchived", new { n = section.Number, title = section.Title, count = chapters.Count }), before, "", SectionId: sectionId);
     }
 
     public async Task<ContentChange> RestoreSectionAsync(int bookId, int sectionId)
@@ -687,7 +685,7 @@ public class BookContentService : AgentBase
         await Repo.RestoreSectionAsync(bookId, sectionId);
         var section = (await Repo.GetSectionAsync(bookId, sectionId))!;
         await NotifySectionAsync(bookId, sectionId);
-        return new ContentChange($"Brought back Section {section.Number} \"{section.Title}\".", "", BookContentRender.RenderPlan(section), SectionId: sectionId);
+        return new ContentChange(Texts.T("content.sectionBroughtBack", new { n = section.Number, title = section.Title }), "", BookContentRender.RenderPlan(section), SectionId: sectionId);
     }
 
     /// <summary>
@@ -704,7 +702,7 @@ public class BookContentService : AgentBase
     {
         var section = await Repo.GetSectionAsync(bookId, sectionId)
             ?? throw new InvalidOperationException($"Section {sectionId} not found.");
-        return section.IsArchived ? throw new InvalidOperationException($"Section {section.Number} is archived. Restore it first.") : section;
+        return section.IsArchived ? throw new InvalidOperationException(Texts.T("content.sectionArchivedRestoreFirst", new { n = section.Number })) : section;
     }
 
     // ── Prose ───────────────────────────────────────────────────────────────────
@@ -744,7 +742,7 @@ public class BookContentService : AgentBase
         }
         var after = await LoadActiveChapterAsync(bookId, chapterId);
         await Notifier.NotifyChapterUpdatedAsync(bookId, chapterId, ct);
-        return new ContentChange(versionId is null ? $"Cleared the prose of Chapter {after.Number}." : $"Restored the earlier text of Chapter {after.Number}.",
+        return new ContentChange(versionId is null ? Texts.T("content.proseCleared", new { n = after.Number }) : Texts.T("content.proseRestored", new { n = after.Number }),
             before, after.Content, chapterId);
     }
 
@@ -753,7 +751,7 @@ public class BookContentService : AgentBase
     /// <summary>Saves a lasting decision as a clarification, so every later prompt carries it.</summary>
     public async Task<ContentChange> AddNoteAsync(int bookId, string text)
     {
-        if (string.IsNullOrWhiteSpace(text)) throw new InvalidOperationException("The note is empty.");
+        if (string.IsNullOrWhiteSpace(text)) throw new InvalidOperationException(Texts.T("content.noteEmpty"));
         var note = await Repo.AddClarificationAsync(new Clarification
         {
             BookId = bookId,
@@ -762,7 +760,7 @@ public class BookContentService : AgentBase
             Answer = text.Trim(),
         }, AgentCreatedBy.BookChat);
         await Notifier.NotifyMessagesUpdatedAsync(bookId);   // the UI re-reads clarifications on this event
-        return new ContentChange("Noted the decision.", "", note.Answer, ClarificationId: note.Id);
+        return new ContentChange(Texts.T("content.noteAdded"), "", note.Answer, ClarificationId: note.Id);
     }
 
     /// <summary>
@@ -771,13 +769,13 @@ public class BookContentService : AgentBase
     /// </summary>
     public async Task<ContentChange> UpdateNoteAsync(int bookId, int clarificationId, string text)
     {
-        if (string.IsNullOrWhiteSpace(text)) throw new InvalidOperationException("The note is empty.");
+        if (string.IsNullOrWhiteSpace(text)) throw new InvalidOperationException(Texts.T("content.noteEmpty"));
         var note = await LoadActiveNoteAsync(bookId, clarificationId);
         var before = note.Answer;
         note.Answer = text.Trim();
         await Repo.UpdateClarificationAsync(note, AgentCreatedBy.BookChat);
         await Notifier.NotifyMessagesUpdatedAsync(bookId);
-        return new ContentChange("Updated the note.", before, note.Answer, ClarificationId: note.Id);
+        return new ContentChange(Texts.T("content.noteUpdated"), before, note.Answer, ClarificationId: note.Id);
     }
 
     public async Task<ContentChange> ArchiveNoteAsync(int bookId, int clarificationId)
@@ -786,24 +784,24 @@ public class BookContentService : AgentBase
         note.IsArchived = true;
         await Repo.UpdateClarificationAsync(note, AgentCreatedBy.BookChat);
         await Notifier.NotifyMessagesUpdatedAsync(bookId);
-        return new ContentChange("Archived the note.", note.Answer, "", ClarificationId: note.Id);
+        return new ContentChange(Texts.T("content.noteArchived"), note.Answer, "", ClarificationId: note.Id);
     }
 
     /// <summary>Brings an archived note back (the undo of archive_note).</summary>
     public async Task<ContentChange> RestoreNoteAsync(int bookId, int clarificationId)
     {
         var note = await Repo.GetClarificationAsync(bookId, clarificationId)
-            ?? throw new InvalidOperationException("The note no longer exists.");
+            ?? throw new InvalidOperationException(Texts.T("content.noteGone"));
         note.IsArchived = false;
         await Repo.UpdateClarificationAsync(note, AgentCreatedBy.BookChat);
         await Notifier.NotifyMessagesUpdatedAsync(bookId);
-        return new ContentChange("Brought the note back.", "", note.Answer, ClarificationId: note.Id);
+        return new ContentChange(Texts.T("content.noteRestored"), "", note.Answer, ClarificationId: note.Id);
     }
 
     private async Task<Clarification> LoadActiveNoteAsync(int bookId, int clarificationId) =>
         await Repo.GetClarificationAsync(bookId, clarificationId) is { IsArchived: false } note
             ? note
-            : throw new InvalidOperationException("The note no longer exists (or was archived).");
+            : throw new InvalidOperationException(Texts.T("content.noteGoneOrArchived"));
 
     // ── Helpers ─────────────────────────────────────────────────────────────────
 

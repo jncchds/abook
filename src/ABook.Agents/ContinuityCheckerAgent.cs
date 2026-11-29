@@ -44,9 +44,7 @@ public class ContinuityCheckerAgent : AgentBase
             ChapterId = chapterId,
             AgentRole = AgentRole.ContinuityChecker,
             MessageType = MessageType.SystemNote,
-            Content = $"ℹ️ Pre-write review auto-corrected the outline for Chapter {chapter.Number}.\n\n" +
-                      $"**Issues found:**\n{check.Issues}\n\n" +
-                      $"**Original outline:**\n{originalOutline}",
+            Content = Texts.T("agents.outlineAutoCorrected", new { n = chapter.Number, issues = check.Issues, outline = originalOutline }),
             IsResolved = true
         });
     }
@@ -118,7 +116,7 @@ public class ContinuityCheckerAgent : AgentBase
         if (doneChapters.Count == 0)
         {
             await Notifier.NotifyStatusChangedAsync(bookId, AgentRole.ContinuityChecker, RunStates.Done, chapterId, ct);
-            return new CheckerResult(false, [], "No chapters to review.");
+            return new CheckerResult(false, [], Texts.T("agents.noChaptersToReview"));
         }
 
         var currentChapter = chapterId.HasValue
@@ -191,7 +189,7 @@ public class ContinuityCheckerAgent : AgentBase
         catch
         {
             Logger.LogWarning("[Book {BookId}] Checker response was not valid JSON — treating as issues found.", bookId);
-            result = new CheckerResult(true, [], $"(Could not parse checker output — raw response below)\n\n{responseJson.Trim()}");
+            result = new CheckerResult(true, [], Texts.T("agents.checkerUnparsed", new { raw = responseJson.Trim() }));
         }
 
         // Persist formatted report so it is readable in the chat panel
@@ -215,33 +213,33 @@ public class ContinuityCheckerAgent : AgentBase
         var types = new[] { "continuity", "grammar", "repetition", "style", "rewrite" };
         var grouped = types.Select(t => (t, items: result.Issues.Where(i => i.Type == t).ToArray())).Where(g => g.items.Length > 0).ToList();
 
-        sb.AppendLine(result.HasIssues ? $"⚠️ Issues found — {result.Issues.Length} total." : "✅ No issues found.");
+        sb.AppendLine(result.HasIssues ? Texts.T("agents.checker.issuesFound", new { count = result.Issues.Length }) : Texts.T("agents.checker.noIssues"));
         if (!string.IsNullOrWhiteSpace(result.Summary))
             sb.AppendLine($"\n{result.Summary}");
 
         foreach (var (typeName, items) in grouped)
         {
-            sb.AppendLine($"\n### {Capitalize(typeName)} ({items.Length} issue(s))");
+            sb.AppendLine("\n### " + Texts.T("agents.checker.typeHeader", new { type = Texts.T($"agents.editor.type.{typeName}"), count = items.Length }));
             for (int n = 0; n < items.Length; n++)
             {
                 var issue = items[n];
                 if (issue.Type == "rewrite")
                 {
                     var locationHint = !string.IsNullOrWhiteSpace(issue.Location)
-                        ? $" in {issue.Location}"
+                        ? Texts.T("agents.checker.rewriteIn", new { location = issue.Location })
                         : string.Empty;
-                    sb.AppendLine($"{n + 1}. **Rewrite{locationHint}**: {issue.Description}");
+                    sb.AppendLine($"{n + 1}. **{Texts.T("agents.checker.rewrite")}{locationHint}**: {issue.Description}");
                     if (!string.IsNullOrWhiteSpace(issue.Problem))
-                        sb.AppendLine($"   Problem: {issue.Problem}");
+                        sb.AppendLine($"   {Texts.T("agents.checker.problem")}: {issue.Problem}");
                     if (!string.IsNullOrWhiteSpace(issue.CanonicalFact))
-                        sb.AppendLine($"   Canonical fact: {issue.CanonicalFact}");
+                        sb.AppendLine($"   {Texts.T("agents.checker.canonicalFact")}: {issue.CanonicalFact}");
                 }
                 else
                 {
-                    var lineHint = issue.Position.HasValue ? $" on line {issue.Position}" : string.Empty;
-                    sb.AppendLine($"{n + 1}. **{Capitalize(issue.Type)}{lineHint}**: {issue.Description}");
+                    var lineHint = issue.Position.HasValue ? Texts.T("agents.checker.onLine", new { n = issue.Position.Value }) : string.Empty;
+                    sb.AppendLine($"{n + 1}. **{Texts.T($"agents.editor.type.{issue.Type}")}{lineHint}**: {issue.Description}");
                     if (!string.IsNullOrWhiteSpace(issue.OriginalText))
-                        sb.Append($"   Original: `{EscapeMarkdown(issue.OriginalText)}`\n");
+                        sb.Append($"   {Texts.T("agents.editor.original")}: `{EscapeMarkdown(issue.OriginalText)}`\n");
                 }
             }
         }

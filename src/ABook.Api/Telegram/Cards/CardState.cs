@@ -68,9 +68,12 @@ public sealed class CardState
 public enum FieldKind { Text, LongText, Number, Choice }
 
 /// <summary>One editable field of a card.</summary>
-public sealed record CardField(string Key, string Label, FieldKind Kind = FieldKind.Text, IReadOnlyList<string>? Choices = null, bool Required = false)
+public sealed record CardField(string Key, string EnglishLabel, FieldKind Kind = FieldKind.Text, IReadOnlyList<string>? Choices = null, bool Required = false, string? LabelKey = null)
 {
     public bool IsLong => Kind == FieldKind.LongText;
+
+    /// <summary>The label in the current text language.</summary>
+    public string Label => Texts.TOr($"cards.field.{LabelKey ?? Key}", EnglishLabel);
 }
 
 /// <summary>The fields of each kind of card, in the order shown. Keys are those of <see cref="BookContentRender"/>.</summary>
@@ -99,7 +102,7 @@ public static class CardFields
         new("premise", "Premise", FieldKind.LongText, Required: true),
         new("genre", "Genre", FieldKind.Choice, Genres),
         new("language", "Language", FieldKind.Choice, Languages),
-        new("chapters", "Target sections", FieldKind.Number),
+        new("chapters", "Target sections", FieldKind.Number, LabelKey: "targetChapters"),
         new("mode", "Mode", FieldKind.Choice, Modes),
         new("illustrations", "Illustrations", FieldKind.Choice, OnOff),
     ];
@@ -187,15 +190,15 @@ public static class CardFields
                 if (text.Length == 0 || text == "-") return ("", null);
                 return int.TryParse(text, out var n) && n is >= 0 and <= 500
                     ? (n.ToString(), null)
-                    : (null, $"{field.Label} must be a whole number.");
+                    : (null, Texts.T("cards.mustBeNumber", new { label = field.Label }));
             case FieldKind.Choice:
                 var match = field.Choices!.FirstOrDefault(c => c.Equals(text, StringComparison.OrdinalIgnoreCase));
                 if (match is not null) return (match, null);
                 // Genre and language may be anything; the others are fixed lists.
                 if (field.Key is "genre" or "language" && text.Length is > 0 and <= 100) return (text, null);
-                return (null, $"{field.Label} is one of: {string.Join(", ", field.Choices!)}.");
+                return (null, Texts.T("cards.oneOf", new { label = field.Label, choices = string.Join(", ", field.Choices!) }));
             default:
-                if (field.Required && text.Length == 0) return (null, $"{field.Label} can't be empty.");
+                if (field.Required && text.Length == 0) return (null, Texts.T("cards.cantBeEmpty", new { label = field.Label }));
                 return (text, null);
         }
     }

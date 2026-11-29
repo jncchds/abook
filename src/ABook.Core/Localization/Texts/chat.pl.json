@@ -1,0 +1,159 @@
+{
+  "chat": {
+    "replyFailed": "Odpowiedź się nie powiodła: {detail}",
+    "replacedByRevision": "Zastąpione poprawioną listą poniżej.",
+    "reading": "Czytam {parts} przed odpowiedzią…",
+    "partsMissing": "Żądane części nie istnieją — odpowiadam bez nich…",
+    "badFormat": "⚠️ _Odpowiedź nie miała oczekiwanego formatu, więc nie odczytano z niej zmian. Wyślij wiadomość ponownie, aby powtórzyć._",
+    "defaultProposal": "Oto, co proponuję.",
+    "noReply": "(brak odpowiedzi)",
+    "leftOut": "⚠️ _Pominięto — tego nie dało się zaproponować:_",
+    "supersededLater": "Późniejsza odpowiedź zaproponowała inną zmianę tego samego.",
+    "partChapterPlan": "plan rozdziału {n}",
+    "partChapter": "rozdział {n}",
+    "partSectionPlan": "plan części {n}",
+    "partThread": "wątek {name}",
+    "undo": {
+      "step": "Kontrola, podsumowanie ani podział niczego w książce nie zmieniają — nie ma czego cofać.",
+      "section": "Pisanie części tylko ustawiło jej rozdziały w kolejce — cofnij pisanie każdego rozdziału na jego karcie.",
+      "notApplied": "Cofnąć można tylko zastosowaną zmianę.",
+      "locked": "Założenie fabuły i Biblia historii są zablokowane. Najpierw odblokuj je w ustawieniach książki.",
+      "later": "„{label}” później zmieniło to samo — najpierw je cofnij.",
+      "dependent": "„{label}” opiera się na tej zmianie — najpierw je cofnij.",
+      "chapterWritten": "Rozdział {n} jest napisany — najpierw cofnij jego pisanie.",
+      "sectionChapterWritten": "Rozdział {n} tej części jest napisany — najpierw cofnij jego pisanie.",
+      "together": "Cofnięto razem z „{label}” (to była jedna poprawka).",
+      "failed": "Nie udało się cofnąć: {detail}",
+      "noTarget": "Dla tej zmiany nie zapisano, co cofnąć."
+    },
+    "notStartedGone": "Nie rozpoczęto: to, na co czekało, już nie istnieje. Zastosuj, gdy będziesz gotów.",
+    "notStartedFailed": "Nie rozpoczęto: „{label}” się nie powiodło. Zastosuj, gdy będziesz gotów.",
+    "queuedAfter": "W kolejce: zacznie się, gdy „{label}” zostanie napisane i sprawdzone, a jego kolejne kroki zastosowane lub odrzucone.",
+    "locked": "📌 Założenie fabuły i Biblia historii są teraz zablokowane — zaczęło się pisanie.",
+    "alreadyDone": "Już zrobione po zmianie rozdziału — zobacz jego kolejny krok.",
+    "sectionGone": "Ta część już nie istnieje.",
+    "chapterGone": "Ten rozdział już nie istnieje.",
+    "sectionAllWritten": "Wszystkie rozdziały części {n} są napisane (lub pisane w tej kolejce).",
+    "writeChapter": "Napisz rozdział {n}: {title}",
+    "writingSection": {
+      "one": "✍️ Piszę część {n} „{title}”: {count} rozdział — zacznie się po sprawdzeniu, a jego kolejne kroki zostaną zastosowane lub odrzucone.",
+      "few": "✍️ Piszę część {n} „{title}”: {count} rozdziały, po jednym — każdy zaczyna się, gdy poprzedni jest napisany i sprawdzony, a jego kolejne kroki zastosowane lub odrzucone.",
+      "many": "✍️ Piszę część {n} „{title}”: {count} rozdziałów, po jednym — każdy zaczyna się, gdy poprzedni jest napisany i sprawdzony, a jego kolejne kroki zastosowane lub odrzucone.",
+      "other": "✍️ Piszę część {n} „{title}”: {count} rozdziału, po jednym — każdy zaczyna się, gdy poprzedni jest napisany i sprawdzony, a jego kolejne kroki zastosowane lub odrzucone."
+    },
+    "queuedSection": {
+      "one": "W kolejce {count} rozdział części {n} — zobacz wiadomość poniżej.",
+      "few": "W kolejce {count} rozdziały części {n} — zobacz wiadomość poniżej.",
+      "many": "W kolejce {count} rozdziałów części {n} — zobacz wiadomość poniżej.",
+      "other": "W kolejce {count} rozdziału części {n} — zobacz wiadomość poniżej."
+    },
+    "stopped": "Zatrzymano przed ukończeniem.",
+    "breakDownLabel": "Podziel część {n} na rozdziały ({count})",
+    "breakDownLine": "Część {n} „{title}” zaplanowano na kilka rozdziałów ({count}) — podziel ją, gdy będziesz gotów.",
+    "writeSectionLabel": "Napisz część {n}: {title}",
+    "writeSectionLine": "Rozdziały części {n} „{title}” są zaplanowane — pisz je jeden po drugim, gdy będziesz gotów.",
+    "chapterName": "Rozdział {n}: {title}",
+    "chapterNameShort": "Rozdział {n}",
+    "chapterQuoted": "Rozdział {n} „{title}”",
+    "sectionQuoted": "Część {n} „{title}”",
+    "writeLabel": "Napisz: {name}",
+    "outlineReady": "Plan gotowy: {name} — pisz, gdy będziesz gotów.",
+    "reviseToOutlineLabel": "Popraw według nowego planu: {name}",
+    "reviseToOutlineLine": "{name} jest już napisany — popraw go według nowego planu albo zostaw bez zmian.",
+    "otherAlternative": "Wybrano inny wariant.",
+    "needsDependency": "Najpierw trzeba zastosować zmianę, od której zależy.",
+    "noTextsToReplace": "Żadnego z tekstów do zastąpienia nie ma już w rozdziale ({reason}).",
+    "textGone": "Tekstu do zastąpienia nie ma już w rozdziale ({reason}).",
+    "oneEdit": {
+      "one": "{note} Jedna poprawka razem z {count} inną — cofnięcie cofnie obie.",
+      "few": "{note} Jedna poprawka razem z {count} innymi — cofnięcie cofnie je wszystkie.",
+      "many": "{note} Jedna poprawka razem z {count} innymi — cofnięcie cofnie je wszystkie.",
+      "other": "{note} Jedna poprawka razem z {count} innymi — cofnięcie cofnie je wszystkie."
+    },
+    "notApplied": "Nie zastosowano: {reason}.",
+    "chapterWrittenNoMove": "Rozdział {n} jest napisany — przenosić można tylko jeszcze nienapisane rozdziały.",
+    "unknownAction": "Nieznana akcja „{type}”.",
+    "sectionWrittenMoved": "Rozdział {n} części {section} jest napisany — przenosić można tylko części bez napisanego tekstu.",
+    "sectionWrittenRemoved": "Rozdział {n} części {section} jest napisany — usuwać można tylko części bez napisanego tekstu.",
+    "chapterNotAdded": "Rozdział do napisania nie został dodany.",
+    "sectionNotAdded": "Część do podziału nie została dodana.",
+    "summaryFailed": "⚠️ Nie udało się napisać podsumowania rozdziału: {detail}",
+    "checkFailed": "⚠️ Kontrola spójności się nie powiodła: {detail}",
+    "followUps": "Proponowane kolejne kroki poniżej — zastosuj te, które chcesz.",
+    "next": "⏭ Dalej: „{label}” — zacznie się, gdy każda propozycja poniżej zostanie zastosowana lub odrzucona.",
+    "addCharacter": "Dodaj postać {name}, która pojawia się w rozdziale {n}",
+    "reviseForIssues": {
+      "one": "Popraw rozdział {n} z powodu {count} problemu",
+      "few": "Popraw rozdział {n} z powodu {count} problemów",
+      "many": "Popraw rozdział {n} z powodu {count} problemów",
+      "other": "Popraw rozdział {n} z powodu {count} problemu"
+    },
+    "checkNoIssues": "Kontrola spójności nie znalazła problemów.",
+    "checkFound": {
+      "one": "Kontrola spójności znalazła {count} problem: {summary}",
+      "few": "Kontrola spójności znalazła {count} problemy: {summary}",
+      "many": "Kontrola spójności znalazła {count} problemów: {summary}",
+      "other": "Kontrola spójności znalazła {count} problemu: {summary}"
+    },
+    "notWritten": "Rozdział {n} nie jest jeszcze napisany.",
+    "notFinished": "Rozdział {n} nie jest ukończony (stan: {status}).",
+    "checkOf": "🔎 Kontrola spójności: {name}: {line}",
+    "noIssues": "Nie znaleziono problemów.",
+    "foundFixes": {
+      "one": "Znaleziono {count} poprawkę — zobacz wiadomość poniżej.",
+      "few": "Znaleziono {count} poprawki — zobacz wiadomość poniżej.",
+      "many": "Znaleziono {count} poprawek — zobacz wiadomość poniżej.",
+      "other": "Znaleziono {count} poprawki — zobacz wiadomość poniżej."
+    },
+    "summarizedAgain": "📝 Podsumowanie odświeżone: {name}.",
+    "noNewThings": " Nie wprowadza nowych postaci ani zmian w wątkach fabularnych.",
+    "summaryRewritten": "Podsumowanie przepisane.",
+    "summaryRewrittenProposed": {
+      "one": "Podsumowanie przepisane; poniżej zaproponowano {count} aktualizację.",
+      "few": "Podsumowanie przepisane; poniżej zaproponowano {count} aktualizacje.",
+      "many": "Podsumowanie przepisane; poniżej zaproponowano {count} aktualizacji.",
+      "other": "Podsumowanie przepisane; poniżej zaproponowano {count} aktualizacji."
+    },
+    "noOutline": "Rozdział {n} nie ma planu do sprawdzenia.",
+    "outlineConsistent": "🔎 Plan jest spójny z książką — nie znaleziono sprzeczności: {name}.",
+    "fixOutlineLabel": "Popraw plan rozdziału {n}",
+    "outlineContradictions": "🔎 Kontrola planu ({name}) znalazła sprzeczności z książką:\n\n{issues}",
+    "correctedProposed": "\n\nPoniżej zaproponowano poprawiony plan.",
+    "noCorrection": "\n\n⚠️ Nie udało się napisać poprawionego planu — poproś mnie o poprawkę albo zmień plan sam.",
+    "foundContradictionsFix": "Znaleziono sprzeczności — poprawka zaproponowana poniżej.",
+    "foundContradictions": "Znaleziono sprzeczności.",
+    "breakdownTooFew": {
+      "one": "⋔ Podział ({name}) dał {count} rozdział — nie ma czego proponować. Uruchom ponownie albo poproś mnie o zaplanowanie jej rozdziałów.",
+      "few": "⋔ Podział ({name}) dał {count} rozdziały — nie ma czego proponować. Uruchom ponownie albo poproś mnie o zaplanowanie jej rozdziałów.",
+      "many": "⋔ Podział ({name}) dał {count} rozdziałów — nie ma czego proponować. Uruchom ponownie albo poproś mnie o zaplanowanie jej rozdziałów.",
+      "other": "⋔ Podział ({name}) dał {count} rozdziału — nie ma czego proponować. Uruchom ponownie albo poproś mnie o zaplanowanie jej rozdziałów."
+    },
+    "breakdownTooFewNote": "Podział dał mniej niż dwa rozdziały.",
+    "addPartLabel": "Dodaj rozdział {i} z {count} do części {n}: {title}",
+    "makeChapterLabel": "Zrób z rozdziału {n} rozdział {i} z {count}: {title}",
+    "removeExtraLabel": "Usuń rozdział {n} „{title}” — w podziale nie ma dla niego miejsca",
+    "divided": "⋔ Planista podzielił {name} na rozdziały ({count}):\n\n{list}\n\nZastosuj je razem („Zastosuj wszystkie”)",
+    "dividedFirst": " — nowy plan pierwszego rozdziału zostanie zastosowany po dodaniu rozdziału, więc część zachowa ogólny plan.",
+    "dividedNote": "Podzielono na rozdziały ({count}) — zastosuj je poniżej.",
+    "prose": {
+      "Wrote": {
+        "one": "Napisano rozdział {n} ({count} słowo).",
+        "few": "Napisano rozdział {n} ({count} słowa).",
+        "many": "Napisano rozdział {n} ({count} słów).",
+        "other": "Napisano rozdział {n} ({count} słowa)."
+      },
+      "Revised": {
+        "one": "Poprawiono rozdział {n} ({count} słowo).",
+        "few": "Poprawiono rozdział {n} ({count} słowa).",
+        "many": "Poprawiono rozdział {n} ({count} słów).",
+        "other": "Poprawiono rozdział {n} ({count} słowa)."
+      },
+      "Edited": {
+        "one": "Zredagowano rozdział {n} ({count} słowo).",
+        "few": "Zredagowano rozdział {n} ({count} słowa).",
+        "many": "Zredagowano rozdział {n} ({count} słów).",
+        "other": "Zredagowano rozdział {n} ({count} słowa)."
+      }
+    }
+  }
+}

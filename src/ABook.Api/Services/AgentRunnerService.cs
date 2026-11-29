@@ -74,8 +74,8 @@ public static class RunStartResultExtensions
 {
     public static string ToMessage(this RunStartResult result) => result switch
     {
-        RunStartResult.BookBusy => "An agent run is already in progress for this book. Stop it first or wait for it to complete.",
-        RunStartResult.AtCapacity => "Server is at maximum concurrent agent capacity. Please try again when a run completes.",
+        RunStartResult.BookBusy => Texts.T("api.runBusy"),
+        RunStartResult.AtCapacity => Texts.T("api.atCapacity"),
         _ => "Started.",
     };
 }

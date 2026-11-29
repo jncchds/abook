@@ -1,0 +1,182 @@
+{
+  "tgfmt": {
+    "level": {
+      "Read": "lesen: Status, Hinweise und Dateien",
+      "Participate": "mitwirken: zusätzlich Fragen beantworten, exportieren, Notizen hinzufügen, im Buch-Chat schreiben und seine Vorschläge übernehmen",
+      "Control": "steuern: zusätzlich Läufe starten, fortsetzen und anhalten, zurückspulen und trennen"
+    },
+    "row": {
+      "book": "Buch",
+      "chapters": "Kapitel",
+      "status": "Status",
+      "step": "Schritt",
+      "written": "Geschrieben",
+      "questions": "Fragen",
+      "tokens": "Tokens"
+    },
+    "interactive": "💬 Interaktiv",
+    "autonomous": "🤖 Autonom",
+    "chaptersDone": "{done}/{total} Kapitel fertig",
+    "idle": "⚪️ Untätig",
+    "state": {
+      "Running": "Läuft",
+      "WaitingForInput": "Wartet auf Antworten",
+      "Done": "Fertig",
+      "Failed": "Fehlgeschlagen",
+      "Cancelled": "Angehalten"
+    },
+    "chapter": "Kapitel {n}",
+    "wordsSoFar": {
+      "one": "✍️ bisher ~{count} Wort",
+      "other": "✍️ bisher ~{count} Wörter"
+    },
+    "toAnswer": "❓ {count} zu beantworten — antworte auf die Fragenachrichten",
+    "tokensInOut": "{in} ein · {out} aus",
+    "updated": "🕒 Aktualisiert {time}",
+    "stop": "⏹ Anhalten",
+    "startBook": "▶️ Buch starten",
+    "planOnly": "🗂 Nur planen",
+    "continue": "⏩ Fortsetzen",
+    "planRest": "▶️ Den Rest planen und schreiben",
+    "lockBible": "🔒 Bibel sperren & schreiben",
+    "writeChapter": "✍️ Kapitel {n} schreiben: {title}",
+    "refresh": "🔄 Aktualisieren",
+    "export": "📦 Export",
+    "role": {
+      "Planner": "Planer",
+      "Writer": "Autor",
+      "Editor": "Lektor",
+      "StoryBibleAgent": "Story-Bibel",
+      "CharactersAgent": "Figuren",
+      "PlotThreadsAgent": "Handlungsstränge",
+      "ChaptersAgent": "Kapitel-Exposés",
+      "ContinuityChecker": "Prüfer",
+      "IllustrationPlanner": "Illustrationsplaner",
+      "BookChat": "Buch-Chat",
+      "Embedder": "Indexierer",
+      "Illustrator": "Illustrator",
+      "ChapterSummarizer": "Zusammenfassung",
+      "Rewind": "Zurückspulen",
+      "SectionChat": "Teil-Chat",
+      "WorkflowStep": "Workflow"
+    },
+    "rewindTitle": "⏪ Das Buch auf {moment} zurückspulen?",
+    "hiddenMessages": {
+      "one": "{count} Chat-Nachricht ausgeblendet",
+      "other": "{count} Chat-Nachrichten ausgeblendet"
+    },
+    "allChanges": "Alle Änderungen ({count})",
+    "andMore": "… und {count} weitere",
+    "rewindFooter": "Jeder Teil bekommt seinen damaligen Zustand als neue Version — alles dazwischen bleibt in seinem Verlauf. Spätere Buch-Chat-Nachrichten werden dauerhaft ausgeblendet.",
+    "kind": {
+      "Restore": "wiederhergestellt",
+      "Archive": "archiviert",
+      "Recreate": "zurückgeholt"
+    },
+    "group": "{count} {what} {kind}",
+    "types": {
+      "Book": {
+        "one": "Buchfelder",
+        "other": "Buchfelder"
+      },
+      "Chapter": {
+        "one": "Kapitel",
+        "other": "Kapitel"
+      },
+      "Section": {
+        "one": "Teil",
+        "other": "Teile"
+      },
+      "StoryBible": {
+        "one": "Story-Bibel",
+        "other": "Story-Bibel"
+      },
+      "CharacterCard": {
+        "one": "Figur",
+        "other": "Figuren"
+      },
+      "PlotThread": {
+        "one": "Handlungsstrang",
+        "other": "Handlungsstränge"
+      },
+      "Clarification": {
+        "one": "Klarstellung",
+        "other": "Klarstellungen"
+      },
+      "ChatProposal": {
+        "one": "Chat-Vorschlag",
+        "other": "Chat-Vorschläge"
+      }
+    },
+    "suggestedChanges": "🛠 Änderungsvorschläge",
+    "option": "Option {g}",
+    "details": "Details",
+    "typeLabel": {
+      "update_premise": "Prämisse",
+      "update_story_bible": "Story-Bibel",
+      "upsert_character": "Figur",
+      "archive_character": "Figur",
+      "upsert_plot_thread": "Handlungsstrang",
+      "archive_plot_thread": "Handlungsstrang",
+      "add_section": "Neuer Teil",
+      "update_section_plan": "Plan des Teils",
+      "move_section": "Teil verschieben",
+      "archive_section": "Teil entfernen",
+      "add_chapter": "Neues Kapitel",
+      "update_chapter_outline": "Exposé",
+      "archive_chapter": "Kapitel entfernen",
+      "move_chapter": "Kapitel verschieben",
+      "write_chapter": "Schreiben",
+      "write_section": "Teil schreiben",
+      "revise_chapter": "Überarbeiten",
+      "patch_chapter": "Passage ändern",
+      "add_note": "Notiz",
+      "update_note": "Notiz",
+      "archive_note": "Notiz entfernen",
+      "set_part_requests": "Einstellung",
+      "check_outline": "Exposé-Prüfung",
+      "check_chapter": "Kontinuitätsprüfung",
+      "summarize_chapter": "Zusammenfassung",
+      "break_down_section": "Aufteilung"
+    },
+    "status": {
+      "Pending": "Offen",
+      "Applying": "Wird übernommen",
+      "Applied": "Übernommen",
+      "Rejected": "Abgelehnt",
+      "Superseded": "Ersetzt",
+      "Failed": "Fehlgeschlagen",
+      "Undone": "Rückgängig gemacht",
+      "Queued": "Eingereiht",
+      "Running": "Läuft",
+      "Done": "Fertig"
+    },
+    "nOfTotal": "{n} von {total}",
+    "locksBible": "Übernehmen sperrt Prämisse und Story-Bibel.",
+    "conflict": "⚠️ Widerspruch zum Buch",
+    "changes": "Änderungen",
+    "noChanges": "Keine Änderungen.",
+    "result": "Ergebnis:",
+    "open": "Öffnen ↗",
+    "unchangedLines": {
+      "one": "{count} unveränderte Zeile",
+      "other": "{count} unveränderte Zeilen"
+    },
+    "chooseOption": "Option {g} wählen",
+    "apply": "✅ Übernehmen",
+    "reject": "✖️ Ablehnen",
+    "startNow": "▶ Jetzt starten",
+    "cancel": "✖️ Abbrechen",
+    "runAgain": "↻ Erneut ausführen",
+    "undo": "↩️ Rückgängig",
+    "allChangesButton": "☰ Alle Änderungen",
+    "undoN": "↩️ {n}. {label} rückgängig",
+    "startN": "▶ {n}. {label} jetzt starten",
+    "runAgainN": "↻ {n}. {label} erneut",
+    "applyTicked": "✅ Angehakte übernehmen ({count})",
+    "rejectTicked": "✖️ Angehakte ablehnen",
+    "clear": "Leeren",
+    "applyAll": "✅ Alle übernehmen ({count})",
+    "rejectAll": "✖️ Alle ablehnen"
+  }
+}

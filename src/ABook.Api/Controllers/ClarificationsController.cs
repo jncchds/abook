@@ -96,7 +96,7 @@ public class ClarificationsController : ControllerBase
 
     private BadRequestObjectResult? Invalid(ClarificationRequest req) =>
         string.IsNullOrWhiteSpace(req.Question) || string.IsNullOrWhiteSpace(req.Answer)
-            ? BadRequest(new { message = "Both the question and the answer are required." })
+            ? BadRequest(new { message = Texts.T("api.clarificationBoth") })
             : null;
 }
 

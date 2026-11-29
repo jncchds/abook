@@ -115,19 +115,21 @@ public static class RewindPlanner
         string S(string name) => r.TryGetProperty(name, out var v) && v.ValueKind == JsonValueKind.String ? v.GetString()! : "";
         return key.Type switch
         {
-            nameof(Book) => "The book (premise, title, planning progress, chat memory)",
-            nameof(StoryBible) => "Story Bible",
-            nameof(Chapter) => $"Chapter {(r.TryGetProperty("Number", out var n) ? n.GetRawText() : "?")}" +
-                               (S("Title") is { Length: > 0 } t ? $": {t}" : ""),
-            nameof(Section) => $"Section {(r.TryGetProperty("Number", out var sn) ? sn.GetRawText() : "?")}" +
-                               (S("Title") is { Length: > 0 } st ? $": {st}" : ""),
-            nameof(CharacterCard) => $"Character {S("Name")}",
-            nameof(PlotThread) => $"Plot thread {S("Name")}",
-            nameof(Clarification) => $"Clarification “{Short(S("Question"))}”",
-            nameof(ChatProposal) => $"Book-chat suggestion “{Short(S("Label"))}”",
+            nameof(Book) => Texts.T("rewind.label.book"),
+            nameof(StoryBible) => Texts.T("rewind.label.bible"),
+            nameof(Chapter) => Numbered("chapter", r.TryGetProperty("Number", out var n) ? n.GetRawText() : "?", S("Title")),
+            nameof(Section) => Numbered("section", r.TryGetProperty("Number", out var sn) ? sn.GetRawText() : "?", S("Title")),
+            nameof(CharacterCard) => Texts.T("rewind.label.character", new { name = S("Name") }),
+            nameof(PlotThread) => Texts.T("rewind.label.thread", new { name = S("Name") }),
+            nameof(Clarification) => Texts.T("rewind.label.clarification", new { text = Short(S("Question")) }),
+            nameof(ChatProposal) => Texts.T("rewind.label.proposal", new { text = Short(S("Label")) }),
             _ => key.Type,
         };
     }
+
+    private static string Numbered(string kind, string number, string title) => title.Length > 0
+        ? Texts.T($"rewind.label.{kind}Titled", new { n = number, title })
+        : Texts.T($"rewind.label.{kind}", new { n = number });
 
     private static string Short(string text) => text.Length <= 60 ? text : text[..57] + "…";
 

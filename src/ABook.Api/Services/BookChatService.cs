@@ -28,7 +28,7 @@ public class BookChatService(
     /// </summary>
     public async Task<BookChatOutcome> SendAsync(int bookId, string text, string? origin = null)
     {
-        if (string.IsNullOrWhiteSpace(text)) return new(BookChatResult.Invalid, "The message is empty.");
+        if (string.IsNullOrWhiteSpace(text)) return new(BookChatResult.Invalid, Texts.T("api.chat.empty"));
         using var scope = scopeFactory.CreateScope();
         var repo = scope.ServiceProvider.GetRequiredService<IBookRepository>();
         if (await RequireInteractiveAsync(repo, bookId) is { } refused) return refused;
@@ -53,7 +53,7 @@ public class BookChatService(
         if (await RequireInteractiveAsync(repo, bookId) is { } refused) return refused;
         var revised = await repo.GetChatMessageAsync(bookId, messageId);
         if (revised is not { Role: BookChatRole.Assistant, HiddenAt: null } || !revised.Proposals.Any(BookChatAgent.IsRevisable))
-            return new(BookChatResult.NotFound, "This reply has no open suggestions to revise.");
+            return new(BookChatResult.NotFound, Texts.T("api.chat.noOpenSuggestions"));
         if (IsBusy(bookId)) return Busy();
 
         var message = await repo.AddChatMessageAsync(new BookChatMessage
@@ -73,9 +73,9 @@ public class BookChatService(
         if (await RequireInteractiveAsync(repo, bookId) is { } refused) return refused;
         var message = await repo.GetChatMessageAsync(bookId, messageId);
         if (message is not { Role: BookChatRole.Author, Status: BookChatMessageStatus.Failed })
-            return new(BookChatResult.NotFound, "Only a message whose reply failed can be retried.");
+            return new(BookChatResult.NotFound, Texts.T("api.chat.onlyFailedRetry"));
         if (message.HiddenAt is not null)
-            return new(BookChatResult.NotFound, "This message was rewound and is no longer part of the chat.");
+            return new(BookChatResult.NotFound, Texts.T("api.chat.rewound"));
         if (IsBusy(bookId)) return Busy();
         message.Status = BookChatMessageStatus.Pending;
         await repo.UpdateChatMessageAsync(message);
@@ -107,7 +107,7 @@ public class BookChatService(
         var repo = scope.ServiceProvider.GetRequiredService<IBookRepository>();
         if (await RequireInteractiveAsync(repo, bookId) is { } refused) return refused;
         if ((await repo.GetChatMessagesAsync(bookId)).Any(m => m.Role != BookChatRole.Event))
-            return new(BookChatResult.Invalid, "The chat has already started.");
+            return new(BookChatResult.Invalid, Texts.T("api.chat.alreadyStarted"));
         if (IsBusy(bookId)) return Busy();
         return Start(bookId, (o, c) => o.RunBookChatTurnAsync(bookId, null, c));
     }
@@ -122,15 +122,14 @@ public class BookChatService(
         var repo = scope.ServiceProvider.GetRequiredService<IBookRepository>();
         if (await RequireInteractiveAsync(repo, bookId) is { } refused) return refused;
         var proposals = (await repo.GetProposalsAsync(bookId, ids)).Where(ProposalExecutor.CanApply).ToList();
-        if (proposals.Count == 0) return new(BookChatResult.NotFound, "None of these changes can be applied (any more).");
+        if (proposals.Count == 0) return new(BookChatResult.NotFound, Texts.T("api.chat.nothingApplicable"));
         if (IsBusy(bookId)) return Busy();
 
         var executor = scope.ServiceProvider.GetRequiredService<ProposalExecutor>();
         var chosen = proposals.Count;
         proposals = (await executor.WithEarlierPlacementsAsync(bookId, proposals)).ToList();
         var alsoNote = proposals.Count > chosen
-            ? "Also applying the moves and inserts listed before it in that reply, so the order comes out as proposed: " +
-              string.Join("; ", proposals.Skip(chosen).Select(p => p.Label)) + "."
+            ? Texts.T("api.chat.alsoApplying", new { labels = string.Join("; ", proposals.Skip(chosen).Select(p => p.Label)) })
             : null;
 
         if (!force)
@@ -138,7 +137,7 @@ public class BookChatService(
             var stale = await executor.FindStaleAsync(bookId, proposals);
             if (stale.Count > 0)
                 return new(BookChatResult.Stale,
-                    "Changed since it was proposed — applying it overwrites that change.",
+                    Texts.T("api.chat.staleApply"),
                     Stale: stale.Select(p => new StaleProposal(p.Id, p.Label)).ToList());
         }
         var applyIds = proposals.Select(p => p.Id).ToList();
@@ -158,10 +157,10 @@ public class BookChatService(
         ProposeAndApplyAsync(bookId, async repo =>
         {
             var chapter = await repo.GetChapterAsync(bookId, chapterId);
-            if (chapter is not { IsArchived: false }) return Refuse("That chapter isn't in the book any more.");
+            if (chapter is not { IsArchived: false }) return Refuse(Texts.T("api.chat.chapterGone"));
             var written = chapter.Content.Trim().Length > 0;
-            return Propose(written ? "✍️ The author asked to rewrite this chapter." : "✍️ The author asked to write this chapter.",
-                Action(BookChatActions.WriteChapter, (written ? "Rewrite" : "Write") + $" Chapter {chapter.Number}: {chapter.Title}",
+            return Propose(written ? Texts.T("api.chat.askedRewrite") : Texts.T("api.chat.askedWrite"),
+                Action(BookChatActions.WriteChapter, Texts.T(written ? "api.chat.rewriteLabel" : "api.chat.writeLabel", new { n = chapter.Number, title = chapter.Title }),
                     chapter.Number, instructions: Trimmed(instructions)));
         });
 
@@ -170,14 +169,14 @@ public class BookChatService(
         ProposeAndApplyAsync(bookId, async repo =>
         {
             var section = await repo.GetSectionAsync(bookId, sectionId);
-            if (section is not { IsArchived: false }) return Refuse("That section isn't in the book any more.");
+            if (section is not { IsArchived: false }) return Refuse(Texts.T("api.chat.sectionGone"));
             var own = (await repo.GetChaptersAsync(bookId)).Where(c => c.SectionId == sectionId).ToList();
             if (own.All(c => c.Content.Trim().Length > 0))
-                return Refuse($"Every chapter of Section {section.Number} is written — rewrite them one by one instead.");
+                return Refuse(Texts.T("api.chat.sectionAllWritten", new { n = section.Number }));
             if (own.Count == 1 && section.PlannedChapters > 1)
-                return Refuse($"Section {section.Number} is planned for {section.PlannedChapters} chapters — break it down first.");
-            return Propose("✍️ The author asked to write this section.",
-                Action(BookChatActions.WriteSection, $"Write Section {section.Number}: {section.Title}", section: section.Number));
+                return Refuse(Texts.T("api.chat.sectionNeedsBreakdown", new { n = section.Number, count = section.PlannedChapters }));
+            return Propose(Texts.T("api.chat.askedWriteSection"),
+                Action(BookChatActions.WriteSection, Texts.T("api.chat.writeSectionLabel", new { n = section.Number, title = section.Title }), section: section.Number));
         });
 
     /// <summary>
@@ -188,20 +187,20 @@ public class BookChatService(
         ProposeAndApplyAsync(bookId, async repo =>
         {
             var chapter = await repo.GetChapterAsync(bookId, chapterId);
-            if (chapter is not { IsArchived: false }) return Refuse("That chapter isn't in the book any more.");
-            return Propose("🖋 The author asked to edit the prose of this chapter.",
-                Action(BookChatActions.ReviseChapter, $"Edit the prose of Chapter {chapter.Number}", chapter.Number,
+            if (chapter is not { IsArchived: false }) return Refuse(Texts.T("api.chat.chapterGone"));
+            return Propose(Texts.T("api.chat.askedEdit"),
+                Action(BookChatActions.ReviseChapter, Texts.T("api.chat.editLabel", new { n = chapter.Number }), chapter.Number,
                     instructions: Trimmed(instructions) ?? Prompts.For((await repo.GetByIdAsync(bookId))?.Language).BookChatEditProse));
         });
 
     /// <summary>🔍 Checks written chapters (one, or each written one of a section); the fixes come back as suggestions.</summary>
-    public Task<BookChatOutcome> CheckChaptersAsync(int bookId, IReadOnlyList<int> chapterIds, string what) =>
+    public Task<BookChatOutcome> CheckChaptersAsync(int bookId, IReadOnlyList<int> chapterIds, string request) =>
         ProposeAndApplyAsync(bookId, async repo =>
         {
             var chapters = (await repo.GetChaptersAsync(bookId)).Where(c => chapterIds.Contains(c.Id)).OrderBy(c => c.Number).ToList();
-            if (chapters.Count == 0) return Refuse("Nothing to check.");
-            return Propose($"🔍 The author asked to check {what}.", chapters.Select(c =>
-                Action(BookChatActions.CheckChapter, $"Run the continuity check on Chapter {c.Number}", c.Number)).ToArray());
+            if (chapters.Count == 0) return Refuse(Texts.T("api.chat.nothingToCheck"));
+            return Propose(request, chapters.Select(c =>
+                Action(BookChatActions.CheckChapter, Texts.T("api.chat.checkLabel", new { n = c.Number }), c.Number)).ToArray());
         });
 
     /// <summary>⋔ The planner divides a section into chapters; they come back as suggestions to apply together.</summary>
@@ -209,9 +208,9 @@ public class BookChatService(
         ProposeAndApplyAsync(bookId, async repo =>
         {
             var section = await repo.GetSectionAsync(bookId, sectionId);
-            if (section is not { IsArchived: false }) return Refuse("That section isn't in the book any more.");
-            return Propose("⋔ The author asked to break this section down into chapters.",
-                Action(BookChatActions.BreakDownSection, $"Break down Section {section.Number}", section: section.Number,
+            if (section is not { IsArchived: false }) return Refuse(Texts.T("api.chat.sectionGone"));
+            return Propose(Texts.T("api.chat.askedBreakDown"),
+                Action(BookChatActions.BreakDownSection, Texts.T("api.chat.breakDownLabel", new { n = section.Number }), section: section.Number,
                     changes: chapters is int n ? [new(BookContentRender.PlannedChaptersField, n.ToString())] : []));
         });
 
@@ -237,7 +236,7 @@ public class BookChatService(
             .ProposeAsync(bookId, proposal.Content, proposal.Actions);
         var ids = message.Proposals.Where(ProposalExecutor.CanApply).Select(p => p.Id).ToList();
         if (ids.Count == 0)
-            return new(BookChatResult.Invalid, message.Proposals.FirstOrDefault()?.ResultNote ?? "That can't be done now.", message.Id);
+            return new(BookChatResult.Invalid, message.Proposals.FirstOrDefault()?.ResultNote ?? Texts.T("api.chat.cannotNow"), message.Id);
         var started = Start(bookId, (o, c) => o.ApplyProposalsAsync(bookId, ids, c));
         return started.Result == BookChatResult.Started ? started with { MessageId = message.Id } : started;
     }
@@ -256,11 +255,11 @@ public class BookChatService(
             if (p.Status is ChatProposalStatus.Pending or ChatProposalStatus.Failed or ChatProposalStatus.Queued)
             {
                 p.Status = ChatProposalStatus.Rejected;
-                p.ResultNote = "Rejected by the author.";
+                p.ResultNote = Texts.T("api.chat.rejected");
                 await repo.UpdateProposalAsync(p);
                 messages.Add(p.MessageId);
             }
-        if (messages.Count == 0) return new(BookChatResult.NotFound, "None of these changes are pending.");
+        if (messages.Count == 0) return new(BookChatResult.NotFound, Texts.T("api.chat.nonePending"));
         await scope.ServiceProvider.GetRequiredService<IBookNotifier>()
             .NotifyBookChatAsync(bookId, messages.Count == 1 ? messages.First() : null);
         return new(BookChatResult.Done, await ContinueQueueAsync(scope, bookId));
@@ -286,13 +285,13 @@ public class BookChatService(
         var repo = scope.ServiceProvider.GetRequiredService<IBookRepository>();
         if (await RequireInteractiveAsync(repo, bookId) is { } refused) return refused;
         var proposal = await repo.GetProposalAsync(bookId, proposalId);
-        if (proposal is null) return new(BookChatResult.NotFound, "Change not found.");
+        if (proposal is null) return new(BookChatResult.NotFound, Texts.T("api.chat.changeNotFound"));
         if (IsBusy(bookId)) return Busy();
 
         var executor = scope.ServiceProvider.GetRequiredService<ProposalExecutor>();
         if (await executor.UndoBlockerAsync(bookId, proposal) is { } blocker) return new(BookChatResult.Blocked, blocker);
         if (!force && await executor.IsUndoStaleAsync(bookId, proposal))
-            return new(BookChatResult.Stale, "It was edited after this change — undoing discards that edit.",
+            return new(BookChatResult.Stale, Texts.T("api.chat.staleUndo"),
                 Stale: [new StaleProposal(proposal.Id, proposal.Label)]);
         return Start(bookId, (o, c) => o.UndoProposalAsync(bookId, proposalId, c));
     }
@@ -311,10 +310,10 @@ public class BookChatService(
         if (IsBusy(bookId)) return Busy();
         var content = scope.ServiceProvider.GetRequiredService<BookContentService>();
         var changed = locked ? await content.LockStoryBibleAsync(bookId) : await content.UnlockStoryBibleAsync(bookId);
-        if (!changed) return new(BookChatResult.Done, locked ? "Already locked." : "Not locked.");
+        if (!changed) return new(BookChatResult.Done, locked ? Texts.T("api.chat.alreadyLocked") : Texts.T("api.chat.notLocked"));
         await scope.ServiceProvider.GetRequiredService<BookChatAgent>().AddEventAsync(bookId, locked
-            ? "📌 The premise and Story Bible are now locked — writing has started."
-            : "🔓 The author unlocked the premise and Story Bible.");
+            ? Texts.T("chat.locked")
+            : Texts.T("api.chat.unlocked"));
         return new(BookChatResult.Done);
     }
 
@@ -345,14 +344,14 @@ public class BookChatService(
     };
 
     private static BookChatOutcome Busy() =>
-        new(BookChatResult.Busy, "The book is busy (a reply or a change is in progress). Wait for it to finish or stop it.");
+        new(BookChatResult.Busy, Texts.T("api.chat.busy"));
 
     private static async Task<BookChatOutcome?> RequireInteractiveAsync(IBookRepository repo, int bookId)
     {
         var book = await repo.GetByIdAsync(bookId);
-        if (book is null) return new(BookChatResult.NotFound, "Book not found.");
+        if (book is null) return new(BookChatResult.NotFound, Texts.T("api.bookNotFound"));
         return book.Mode == BookMode.Interactive
             ? null
-            : new(BookChatResult.NotInteractive, "The book chat is only for Interactive books. Switch the book's mode in Book Settings.");
+            : new(BookChatResult.NotInteractive, Texts.T("api.chat.interactiveOnly"));
     }
 }

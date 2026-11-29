@@ -26,7 +26,7 @@ public class QuestionAgent : AgentBase
     /// </summary>
     public async Task<List<string>> GatherQuestionsAsync(int bookId, string bookContext, string language, CancellationToken ct)
     {
-        await Notifier.NotifyWorkflowProgressAsync(bookId, "Planning: Checking if clarification is needed…", false, ct);
+        await Notifier.NotifyWorkflowProgressAsync(bookId, Texts.T("agents.questions.checking"), false, ct);
 
         var (client, config) = await GetChatClientAsync(bookId);
         var messages = new List<LlmChatMessage>();
@@ -93,8 +93,8 @@ public class QuestionAgent : AgentBase
             ChapterId = null,
             AgentRole = AgentRole.Planner,
             MessageType = MessageType.SystemNote,
-            Content = $"The planner has {open.Count} question(s) to clarify the plan — answer them on the Clarifications page. " +
-                      $"Planning continues once the last one is answered.\n\n{string.Join("\n", open.Select((c, i) => $"{i + 1}. {c.Question}"))}",
+            Content = Texts.T("agents.questions.posted", new { count = open.Count }) +
+                      $"\n\n{string.Join("\n", open.Select((c, i) => $"{i + 1}. {c.Question}"))}",
             IsResolved = true
         });
         await Notifier.NotifyMessagesUpdatedAsync(bookId, ct);

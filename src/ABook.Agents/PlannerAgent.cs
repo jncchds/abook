@@ -32,7 +32,7 @@ public class PlannerAgent : AgentBase
     {
         var bookId = book.Id;
         await ReportRunningAsync(bookId, AgentRole.ChaptersAgent, null, ct);
-        await Notifier.NotifyWorkflowProgressAsync(bookId, "Planning: Phase 4/4 - Chapter Outlines...", false, ct);
+        await Notifier.NotifyWorkflowProgressAsync(bookId, Texts.T("agents.phaseChapterOutlines"), false, ct);
 
         var (client, config) = await GetChatClientAsync(bookId);
         var ancestorReference = await BuildAncestorReferenceAsync(bookId, ct);
@@ -67,7 +67,7 @@ public class PlannerAgent : AgentBase
         if (failure is null && parseError is null && !PartialJson.IsComplete(chapterRaw))
         {
             parseError = new FormatException(
-                "The response was cut off before the outline list was closed (the model likely hit its token limit).");
+                Texts.T("agents.outlinesCutOff"));
             Logger.LogWarning("[Book {BookId}] PlannerAgent: response truncated — salvaged {Count} outline(s).",
                 bookId, chapters.Count);
         }
@@ -83,7 +83,7 @@ public class PlannerAgent : AgentBase
             Logger.LogWarning("[Book {BookId}] PlannerAgent: dropped {Count} unusable element(s): {Detail}",
                 bookId, skipped.Count, string.Join(" | ", skipped));
             await ReportNoteAsync(bookId, null, AgentRole.ChaptersAgent,
-                PlanningParse.KeptSummary(skipped, chapters.Count, "section outline(s)"), ct);
+                PlanningParse.KeptSummary(skipped, Texts.T("agents.keptOutlines", new { count = chapters.Count })), ct);
         }
 
         // Sync existing sections *after* a successful parse so a failed re-plan does not wipe the book.
@@ -132,7 +132,7 @@ public class PlannerAgent : AgentBase
         var plan = await PlanBreakdownAsync(bookId, sectionId, chapterCount, ct);
         var result = await ApplyBreakdownAsync(bookId, plan.Section, plan.Current, plan.Parts);
         await Notifier.NotifyWorkflowProgressAsync(bookId,
-            $"Section {plan.Section.Number} now has {result.Count} chapter{(result.Count == 1 ? "" : "s")}.", false, ct);
+            Texts.T("agents.sectionHasChapters", new { n = plan.Section.Number, count = result.Count }), false, ct);
         return result;
     }
 
@@ -148,14 +148,14 @@ public class PlannerAgent : AgentBase
         var book = await Repo.GetByIdAsync(bookId) ?? throw new InvalidOperationException($"Book {bookId} not found.");
         var section = await Repo.GetSectionAsync(bookId, sectionId)
             ?? throw new InvalidOperationException($"Section {sectionId} not found.");
-        if (section.IsArchived) throw new InvalidOperationException($"Section {section.Number} is archived. Restore it first.");
+        if (section.IsArchived) throw new InvalidOperationException(Texts.T("agents.sectionArchived", new { n = section.Number }));
         var current = (await Repo.GetChaptersAsync(bookId)).Where(c => c.SectionId == sectionId).ToList();
         if (current.Any(c => !string.IsNullOrWhiteSpace(c.Content)))
             throw new InvalidOperationException(
-                $"Section {section.Number} already has written chapters. Split a chapter instead, or clear their text first.");
+                Texts.T("agents.sectionWritten", new { n = section.Number }));
 
         await ReportRunningAsync(bookId, AgentRole.ChaptersAgent, null, ct);
-        await Notifier.NotifyWorkflowProgressAsync(bookId, $"Breaking down Section {section.Number} \"{section.Title}\" into chapters…", false, ct);
+        await Notifier.NotifyWorkflowProgressAsync(bookId, Texts.T("agents.breakingDown", new { n = section.Number, title = section.Title }), false, ct);
 
         var (client, config) = await GetChatClientAsync(bookId);
         var bible = await Repo.GetStoryBibleAsync(bookId);
@@ -240,8 +240,8 @@ public class PlannerAgent : AgentBase
         {
             await ReportErrorAsync(bookId, null, AgentRole.ChaptersAgent,
                 parseError is not null
-                    ? $"No chapter outlines could be saved: {parseError.Message} Try again."
-                    : "The Chapter Outlines run failed before any complete outline arrived. Nothing was saved — try again.");
+                    ? Texts.T("agents.noOutlinesSaved", new { detail = parseError.Message })
+                    : Texts.T("agents.outlinesFailedNothing"));
             return;
         }
 
@@ -251,11 +251,10 @@ public class PlannerAgent : AgentBase
         Logger.LogWarning("[Book {BookId}] PlannerAgent: kept {Count} chapter outline(s) salvaged from the interrupted run.",
             bookId, saved.Count);
         await ReportErrorAsync(bookId, null, AgentRole.ChaptersAgent,
-            $"The Chapter Outlines run was interrupted. Kept the {saved.Count} outline{(saved.Count == 1 ? "" : "s")} " +
-            "received before the failure — run it again to complete the set." +
-            (parseError is not null ? $" Reason: {parseError.Message}" : ""));
+            Texts.T("agents.outlinesInterrupted", new { count = saved.Count }) +
+            (parseError is not null ? Texts.T("agents.reason", new { detail = parseError.Message }) : ""));
         await Notifier.NotifyWorkflowProgressAsync(bookId,
-            $"Planning: kept {saved.Count} chapter outline{(saved.Count == 1 ? "" : "s")} from the interrupted run.",
+            Texts.T("agents.outlinesKeptProgress", new { count = saved.Count }),
             false, CancellationToken.None);
     }
 

@@ -60,13 +60,19 @@ internal static class MetadataExport
 
     private const string Author = "Author";
 
+    /// <summary>
+    /// A text of this document in the author's language (the caller's text scope): the catalog keys are the English texts
+    /// themselves ("meta.Story bible edited"); one not in the catalog (an agent's name) stays as it is.
+    /// </summary>
+    private static string M(string english, object? args = null) => Texts.TOr("meta." + english, english, args);
+
     public static string Generate(MetadataSources s)
     {
         var book     = s.Book;
         var chapters = book.Chapters.Where(c => !c.IsArchived).OrderBy(c => c.Number).ToList();
-        var chapterLabels = chapters.ToDictionary(c => c.Id, c => $"Ch. {c.Number}");
+        var chapterLabels = chapters.ToDictionary(c => c.Id, c => M("Ch. {n}", new { n = c.Number.ToString() }));
         string? ChapterLabel(int? id) =>
-            id is not int i ? null : chapterLabels.TryGetValue(i, out var l) ? l : "archived chapter";
+            id is not int i ? null : chapterLabels.TryGetValue(i, out var l) ? l : M("archived chapter");
 
         var events = new List<Ev>();
         events.AddRange(BookEvents(book, s.BookSnapshots));
@@ -97,15 +103,13 @@ internal static class MetadataExport
         html.Append($"<html lang=\"{BookExportService.GetLang2(book.Language)}\">\n<head>\n");
         html.Append("  <meta charset=\"UTF-8\">\n");
         html.Append("  <meta name=\"viewport\" content=\"width=device-width, initial-scale=1.0\">\n");
-        html.Append($"  <title>{Esc(book.Title)} — Metadata</title>\n");
+        html.Append($"  <title>{Esc(book.Title)} — {Esc(M("Metadata"))}</title>\n");
         html.Append("  <style>").Append(Css).Append("\n  </style>\n</head>\n<body>\n");
         AppendToolbar(html, timeline);
         html.Append("  <main>\n");
         html.Append("    <header class=\"doc-header\">\n");
         html.Append($"      <h1>{Esc(book.Title)}</h1>\n");
-        html.Append("      <p class=\"subtitle\">How this book was made — first what each section holds now (Story Bible, clarifications, characters, ");
-        html.Append("plot threads, chapters), then every planning step, edit, conversation and LLM call in the order it happened. ");
-        html.Append("The book text and the images shown in the book are not included. Times are UTC.</p>\n");
+        html.Append("      <p class=\"subtitle\">").Append(Esc(M("How this book was made — first what each section holds now (Story Bible, clarifications, characters, plot threads, chapters), then every planning step, edit, conversation and LLM call in the order it happened. The book text and the images shown in the book are not included. Times are UTC."))).Append("</p>\n");
         html.Append("    </header>\n");
         AppendContents(html);
         AppendOverview(html, s, chapters, timeline);
@@ -121,7 +125,7 @@ internal static class MetadataExport
         string title, string genre, string language, int target, BookMode mode, string premise) =>
     [
         ("Title", title), ("Genre", genre), ("Language", language),
-        ("Target chapters", target > 0 ? target.ToString() : "open-ended"),
+        ("Target chapters", target > 0 ? target.ToString() : M("open-ended")),
         ("Mode", mode.ToString()), ("Premise", premise),
     ];
 
@@ -214,8 +218,8 @@ internal static class MetadataExport
             var askedAt = source.Question?.CreatedAt ?? c.CreatedAt;
             var settled = c.AnsweredAt ?? c.CreatedAt;
             var edited = !c.IsArchived && c.UpdatedAt > settled.AddSeconds(1);
-            var aftermath = (c.IsArchived && c.AnsweredAt is not null ? Reply($"{Author} archived it", askedAt, c.UpdatedAt) : "")
-                + (edited ? Reply("Edited later — shown as it reads now", askedAt, c.UpdatedAt) : "");
+            var aftermath = (c.IsArchived && c.AnsweredAt is not null ? Reply(M("Author archived it"), askedAt, c.UpdatedAt) : "")
+                + (edited ? Reply(M("Edited later — shown as it reads now"), askedAt, c.UpdatedAt) : "");
 
             var fromQuestion = c.Source is ClarificationSource.Planner or ClarificationSource.Imported
                 || (c.Source == ClarificationSource.PhaseNote && source.Question is not null);
@@ -223,9 +227,9 @@ internal static class MetadataExport
             {
                 var answeredAt = source.Answer?.CreatedAt ?? c.AnsweredAt;
                 var outcome = answeredAt is DateTime at
-                    ? Reply($"{Author} answered", askedAt, at) + Field("Answer", c.Answer)
+                    ? Reply(M("Author answered"), askedAt, at) + Field("Answer", c.Answer)
                     : c.IsArchived
-                        ? Reply($"{Author} skipped it", askedAt, c.UpdatedAt)
+                        ? Reply(M("Author skipped it"), askedAt, c.UpdatedAt)
                         : "<p class=\"note\">Not answered yet.</p>";
                 // A question from the chat may have come from a planning phase agent rather than the planner.
                 var asker = source.Question?.AgentRole ?? AgentRole.Planner;
@@ -359,7 +363,7 @@ internal static class MetadataExport
     [
         ("Name", name), ("Role", role.ToString()), ("Appearance", looks), ("Personality", personality),
         ("Backstory", backstory), ("Goal / motivation", goal), ("Arc", arc),
-        ("First appears", firstChapter is int n ? $"Chapter {n}" : null), ("Notes", notes),
+        ("First appears", firstChapter is int n ? M("Chapter {n}", new { n = n.ToString() }) : null), ("Notes", notes),
     ];
 
     private static List<(string, string?)> ThreadFields(PlotThread t) =>
@@ -372,7 +376,7 @@ internal static class MetadataExport
         string name, PlotThreadType type, PlotThreadStatus status, string description, int? introduced, int? resolved) =>
     [
         ("Name", name), ("Type", type.ToString()), ("Status", status.ToString()), ("Description", description),
-        ("Introduced", introduced is int i ? $"Chapter {i}" : null), ("Resolved", resolved is int r ? $"Chapter {r}" : null),
+        ("Introduced", introduced is int i ? M("Chapter {n}", new { n = i.ToString() }) : null), ("Resolved", resolved is int r ? M("Chapter {n}", new { n = r.ToString() }) : null),
     ];
 
     /// <summary>
@@ -391,11 +395,11 @@ internal static class MetadataExport
             var cards = string.Concat(items.Select(i => Fold(Esc(heading(i)), Fields(fields(i)))));
             yield return reason switch
             {
-                "agent-generated"      => new Ev(at, Cat.Planning, agent, $"Generated {count}", cards),
-                "agent-partial"        => new Ev(at, Cat.Planning, agent, $"Kept {count} from an interrupted run", cards),
-                "agent-overwrite"      => new Ev(at, Cat.Planning, agent, $"Replaced the previous {count}", names),
-                "planning-phase-reset" => new Ev(at, Cat.Planning, Author, $"Cleared {count}", names),
-                _                      => new Ev(at, Cat.Planning, Author, $"Recorded {count} ({reason})", cards),
+                "agent-generated"      => new Ev(at, Cat.Planning, agent, M("Generated {what}", new { what = count }), cards),
+                "agent-partial"        => new Ev(at, Cat.Planning, agent, M("Kept {what} from an interrupted run", new { what = count }), cards),
+                "agent-overwrite"      => new Ev(at, Cat.Planning, agent, M("Replaced the previous {what}", new { what = count }), names),
+                "planning-phase-reset" => new Ev(at, Cat.Planning, Author, M("Cleared {what}", new { what = count }), names),
+                _                      => new Ev(at, Cat.Planning, Author, M("Recorded {what} ({reason})", new { what = count, reason }), cards),
             };
         }
     }
@@ -414,13 +418,13 @@ internal static class MetadataExport
                 var by = createdBy(v);
                 if (by != agentCreatedBy)
                 {
-                    var label = $"{noun} “{name(v)}”";
+                    var label = M(noun + " “{name}”", new { name = name(v) });
                     var (actor, title, body) = by switch
                     {
-                        "archived" => (Author, $"{label} archived", ""),
-                        _ when by.StartsWith("restore:") => (Author, $"{label} restored to {by["restore:".Length..]}", previous is null ? Fields(current) : Diff(previous, current)),
-                        _ when previous is null => (Actor(by), $"{label} added", Fields(current)),
-                        _ => (Actor(by), $"{label} edited", Diff(previous, current)),
+                        "archived" => (Author, M("{label} archived", new { label }), ""),
+                        _ when by.StartsWith("restore:") => (Author, M("{label} restored to {version}", new { label, version = by["restore:".Length..] }), previous is null ? Fields(current) : Diff(previous, current)),
+                        _ when previous is null => (Actor(by), M("{label} added", new { label }), Fields(current)),
+                        _ => (Actor(by), M("{label} edited", new { label }), Diff(previous, current)),
                     };
                     yield return new Ev(at(v), Cat.Planning, actor, title, body);
                 }
@@ -443,7 +447,7 @@ internal static class MetadataExport
         var byChapter = allVersions.ToLookup(v => v.ChapterId);
         foreach (var c in chapters)
         {
-            var label    = $"Ch. {c.Number}";
+            var label    = M("Ch. {n}", new { n = c.Number.ToString() });
             var versions = byChapter[c.Id].OrderBy(v => v.VersionNumber).ToList();
             var first    = versions.FirstOrDefault();
 
@@ -451,7 +455,7 @@ internal static class MetadataExport
             var planned = first is null
                 ? ChapterFields(c.Title, c.PovCharacter, c.CharactersInvolvedJson, c.PlotThreadsJson, c.Outline, c.ForeshadowingNotes, c.PayoffNotes)
                 : ChapterFields(first.Title, first.PovCharacter, first.CharactersInvolvedJson, first.PlotThreadsJson, first.Outline, first.ForeshadowingNotes, first.PayoffNotes);
-            yield return new Ev(c.CreatedAt, Cat.Planning, Role(AgentRole.ChaptersAgent), $"Chapter {c.Number} outlined", Fields(planned), label);
+            yield return new Ev(c.CreatedAt, Cat.Planning, Role(AgentRole.ChaptersAgent), M("Chapter {n} outlined", new { n = c.Number.ToString() }), Fields(planned), label);
 
             var previousPlan  = planned;
             var previousWords = 0;
@@ -462,16 +466,16 @@ internal static class MetadataExport
                 var delta = v == first ? "" : $" ({(words - previousWords >= 0 ? "+" : "−")}{Math.Abs(words - previousWords):N0})";
                 var title = v.CreatedBy switch
                 {
-                    "agent:Writer" => $"Chapter {c.Number} drafted",
-                    "agent:Editor" => $"Chapter {c.Number} revised",
-                    "user"         => $"Chapter {c.Number} edited by the author",
-                    "telegram"     => $"Chapter {c.Number} edited in Telegram",
-                    "agent:BookChat" => $"Chapter {c.Number} changed in the book chat",
-                    var by when by.StartsWith("restore:") => $"Chapter {c.Number} restored to {by["restore:".Length..]}",
-                    _              => $"Chapter {c.Number} saved",
+                    "agent:Writer" => M("Chapter {n} drafted", new { n = c.Number.ToString() }),
+                    "agent:Editor" => M("Chapter {n} revised", new { n = c.Number.ToString() }),
+                    "user"         => M("Chapter {n} edited by the author", new { n = c.Number.ToString() }),
+                    "telegram"     => M("Chapter {n} edited in Telegram", new { n = c.Number.ToString() }),
+                    "agent:BookChat" => M("Chapter {n} changed in the book chat", new { n = c.Number.ToString() }),
+                    var by when by.StartsWith("restore:") => M("Chapter {n} restored to {version}", new { n = c.Number.ToString(), version = by["restore:".Length..] }),
+                    _              => M("Chapter {n} saved", new { n = c.Number.ToString() }),
                 };
                 var body = $"<p class=\"note\">Version {v.VersionNumber} · {words:N0} words{delta} · {Esc(v.Status.ToString())}" +
-                           (v.IsActive ? " · <strong>the version in the book</strong>" : "") + "</p>" +
+                           (v.IsActive ? $" · <strong>{Esc(M("the version in the book"))}</strong>" : "") + "</p>" +
                            Diff(previousPlan, plan);
                 yield return new Ev(v.CreatedAt, Cat.Writing, Actor(v.CreatedBy), title, body, label);
                 previousPlan  = plan;
@@ -482,7 +486,7 @@ internal static class MetadataExport
             var now = ChapterFields(c.Title, c.PovCharacter, c.CharactersInvolvedJson, c.PlotThreadsJson, c.Outline, c.ForeshadowingNotes, c.PayoffNotes);
             var late = Diff(previousPlan, now);
             if (late.Length > 0)
-                yield return new Ev(c.UpdatedAt, Cat.Planning, Author, $"Chapter {c.Number} planning updated", late, label);
+                yield return new Ev(c.UpdatedAt, Cat.Planning, Author, M("Chapter {n} planning updated", new { n = c.Number.ToString() }), late, label);
         }
     }
 
@@ -495,11 +499,11 @@ internal static class MetadataExport
         var characters  = s.Characters.ToDictionary(c => c.Id, c => c.Name);
 
         foreach (var a in s.VisualAssets)
-            yield return new Ev(a.CreatedAt, Cat.Art, planner, $"Visual asset “{a.Name}” registered", Fields(
+            yield return new Ev(a.CreatedAt, Cat.Art, planner, M("Visual asset “{name}” registered", new { name = a.Name }), Fields(
             [
                 ("Kind", a.Kind.ToString()),
                 ("Worn by", a.CharacterCardId is int id && characters.TryGetValue(id, out var who) ? who : null),
-                ("First shown", a.FirstChapterNumber is int n ? $"Chapter {n}" : null),
+                ("First shown", a.FirstChapterNumber is int n ? M("Chapter {n}", new { n = n.ToString() }) : null),
                 ("Description", a.Description),
             ]));
 
@@ -507,15 +511,15 @@ internal static class MetadataExport
         {
             var subject = i.Kind switch
             {
-                IllustrationKind.Cover    => "Cover",
-                IllustrationKind.Portrait => $"Portrait of {(i.CharacterCardId is int id && characters.TryGetValue(id, out var n) ? n : "a character")}",
-                _                         => "Scene",
+                IllustrationKind.Cover    => M("Cover"),
+                IllustrationKind.Portrait => M("Portrait of {name}", new { name = i.CharacterCardId is int id && characters.TryGetValue(id, out var n) ? n : M("a character") }),
+                _                         => M("Scene"),
             };
             var chapter = i.Kind == IllustrationKind.Scene ? chapterLabel(i.ChapterId) : null;
             var planBody = Fields(
             [
                 ("Caption", i.Caption),
-                ("Placed after", i.Kind == IllustrationKind.Scene ? $"paragraph {i.ParagraphNumber}" + (i.AnchorText.Length > 0 ? $": “{i.AnchorText}”" : "") : null),
+                ("Placed after", i.Kind == IllustrationKind.Scene ? M("paragraph {n}", new { n = i.ParagraphNumber.ToString() }) + (i.AnchorText.Length > 0 ? $": “{i.AnchorText}”" : "") : null),
                 ("Orientation", i.Orientation.ToString()),
                 ("Characters", JsonList(i.CharacterNamesJson)),
                 ("Focus character", i.FocusCharacterId is int f && characters.TryGetValue(f, out var fn) ? fn : null),
@@ -524,28 +528,29 @@ internal static class MetadataExport
             ]);
             if (i.UpdatedAt > i.CreatedAt.AddSeconds(1))
                 planBody += $"<p class=\"note\">Shown as last edited ({i.UpdatedAt:yyyy-MM-dd HH:mm}).</p>";
-            yield return new Ev(i.CreatedAt, Cat.Art, planner, $"{subject} planned", planBody, chapter);
+            yield return new Ev(i.CreatedAt, Cat.Art, planner, M("{subject} planned", new { subject }), planBody, chapter);
 
             if (i.ImageId is int imageId && s.Images.TryGetValue(imageId, out var image))
             {
                 var info = $"<p class=\"note\">{image.Width}×{image.Height} · seed {image.Seed}" +
-                           (i.Status == IllustrationStatus.Planned ? " · the plan was edited afterwards and awaits a re-render" : "") + "</p>";
+                           (i.Status == IllustrationStatus.Planned ? " · " + Esc(M("the plan was edited afterwards and awaits a re-render")) : "") + "</p>";
                 if (i.Kind == IllustrationKind.Portrait)
                 {
                     var (data, type) = ExportImageCompressor.Compress(image.Data, image.ContentType);
                     info = $"<img class=\"portrait\" src=\"data:{type};base64,{Convert.ToBase64String(data)}\" alt=\"{Esc(subject)}\">" + info;
                 }
                 else info += "<p class=\"note\">The image is part of the book.</p>";
-                yield return new Ev(image.CreatedAt, Cat.Art, illustrator, $"{subject} rendered", info, chapter);
+                yield return new Ev(image.CreatedAt, Cat.Art, illustrator, M("{subject} rendered", new { subject }), info, chapter);
             }
             if (i.Status == IllustrationStatus.Failed)
-                yield return new Ev(i.UpdatedAt, Cat.Art, illustrator, $"{subject} render failed", Text(i.Error), chapter);
+                yield return new Ev(i.UpdatedAt, Cat.Art, illustrator, M("{subject} render failed", new { subject }), Text(i.Error), chapter);
         }
     }
 
     // ── Conversation, runs and LLM calls ──────────────────────────────────────
 
-    private const string ThinkingPrefix = "\U0001F4AD Thinking";
+    /// <summary>Reasoning notes start with 💭 and a heading line ("💭 Thinking", in the author's language when saved).</summary>
+    private const string ThinkingPrefix = "\U0001F4AD";
 
     private static IEnumerable<Ev> MessageEvents(IReadOnlyList<AgentMessage> messages, Func<int?, string?> chapterLabel)
     {
@@ -561,9 +566,10 @@ internal static class MetadataExport
             var chapter = chapterLabel(m.ChapterId);
             if (m.MessageType == MessageType.SystemNote && m.Content.StartsWith(ThinkingPrefix))
             {
-                var thinking = m.Content[ThinkingPrefix.Length..].Trim();
+                var newline = m.Content.IndexOf('\n');
+                var thinking = (newline < 0 ? "" : m.Content[newline..]).Trim();
                 yield return new Ev(m.CreatedAt, Cat.Thinking, Role(m.AgentRole), "Thinking",
-                    Fold($"Reasoning · {WordCount(thinking):N0} words", Text(thinking)), chapter);
+                    Fold(Esc(M("Reasoning · {count} words", new { count = WordCount(thinking) })), Text(thinking)), chapter);
                 continue;
             }
             if (m.MessageType == MessageType.Answer && m.QuestionMessageId is int answered && questionIds.Contains(answered))
@@ -574,8 +580,8 @@ internal static class MetadataExport
             if (m.MessageType == MessageType.Question && answerTo.TryGetValue(m.Id, out var answer))
             {
                 var outcome = string.IsNullOrWhiteSpace(answer.Content)
-                    ? Reply($"{Author} skipped it", m.CreatedAt, answer.CreatedAt)
-                    : Reply($"{Author} answered", m.CreatedAt, answer.CreatedAt) + Field("Answer", answer.Content);
+                    ? Reply(M("Author skipped it"), m.CreatedAt, answer.CreatedAt)
+                    : Reply(M("Author answered"), m.CreatedAt, answer.CreatedAt) + Field("Answer", answer.Content);
                 yield return new Ev(m.CreatedAt, Cat.Conversation, Role(m.AgentRole),
                     m.IsOptional ? "Asked a question (optional)" : "Asked a question",
                     Field("Question", m.Content) + outcome, chapter);
@@ -584,8 +590,8 @@ internal static class MetadataExport
             var (actor, title) = m.MessageType switch
             {
                 MessageType.Question => (Role(m.AgentRole),
-                    (m.IsOptional ? "Asked the author (optional)" : "Asked the author") + (m.IsResolved ? "" : " — unanswered")),
-                MessageType.Answer   => (Author, $"Answered the {Role(m.AgentRole)} agent"),
+                    M(m.IsOptional ? "Asked the author (optional)" : "Asked the author") + (m.IsResolved ? "" : M(" — unanswered"))),
+                MessageType.Answer   => (Author, M("Answered the {agent} agent", new { agent = M(Role(m.AgentRole)) })),
                 MessageType.Feedback => (Role(m.AgentRole), "Feedback"),
                 MessageType.SystemNote => (Role(m.AgentRole), "Note"),
                 MessageType.ChatUser  => (Author, "Section chat"),
@@ -601,17 +607,17 @@ internal static class MetadataExport
         foreach (var r in runs)
         {
             var chapter = chapterLabel(r.ChapterId);
-            yield return new Ev(r.CreatedAt, Cat.Runs, "Run", $"Started “{r.RunType}”", "", chapter, Compact: true);
+            yield return new Ev(r.CreatedAt, Cat.Runs, "Run", M("Started “{type}”", new { type = r.RunType }), "", chapter, Compact: true);
             if (r.Status is AgentRunPersistStatus.Running or AgentRunPersistStatus.WaitingForInput) continue;
             var outcome = r.Status switch
             {
-                AgentRunPersistStatus.Completed => "Completed",
-                AgentRunPersistStatus.Failed    => "Failed",
-                AgentRunPersistStatus.Cancelled => "Cancelled",
-                _                               => "Interrupted by a restart",
+                AgentRunPersistStatus.Completed => "Completed “{type}”",
+                AgentRunPersistStatus.Failed    => "Failed “{type}”",
+                AgentRunPersistStatus.Cancelled => "Cancelled “{type}”",
+                _                               => "Interrupted by a restart “{type}”",
             };
-            yield return new Ev(r.UpdatedAt, Cat.Runs, "Run", $"{outcome} “{r.RunType}”",
-                $"after {Duration(r.UpdatedAt - r.CreatedAt)} · last agent: {Esc(Role(r.CurrentRole))}", chapter, Compact: true);
+            yield return new Ev(r.UpdatedAt, Cat.Runs, "Run", M(outcome, new { type = r.RunType }),
+                Esc(M("after {duration} · last agent: {agent}", new { duration = Duration(r.UpdatedAt - r.CreatedAt), agent = M(Role(r.CurrentRole)) })), chapter, Compact: true);
         }
     }
 
@@ -625,7 +631,7 @@ internal static class MetadataExport
                 continue;
             }
             var model  = r.ModelName is { Length: > 0 } m ? $" · {Esc(m)}" : "";
-            var detail = $"{r.PromptTokens:N0} in → {r.CompletionTokens:N0} out{model}" +
+            var detail = Esc(M("{in} in → {out} out", new { @in = r.PromptTokens, @out = r.CompletionTokens })) + model +
                          (r.Failed ? $" · <span class=\"fail\">failed{(r.FailureReason is { Length: > 0 } why ? ": " + Esc(why) : "")}</span>" : "");
             yield return new Ev(r.CreatedAt, Cat.Llm, Role(r.AgentRole), "LLM call", detail, chapterLabel(r.ChapterId), Compact: true);
         }
@@ -642,17 +648,17 @@ internal static class MetadataExport
         var questions = s.Messages.Count(m => m.MessageType == MessageType.Question)
                       + s.Clarifications.Count(c => c.Source == ClarificationSource.Planner);
 
-        html.Append("<section id=\"overview\" class=\"md-section\">\n  <h2>Overview</h2>\n");
+        html.Append($"<section id=\"overview\" class=\"md-section\">\n  <h2>{Esc(M("Overview"))}</h2>\n");
         html.Append(Fields(
         [
             ("Genre", book.Genre),
             ("Language", book.Language),
             ("Status", book.Status.ToString()),
-            ("Chapters", $"{chapters.Count(c => c.Status == ChapterStatus.Done)} done of {chapters.Count} planned (target {book.TargetChapterCount})"),
+            ("Chapters", M("{done} done of {total} planned (target {target})", new { done = chapters.Count(c => c.Status == ChapterStatus.Done), total = chapters.Count, target = book.TargetChapterCount })),
             ("Words in the book", $"{chapters.Sum(c => WordCount(c.Content)):N0}"),
             ("Created", $"{book.CreatedAt:yyyy-MM-dd HH:mm}"),
-            ("Timeline", timeline.Count == 0 ? null : $"{timeline[0].At:yyyy-MM-dd HH:mm} → {timeline[^1].At:yyyy-MM-dd HH:mm} · {timeline.Count:N0} events"),
-            ("LLM calls", calls.Count == 0 ? null : $"{calls.Count:N0} ({calls.Count(c => c.Failed):N0} failed) · {calls.Sum(c => (long)c.PromptTokens):N0} tokens in, {calls.Sum(c => (long)c.CompletionTokens):N0} out"),
+            ("Timeline", timeline.Count == 0 ? null : M("{from} → {to} · {count} events", new { from = $"{timeline[0].At:yyyy-MM-dd HH:mm}", to = $"{timeline[^1].At:yyyy-MM-dd HH:mm}", count = timeline.Count })),
+            ("LLM calls", calls.Count == 0 ? null : M("{count} ({failed} failed) · {in} tokens in, {out} out", new { count = calls.Count, failed = calls.Count(c => c.Failed), @in = calls.Sum(c => (long)c.PromptTokens), @out = calls.Sum(c => (long)c.CompletionTokens) }) + $""),
             ("Questions to the author", questions == 0 ? null : $"{questions:N0}"),
             ("Premise", book.Premise),
         ]));
@@ -660,8 +666,8 @@ internal static class MetadataExport
         if (calls.Count > 0)
         {
             html.Append("  <div class=\"tables\">\n");
-            AppendUsageTable(html, "By agent", calls.GroupBy(c => Role(c.AgentRole)));
-            AppendUsageTable(html, "By model", calls.GroupBy(c => c.ModelName is { Length: > 0 } m ? m : "unknown"));
+            AppendUsageTable(html, M("By agent"), calls.GroupBy(c => M(Role(c.AgentRole))));
+            AppendUsageTable(html, M("By model"), calls.GroupBy(c => c.ModelName is { Length: > 0 } m ? m : M("unknown")));
             html.Append("  </div>\n");
         }
 
@@ -670,7 +676,7 @@ internal static class MetadataExport
             ("Style", book.IllustrationStyle), ("Portrait framing", book.IllustrationPortraitFraming),
             ("Negative prompt", book.IllustrationNegativePrompt),
         ]);
-        if (art.Length > 0) html.Append(Fold("Art direction (current)", art));
+        if (art.Length > 0) html.Append(Fold(Esc(M("Art direction (current)")), art));
 
         var prompts = Fields(
         [
@@ -679,7 +685,7 @@ internal static class MetadataExport
             ("Writer", book.WriterSystemPrompt), ("Editor", book.EditorSystemPrompt),
             ("Continuity checker", book.ContinuityCheckerSystemPrompt), ("Illustrator", book.IllustratorSystemPrompt),
         ]);
-        if (prompts.Length > 0) html.Append(Fold("Custom system prompts (current)", prompts));
+        if (prompts.Length > 0) html.Append(Fold(Esc(M("Custom system prompts (current)")), prompts));
         html.Append("</section>\n");
     }
 
@@ -694,7 +700,7 @@ internal static class MetadataExport
     private static void AppendContents(StringBuilder html)
     {
         html.Append("<nav class=\"contents\">");
-        foreach (var (id, label) in Sections) html.Append($"<a href=\"#{id}\">{Esc(label)}</a>");
+        foreach (var (id, label) in Sections) html.Append($"<a href=\"#{id}\">{Esc(M(label))}</a>");
         html.Append("</nav>\n");
     }
 
@@ -702,7 +708,7 @@ internal static class MetadataExport
     private static void AppendCurrentState(StringBuilder html, MetadataSources s, List<Chapter> chapters)
     {
         void Section(string id, string title, string body) =>
-            html.Append($"<section id=\"{id}\" class=\"md-section\">\n  <h2>{Esc(title)}</h2>\n{body}</section>\n");
+            html.Append($"<section id=\"{id}\" class=\"md-section\">\n  <h2>{Esc(M(title))}</h2>\n{body}</section>\n");
         static string Item(string heading, string body) => $"<article class=\"item\"><h4>{heading}</h4>{body}</article>";
         const string none = "<p class=\"note\">None.</p>";
 
@@ -723,7 +729,7 @@ internal static class MetadataExport
                 c.IsOpen ? "" : Fields([("Answer", c.Answer)], stacked: true)));
         if (active.Count == 0) clarifications.Append(none);
         if (archivedClarifications.Count > 0)
-            clarifications.Append(Fold($"Archived · {archivedClarifications.Count}", string.Concat(archivedClarifications.Select(ClarificationQa))));
+            clarifications.Append(Fold(Esc(M("Archived · {count}", new { count = archivedClarifications.Count })), string.Concat(archivedClarifications.Select(ClarificationQa))));
         Section("clarifications", "Clarifications", clarifications.ToString());
 
         // Characters
@@ -735,7 +741,7 @@ internal static class MetadataExport
         if (activeCharacters.Count == 0) characters.Append(none);
         var archivedCharacters = s.Characters.Where(c => c.IsArchived).OrderBy(c => c.Name).ToList();
         if (archivedCharacters.Count > 0)
-            characters.Append(Fold($"Archived · {archivedCharacters.Count}",
+            characters.Append(Fold(Esc(M("Archived · {count}", new { count = archivedCharacters.Count })),
                 string.Concat(archivedCharacters.Select(c => Item(Esc(c.Name), Fields(CharacterFields(c)))))));
         Section("characters", "Characters", characters.ToString());
 
@@ -748,7 +754,7 @@ internal static class MetadataExport
         if (activeThreads.Count == 0) threads.Append(none);
         var archivedThreads = s.PlotThreads.Where(t => t.IsArchived).OrderBy(t => t.Name).ToList();
         if (archivedThreads.Count > 0)
-            threads.Append(Fold($"Archived · {archivedThreads.Count}",
+            threads.Append(Fold(Esc(M("Archived · {count}", new { count = archivedThreads.Count })),
                 string.Concat(archivedThreads.Select(t => Item(Esc(t.Name), Fields(ThreadFields(t)))))));
         Section("plot-threads", "Plot threads", threads.ToString());
 
@@ -757,7 +763,7 @@ internal static class MetadataExport
         foreach (var c in chapters)
         {
             var words = WordCount(c.Content);
-            chapterHtml.Append(Item($"Chapter {c.Number}: {Esc(c.Title)} <span class=\"chap\">{Esc(c.Status.ToString())}{(words > 0 ? $" · {words:N0} words" : "")}</span>",
+            chapterHtml.Append(Item($"{Esc(M("Chapter {n}", new { n = c.Number.ToString() }))}: {Esc(c.Title)} <span class=\"chap\">{Esc(c.Status.ToString())}{(words > 0 ? " · " + Esc(M("{count} words", new { count = words })) : "")}</span>",
                 Fields(ChapterFields(c.Title, c.PovCharacter, c.CharactersInvolvedJson, c.PlotThreadsJson, c.Outline, c.ForeshadowingNotes, c.PayoffNotes)
                     .Where(f => f.Item1 != "Title")
                     .Append(("Summary", c.Summary)))));
@@ -769,7 +775,7 @@ internal static class MetadataExport
     private static void AppendUsageTable(StringBuilder html, string caption, IEnumerable<IGrouping<string, TokenUsageRecord>> groups)
     {
         html.Append($"  <table class=\"stats-table\"><caption>{Esc(caption)}</caption>\n");
-        html.Append("    <thead><tr><th></th><th class=\"num\">Calls</th><th class=\"num\">In</th><th class=\"num\">Out</th></tr></thead><tbody>\n");
+        html.Append($"    <thead><tr><th></th><th class=\"num\">{Esc(M("Calls"))}</th><th class=\"num\">{Esc(M("In"))}</th><th class=\"num\">{Esc(M("Out"))}</th></tr></thead><tbody>\n");
         foreach (var g in groups.OrderByDescending(g => g.Sum(r => (long)r.PromptTokens + r.CompletionTokens)))
             html.Append($"      <tr><td>{Esc(g.Key)}</td><td class=\"num\">{g.Count():N0}</td>" +
                         $"<td class=\"num\">{g.Sum(r => (long)r.PromptTokens):N0}</td><td class=\"num\">{g.Sum(r => (long)r.CompletionTokens):N0}</td></tr>\n");
@@ -780,26 +786,26 @@ internal static class MetadataExport
 
     private static void AppendTimeline(StringBuilder html, List<Ev> timeline)
     {
-        html.Append("<section id=\"timeline\" class=\"md-section\">\n  <h2>Timeline</h2>\n");
-        if (timeline.Count == 0) html.Append("  <p class=\"note\">Nothing has happened yet.</p>\n");
+        html.Append($"<section id=\"timeline\" class=\"md-section\">\n  <h2>{Esc(M("Timeline"))}</h2>\n");
+        if (timeline.Count == 0) html.Append($"  <p class=\"note\">{Esc(M("Nothing has happened yet."))}</p>\n");
 
         var days = timeline.GroupBy(e => e.At.Date).ToList();
         if (days.Count > 1)
         {
             html.Append("  <nav class=\"days\">");
             foreach (var d in days)
-                html.Append($"<a href=\"#day-{d.Key:yyyy-MM-dd}\">{d.Key:MMM d}</a>");
+                html.Append($"<a href=\"#day-{d.Key:yyyy-MM-dd}\">{d.Key.ToString("MMM d", Texts.Culture)}</a>");
             html.Append("</nav>\n");
         }
 
         foreach (var day in days)
         {
-            html.Append($"  <h3 class=\"day\" id=\"day-{day.Key:yyyy-MM-dd}\">{day.Key:dddd, d MMMM yyyy}</h3>\n");
+            html.Append($"  <h3 class=\"day\" id=\"day-{day.Key:yyyy-MM-dd}\">{day.Key.ToString("dddd, d MMMM yyyy", Texts.Culture)}</h3>\n");
             foreach (var e in day)
             {
                 var cat     = e.Cat.ToString().ToLowerInvariant();
                 var chapter = e.Chapter is null ? "" : $"<span class=\"chap\">{Esc(e.Chapter)}</span>";
-                var head    = $"<time>{e.At:HH:mm:ss}</time><span class=\"actor\">{Esc(e.Actor)}</span>{chapter}<span class=\"title\">{Esc(e.Title)}</span>";
+                var head    = $"<time>{e.At:HH:mm:ss}</time><span class=\"actor\">{Esc(M(e.Actor))}</span>{chapter}<span class=\"title\">{Esc(M(e.Title))}</span>";
                 html.Append(e.Compact
                     ? $"  <div class=\"ev compact cat-{cat}\">{head}{(e.Body.Length > 0 ? $"<span class=\"detail\">{e.Body}</span>" : "")}</div>\n"
                     : $"  <div class=\"ev cat-{cat}\"><div class=\"ev-head\">{head}</div>{(e.Body.Length > 0 ? $"<div class=\"ev-body\">{e.Body}</div>" : "")}</div>\n");
@@ -825,14 +831,14 @@ internal static class MetadataExport
         html.Append("  <div id=\"toolbar\">\n");
         foreach (var p in presets)
             html.Append($"    <button class=\"preset-btn\" data-bg=\"{p.Bg}\" data-fg=\"{p.Fg}\" " +
-                        $"style=\"background:{p.Bg};color:{p.Fg};border:2px solid {p.Border}\">{p.Name}</button>\n");
+                        $"style=\"background:{p.Bg};color:{p.Fg};border:2px solid {p.Border}\">{Esc(M(p.Name))}</button>\n");
         html.Append("    <div class=\"toolbar-sep\"></div>\n");
-        html.Append("    <button class=\"size-btn\" id=\"font-smaller\" title=\"Decrease font size\">A−</button>\n");
-        html.Append("    <button class=\"size-btn\" id=\"font-larger\" title=\"Increase font size\">A+</button>\n");
+        html.Append($"    <button class=\"size-btn\" id=\"font-smaller\" title=\"{Esc(M("Decrease font size"))}\">A−</button>\n");
+        html.Append($"    <button class=\"size-btn\" id=\"font-larger\" title=\"{Esc(M("Increase font size"))}\">A+</button>\n");
 
         // Category filters live in a popup behind the eye button.
         html.Append("    <div class=\"filter-wrap\">\n");
-        html.Append("      <button class=\"size-btn\" id=\"filter-btn\" title=\"Show or hide kinds of events\" aria-haspopup=\"true\" aria-expanded=\"false\">")
+        html.Append($"      <button class=\"size-btn\" id=\"filter-btn\" title=\"{Esc(M("Show or hide kinds of events"))}\" aria-haspopup=\"true\" aria-expanded=\"false\">")
             .Append(EyeIcon).Append("<span id=\"filter-hidden\"></span></button>\n");
         html.Append("      <div id=\"filter-menu\" role=\"menu\" hidden>\n");
         foreach (var (cat, label) in Categories)
@@ -840,7 +846,7 @@ internal static class MetadataExport
             var count = timeline.Count(e => e.Cat == cat);
             if (count == 0) continue;
             var key = cat.ToString().ToLowerInvariant();
-            html.Append($"        <label class=\"filter cat-{key}\"><input type=\"checkbox\" data-cat=\"{key}\" checked><span class=\"swatch\"></span>{label}<span class=\"count\">{count:N0}</span></label>\n");
+            html.Append($"        <label class=\"filter cat-{key}\"><input type=\"checkbox\" data-cat=\"{key}\" checked><span class=\"swatch\"></span>{Esc(M(label))}<span class=\"count\">{count:N0}</span></label>\n");
         }
         html.Append("      </div>\n    </div>\n");
         html.Append("  </div>\n");
@@ -868,7 +874,7 @@ internal static class MetadataExport
     private static string Fields(IEnumerable<(string Label, string? Value)> fields, bool stacked = false)
     {
         var rows = fields.Where(f => !string.IsNullOrWhiteSpace(f.Value))
-            .Select(f => $"<dt>{Esc(f.Label)}</dt><dd>{Esc(f.Value!.Trim())}</dd>").ToList();
+            .Select(f => $"<dt>{Esc(M(f.Label))}</dt><dd>{Esc(f.Value!.Trim())}</dd>").ToList();
         return rows.Count == 0 ? "" : $"<dl class=\"prop-list{(stacked ? " stacked" : "")}\">{string.Concat(rows)}</dl>";
     }
 
@@ -882,9 +888,9 @@ internal static class MetadataExport
             {
                 var was = old.GetValueOrDefault(f.Label, "");
                 var now = (f.Value ?? "").Trim();
-                return $"<dt>{Esc(f.Label)}</dt><dd>" +
+                return $"<dt>{Esc(M(f.Label))}</dt><dd>" +
                        (was.Length > 0 ? $"<del>{Esc(was)}</del>" : "") +
-                       (now.Length > 0 ? $"<ins>{Esc(now)}</ins>" : "<em>removed</em>") + "</dd>";
+                       (now.Length > 0 ? $"<ins>{Esc(now)}</ins>" : $"<em>{Esc(M("removed"))}</em>") + "</dd>";
             }).ToList();
         return rows.Count == 0 ? "" : $"<dl class=\"prop-list diff\">{string.Concat(rows)}</dl>";
     }
@@ -906,7 +912,8 @@ internal static class MetadataExport
 
     private static int WordCount(string? text) => string.IsNullOrWhiteSpace(text) ? 0 : Regex.Matches(text, @"\S+").Count;
 
-    private static string Plural(int n, string noun) => $"{n} {noun}{(n == 1 ? "" : "s")}";
+    /// <summary>"3 characters": <paramref name="noun"/> is "character" or "plot thread" (plural forms in the catalog).</summary>
+    private static string Plural(int n, string noun) => Texts.TOr($"metacount.{noun}", $"{n} {noun}{(n == 1 ? "" : "s")}", new { count = n });
 
     private static string Duration(TimeSpan t) =>
         t.TotalHours >= 1 ? $"{(int)t.TotalHours}h {t.Minutes}m" : t.TotalMinutes >= 1 ? $"{t.Minutes}m {t.Seconds}s" : $"{t.Seconds}s";

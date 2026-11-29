@@ -44,7 +44,7 @@ public class AuthController : ControllerBase
         }
 
         if (await _users.GetByUsernameAsync(req.Username) is not null)
-            return Conflict(new { message = "Username already taken." });
+            return Conflict(new { message = Texts.T("api.auth.usernameTaken") });
 
         var user = new AppUser { Username = req.Username, IsAdmin = true };
         user.PasswordHash = _hasher.HashPassword(user, req.Password);
@@ -58,11 +58,11 @@ public class AuthController : ControllerBase
     public async Task<IActionResult> Login([FromBody] AuthRequest req)
     {
         var user = await _users.GetByUsernameAsync(req.Username);
-        if (user is null) return Unauthorized(new { message = "Invalid credentials." });
+        if (user is null) return Unauthorized(new { message = Texts.T("api.auth.invalidCredentials") });
 
         var result = _hasher.VerifyHashedPassword(user, user.PasswordHash, req.Password);
         if (result == PasswordVerificationResult.Failed)
-            return Unauthorized(new { message = "Invalid credentials." });
+            return Unauthorized(new { message = Texts.T("api.auth.invalidCredentials") });
 
         if (result == PasswordVerificationResult.SuccessRehashNeeded)
         {
@@ -82,7 +82,7 @@ public class AuthController : ControllerBase
     public async Task<IActionResult> Refresh()
     {
         var session = await _tokens.RefreshAsync(HttpContext);
-        if (session is not var (user, accessToken)) return Unauthorized(new { message = "Not signed in." });
+        if (session is not var (user, accessToken)) return Unauthorized(new { message = Texts.T("api.auth.notSignedIn") });
         return Ok(SessionDto(user, accessToken));
     }
 
@@ -120,7 +120,7 @@ public class AuthController : ControllerBase
         var user = await _users.GetByIdAsync(userId);
         if (user is null) return Unauthorized();
         var name = req.DisplayName?.Trim();
-        if (name?.Length > 100) return BadRequest(new { message = "Display name must be 100 characters or less." });
+        if (name?.Length > 100) return BadRequest(new { message = Texts.T("api.auth.displayNameTooLong") });
         user.DisplayName = string.IsNullOrEmpty(name) ? null : name;
         await _users.UpdateAsync(user);
         return Ok(new { displayName = user.DisplayName ?? user.Username });
@@ -136,7 +136,7 @@ public class AuthController : ControllerBase
         if (user is null) return Unauthorized();
         var code = SupportedLanguages.NormalizeCode(req.Language);
         if (code is null && !string.IsNullOrWhiteSpace(req.Language))
-            return BadRequest(new { message = $"Unsupported language: {req.Language}." });
+            return BadRequest(new { message = Texts.T("api.auth.unsupportedLanguage", new { language = req.Language }) });
         user.Language = code;
         await _users.UpdateAsync(user);
         return Ok(new { language = user.Language });
@@ -171,7 +171,7 @@ public class AuthController : ControllerBase
         accessTokenExpiresAt = accessToken.ExpiresAt,
         // Deployment problems only an admin can fix, shown as a banner in the UI.
         serverWarnings = user.IsAdmin && _keys.FromDatabase
-            ? new[] { $"The sign-in signing key is stored in the database. Run `docker compose exec abook-api dotnet ABook.Api.dll secrets show` and set it as the {JwtKeyService.EnvVarName} environment variable." }
+            ? new[] { Texts.T("api.auth.signingKeyInDb", new { name = JwtKeyService.EnvVarName }) }
             : Array.Empty<string>(),
     };
 }

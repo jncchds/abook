@@ -31,8 +31,8 @@ public class TelegramAccountController(
     [HttpPost("code")]
     public async Task<IActionResult> CreateCode()
     {
-        if (!options.Enabled) return Conflict(new { message = "The Telegram bot is off: set TELEGRAM_BOT_TOKEN." });
-        if (!bot.IsReady) return Conflict(new { message = bot.Problem ?? "The Telegram bot is still starting. Try again in a moment." });
+        if (!options.Enabled) return Conflict(new { message = Texts.T("api.telegram.off") });
+        if (!bot.IsReady) return Conflict(new { message = bot.Problem ?? Texts.T("api.telegram.starting") });
         var code = await accounts.CreateCodeAsync(CurrentUserId);
         return Ok(new { code.Link, Command = $"/start {code.StartParameter}", code.ExpiresAt });
     }

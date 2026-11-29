@@ -30,7 +30,7 @@ public class PlotThreadsAgent : AgentBase
         CancellationToken ct = default)
     {
         var bookId = book.Id;
-        await Notifier.NotifyWorkflowProgressAsync(bookId, "Planning: Phase 3/4 - Plot Threads...", false, ct);
+        await Notifier.NotifyWorkflowProgressAsync(bookId, Texts.T("agents.phasePlotThreads"), false, ct);
         await ReportRunningAsync(bookId, AgentRole.PlotThreadsAgent, null, ct);
 
         var (client, config) = await GetChatClientAsync(bookId);
@@ -65,7 +65,7 @@ public class PlotThreadsAgent : AgentBase
         if (failure is null && parseError is null && !PartialJson.IsComplete(raw))
         {
             parseError = new FormatException(
-                "The response was cut off before the thread list was closed (the model likely hit its token limit).");
+                Texts.T("agents.threadsCutOff"));
             Logger.LogWarning("[Book {BookId}] PlotThreadsAgent: response truncated — salvaged {Count} thread(s).",
                 bookId, threads.Count);
         }
@@ -81,7 +81,7 @@ public class PlotThreadsAgent : AgentBase
             Logger.LogWarning("[Book {BookId}] PlotThreadsAgent: dropped {Count} unusable element(s): {Detail}",
                 bookId, skipped.Count, string.Join(" | ", skipped));
             await ReportNoteAsync(bookId, null, AgentRole.PlotThreadsAgent,
-                PlanningParse.KeptSummary(skipped, threads.Count, "plot thread(s)"), ct);
+                PlanningParse.KeptSummary(skipped, Texts.T("agents.keptThreads", new { count = threads.Count })), ct);
         }
 
         // Snapshot existing plot threads before deleting so they are preserved in history
@@ -113,7 +113,7 @@ public class PlotThreadsAgent : AgentBase
         await Repo.UpdateAsync(book);
         await Notifier.NotifyStatusChangedAsync(bookId, AgentRole.PlotThreadsAgent, RunStates.Done, ct: ct);
         await Notifier.NotifyWorkflowProgressAsync(bookId,
-            $"Planning: {threads.Count} plot thread{(threads.Count == 1 ? "" : "s")} saved. (complete)", false, ct);
+            Texts.T("agents.threadsSaved", new { count = threads.Count }), false, ct);
         return threads;
     }
 
@@ -149,8 +149,8 @@ public class PlotThreadsAgent : AgentBase
         {
             await ReportErrorAsync(bookId, null, AgentRole.PlotThreadsAgent,
                 parseError is not null
-                    ? $"No plot threads could be saved: {parseError.Message} Try again."
-                    : "The Plot Threads run failed before any complete thread arrived. Nothing was saved — try again.");
+                    ? Texts.T("agents.noThreadsSaved", new { detail = parseError.Message })
+                    : Texts.T("agents.threadsFailedNothing"));
             return;
         }
 
@@ -167,11 +167,10 @@ public class PlotThreadsAgent : AgentBase
         Logger.LogWarning("[Book {BookId}] PlotThreadsAgent: kept {Count} thread(s) salvaged from the interrupted run.",
             bookId, saved.Count);
         await ReportErrorAsync(bookId, null, AgentRole.PlotThreadsAgent,
-            $"The Plot Threads run was interrupted. Kept the {saved.Count} thread{(saved.Count == 1 ? "" : "s")} " +
-            "received before the failure — run it again to complete the map." +
-            (parseError is not null ? $" Reason: {parseError.Message}" : ""));
+            Texts.T("agents.threadsInterrupted", new { count = saved.Count }) +
+            (parseError is not null ? Texts.T("agents.reason", new { detail = parseError.Message }) : ""));
         await Notifier.NotifyWorkflowProgressAsync(bookId,
-            $"Planning: kept {saved.Count} plot thread{(saved.Count == 1 ? "" : "s")} from the interrupted run.",
+            Texts.T("agents.threadsKeptProgress", new { count = saved.Count }),
             false, CancellationToken.None);
     }
 

@@ -43,7 +43,7 @@ public sealed partial class TelegramCardService
         var (html, rows) = s.Kind switch
         {
             "newbook" => RenderNewBook(ctx),
-            "created" => ("<h3>📘 New book</h3>", new List<IReadOnlyList<TgButton>>()),
+            "created" => ($"<h3>{Texts.T("cards.r.newBook")}</h3>", new List<IReadOnlyList<TgButton>>()),
             "books" => await RenderBooksAsync(ctx),
             "book" => await RenderBookAsync(ctx),
             "bible" => await RenderBibleAsync(ctx),
@@ -54,19 +54,19 @@ public sealed partial class TelegramCardService
             "section" => await RenderSectionAsync(ctx),
             "char" or "thread" or "chapter" => await RenderItemAsync(ctx),
             "clars" => await RenderClarificationsAsync(ctx),
-            _ => ("<p>This card is no longer available.</p>", new List<IReadOnlyList<TgButton>>()),
+            _ => ($"<p>{Texts.T("cards.r.gone")}</p>", new List<IReadOnlyList<TgButton>>()),
         };
         var sb = new StringBuilder(html);
         if (s.Awaiting is { } awaiting && AwaitingLabel(s, awaiting) is { } label)
-            sb.Append("<p>✍️ <b>Reply to this message</b> with the ").Append(H(label)).Append(".</p>");
+            sb.Append("<p>").Append(Texts.T("cards.r.replyWith", new { what = H(label) })).Append("</p>");
         if (s.Note is { Length: > 0 } note) sb.Append("<footer>").Append(H(note)).Append("</footer>");
         return (sb.ToString(), rows);
     }
 
     private static string? AwaitingLabel(CardState s, string key) =>
-        key == "note" ? "note"
-        : key.StartsWith("answer.", StringComparison.Ordinal) ? "answer"
-        : CardFields.For(s.Kind).FirstOrDefault(f => f.Key == key)?.Label.ToLowerInvariant();
+        key == "note" ? Texts.T("cards.r.note")
+        : key.StartsWith("answer.", StringComparison.Ordinal) ? Texts.T("cards.r.answer")
+        : CardFields.For(s.Kind).FirstOrDefault(f => f.Key == key)?.Label.ToLower(Texts.Culture);
 
     // ── Field cards ───────────────────────────────────────────────────────────
 
@@ -87,7 +87,7 @@ public sealed partial class TelegramCardService
             var value = edited ? draft! : saved.GetValueOrDefault(f.Key, "");
             var mark = edited && s.Kind != "newbook" ? " ✏️" : "";
             var asking = s.Awaiting == f.Key ? " ⬅️" : "";
-            var edit = canEdit ? " " + L(ctx, value.Length == 0 ? "add" : "edit", "ed", f.Key) : "";
+            var edit = canEdit ? " " + L(ctx, value.Length == 0 ? Texts.T("cards.r.add") : Texts.T("cards.r.edit"), "ed", f.Key) : "";
             if (f.IsLong && value.Length > 0)
             {
                 var open = edited || asking.Length > 0 || value.Length < 300;
@@ -114,14 +114,17 @@ public sealed partial class TelegramCardService
         if (canEdit && s.Awaiting is { } key && fields.FirstOrDefault(f => f.Key == key) is { Kind: FieldKind.Choice } choice)
         {
             rows.AddRange(Rows(choice.Choices!.Select(c => B(ctx, c, "set", $"{key}={c}")), 3));
-            rows.Add([B(ctx, "✖️ Never mind", "x")]);
+            rows.Add([B(ctx, Texts.T("cards.r.neverMind"), "x")]);
         }
         if (clipped.Count > 0)
             rows.AddRange(Rows(clipped.Select(k => B(ctx, $"📖 {Short(fields.First(f => f.Key == k).Label)}", "full", k)), 3));
         if (s.Draft.Count > 0)
-            rows.Add([B(ctx, "💾 Save", s.Note?.StartsWith("⚠️ It changed") == true ? "save!" : "save", style: "success"), B(ctx, "↩️ Discard", "undo")]);
+            rows.Add([B(ctx, Texts.T("cards.r.save"), s.Note == Texts.T("cards.svc.staleEdit") ? "save!" : "save", style: "success"), B(ctx, Texts.T("cards.r.discard"), "undo")]);
         return rows;
     }
+
+    /// <summary>A version's date, as the card's reader writes dates.</summary>
+    private static string Date(DateTime at) => at.ToString("dd MMM HH:mm", Texts.Culture);
 
     /// <summary>A label short enough for a button: the first word of a long label.</summary>
     private static string Short(string label)
@@ -138,10 +141,10 @@ public sealed partial class TelegramCardService
         var pages = Math.Max(1, (value.Length + pageSize - 1) / pageSize);
         var page = Math.Clamp(ctx.State.Page, 0, pages - 1);
         var part = value.Length == 0 ? "—" : value.Substring(page * pageSize, Math.Min(pageSize, value.Length - page * pageSize));
-        var html = $"{title}<h4>{H(label)}{(pages > 1 ? $" · page {page + 1}/{pages}" : "")}</h4><blockquote>{Lines(part)}</blockquote>";
+        var html = $"{title}<h4>{H(label)}{(pages > 1 ? Texts.T("cards.r.page", new { n = page + 1, total = pages }) : "")}</h4><blockquote>{Lines(part)}</blockquote>";
         var nav = new List<TgButton>();
         if (page > 0) nav.Add(B(ctx, "◀", "pg", page - 1));
-        nav.Add(B(ctx, "⬅️ Back", "view", back));
+        nav.Add(B(ctx, Texts.T("cards.r.back"), "view", back));
         if (page < pages - 1) nav.Add(B(ctx, "▶", "pg", page + 1));
         return (html, [nav]);
     }
@@ -163,20 +166,20 @@ public sealed partial class TelegramCardService
         var interactive = s.Draft.GetValueOrDefault("mode") == nameof(BookMode.Interactive);
         var fields = CardFields.NewBook.Where(f => !(f.Key == "chapters" && interactive)).ToList();
         var (text, _) = Fields(ctx, fields, new Dictionary<string, string>());
-        var html = "<h3>📘 New book</h3><p><i>Fill it in by replying to this message; tap edit to change anything.</i></p>" + text;
+        var html = $"<h3>{Texts.T("cards.r.newBook")}</h3><p><i>{Texts.T("cards.r.fillIn")}</i></p>" + text;
         var rows = new List<IReadOnlyList<TgButton>>();
         if (s.Awaiting is { } key && fields.FirstOrDefault(f => f.Key == key) is { Kind: FieldKind.Choice } choice)
         {
             rows.AddRange(Rows(choice.Choices!.Select(c => B(ctx, c, "set", $"{key}={c}")), 3));
-            if (key is "genre") rows.Add([B(ctx, "Skip", "set", "genre=")]);
+            if (key is "genre") rows.Add([B(ctx, Texts.T("cards.r.skip"), "set", "genre=")]);
         }
         if (s.Awaiting == "chapters")
             rows.Add(new[] { 5, 8, 12, 20 }.Select(n => B(ctx, n.ToString(), "set", $"chapters={n}")).ToList());
         var ready = s.Draft.ContainsKey("title") && s.Draft.ContainsKey("premise")
                     && (interactive || s.Draft.ContainsKey("mode") && s.Draft.ContainsKey("chapters"));
         var last = new List<TgButton>();
-        if (ready) last.Add(B(ctx, "✅ Create", "create", style: "success"));
-        last.Add(B(ctx, "✖️ Cancel", "nav", "books"));
+        if (ready) last.Add(B(ctx, Texts.T("cards.r.create"), "create", style: "success"));
+        last.Add(B(ctx, Texts.T("cards.r.cancel"), "nav", "books"));
         rows.Add(last);
         return (html, rows);
     }
@@ -188,17 +191,17 @@ public sealed partial class TelegramCardService
         var books = (await repo.GetAllAsync(ctx.Owner.Id)).Where(b => b.UserId == ctx.Owner.Id).OrderByDescending(b => b.UpdatedAt).ToList();
         var pages = Math.Max(1, (books.Count + ListPage - 1) / ListPage);
         var page = Math.Clamp(ctx.State.Page, 0, pages - 1);
-        var sb = new StringBuilder("<h3>📚 Your books</h3>");
-        if (books.Count == 0) sb.Append("<p><i>None yet — start one with ➕ New book.</i></p>");
+        var sb = new StringBuilder($"<h3>{Texts.T("cards.r.yourBooks")}</h3>");
+        if (books.Count == 0) sb.Append($"<p><i>{Texts.T("cards.r.noBooks")}</i></p>");
         else
         {
-            sb.Append("<p><i>Tap one to see and edit it here. To get a book's updates in a chat, open it and use 🔗 Connect a chat.</i></p><ul>");
+            sb.Append($"<p><i>{Texts.T("cards.r.booksHint")}</i></p><ul>");
             foreach (var b in books.Skip(page * ListPage).Take(ListPage))
                 sb.Append("<li>").Append(b.Mode == BookMode.Interactive ? "💬 " : "🤖 ").Append(L(ctx, Clip(b.Title, 60), "open", b.Id))
                   .Append(b.Genre.Length > 0 ? $" · <i>{H(b.Genre)}</i>" : "").Append("</li>");
             sb.Append("</ul>");
         }
-        List<IReadOnlyList<TgButton>> rows = [Pager(ctx, page, pages), new[] { B(ctx, "➕ New book", "nav", "newbook", "primary") }];
+        List<IReadOnlyList<TgButton>> rows = [Pager(ctx, page, pages), new[] { B(ctx, Texts.T("cards.r.newBookButton"), "nav", "newbook", "primary") }];
         return (sb.ToString(), rows.Where(r => r.Count > 0).ToList());
     }
 
@@ -220,9 +223,9 @@ public sealed partial class TelegramCardService
             foreach (var p in presets)
                 list.Append("<li>").Append(L(ctx, Clip(p.Name, 40), "preset", p.Id)).Append(" · <i>").Append(H(Clip(p.ModelName, 40))).Append("</i></li>");
             list.Append("</ul>");
-            return ($"{title}<h4>🧠 LLM settings</h4><p><i>Copy a preset's settings into this book (later changes to the preset don't follow).</i></p>" +
-                    (presets.Count == 0 ? "<p><i>No presets — make one in abook.</i></p>" : list.ToString()),
-                [[B(ctx, "⬅️ Back", "view", "main")]]);
+            return ($"{title}<h4>{Texts.T("cards.r.llmSettings")}</h4><p><i>{Texts.T("cards.r.presetsHint")}</i></p>" +
+                    (presets.Count == 0 ? $"<p><i>{Texts.T("cards.r.noPresets")}</i></p>" : list.ToString()),
+                [[B(ctx, Texts.T("cards.r.back"), "view", "main")]]);
         }
 
         if (s.View == "chats" && ctx.IsOwner) return await RenderChatsAsync(ctx, title);
@@ -232,23 +235,23 @@ public sealed partial class TelegramCardService
         // The book's own settings are Control's; the rest of the card is open to Participate.
         var (text, clipped) = Fields(ctx, CardFields.Book, saved, canEdit: ctx.CanControl);
         var html = title +
-                   $"<p>{(book.Mode == BookMode.Interactive ? "💬 Interactive" : "🤖 Autonomous")} · " +
-                   $"{chapters.Count(c => c.Status == ChapterStatus.Done)}/{chapters.Count} chapters done" +
-                   (BookContentService.IsBibleLocked(book) ? " · 🔒 bible locked" : "") + "<br>" +
-                   $"🧠 {H(config is null ? "no LLM settings" : $"{config.Provider} · {config.ModelName}")}" +
-                   (ctx.IsOwner ? $" · {L(ctx, "change", "view", "presets")}" : "") + "</p>" + text;
+                   $"<p>{(book.Mode == BookMode.Interactive ? Texts.T("cards.r.interactive") : Texts.T("cards.r.autonomous"))} · " +
+                   Texts.T("cards.r.chaptersDone", new { done = chapters.Count(c => c.Status == ChapterStatus.Done), total = chapters.Count }) +
+                   (BookContentService.IsBibleLocked(book) ? Texts.T("cards.r.bibleLocked") : "") + "<br>" +
+                   $"🧠 {H(config is null ? Texts.T("cards.r.noLlm") : $"{config.Provider} · {config.ModelName}")}" +
+                   (ctx.IsOwner ? $" · {L(ctx, Texts.T("cards.r.change"), "view", "presets")}" : "") + "</p>" + text;
         var rows = FieldButtons(ctx, CardFields.Book, clipped, canEdit: ctx.CanControl);
-        rows.Add([B(ctx, "🌍 Story Bible", "nav", "bible"), B(ctx, "👤 Characters", "nav", "chars")]);
-        rows.Add([B(ctx, "🧵 Plot threads", "nav", "threads"), B(ctx, "🧩 Sections", "nav", "sections")]);
-        rows.Add([B(ctx, "📚 Chapters", "nav", "chapters"), B(ctx, "❓ Clarifications", "nav", "clars")]);
+        rows.Add([B(ctx, Texts.T("cards.r.storyBible"), "nav", "bible"), B(ctx, Texts.T("cards.r.characters"), "nav", "chars")]);
+        rows.Add([B(ctx, Texts.T("cards.r.plotThreads"), "nav", "threads"), B(ctx, Texts.T("cards.r.sections"), "nav", "sections")]);
+        rows.Add([B(ctx, Texts.T("cards.r.chapters"), "nav", "chapters"), B(ctx, Texts.T("cards.r.clarifications"), "nav", "clars")]);
         if (book.Mode == BookMode.Interactive && !(await repo.GetChatMessagesAsync(book.Id, null, 1)).Any(m => m.Role != BookChatRole.Event))
-            rows.Add([B(ctx, "💬 Start the book chat", "kick", style: "success")]);
+            rows.Add([B(ctx, Texts.T("cards.r.startChat"), "kick", style: "success")]);
         else if (book.Mode == BookMode.Interactive && !BookContentService.IsBibleLocked(book))
-            rows.Add([B(ctx, "🔒 Lock bible & start writing", "lock")]);
-        rows.Add([B(ctx, "⬇️ EPUB", "exp", "epub"), B(ctx, "FB2", "exp", "fb2"), B(ctx, "HTML", "exp", "html"), B(ctx, "🗂 Metadata", "exp", "metadata")]);
+            rows.Add([B(ctx, Texts.T("cards.r.lockBible"), "lock")]);
+        rows.Add([B(ctx, "⬇️ EPUB", "exp", "epub"), B(ctx, "FB2", "exp", "fb2"), B(ctx, "HTML", "exp", "html"), B(ctx, Texts.T("cards.r.metadata"), "exp", "metadata")]);
         var last = new List<TgButton>();
-        if (ctx.IsOwner) last.Add(B(ctx, "🔗 Chats", "view", "chats"));
-        if (ctx.IsOwner && ctx.InPrivateChat) last.Add(B(ctx, "📚 All books", "nav", "books"));
+        if (ctx.IsOwner) last.Add(B(ctx, Texts.T("cards.r.chats"), "view", "chats"));
+        if (ctx.IsOwner && ctx.InPrivateChat) last.Add(B(ctx, Texts.T("cards.r.allBooks"), "nav", "books"));
         if (last.Count > 0) rows.Add(last);
         return (html, rows);
     }
@@ -260,23 +263,22 @@ public sealed partial class TelegramCardService
     private async Task<(string, List<IReadOnlyList<TgButton>>)> RenderChatsAsync(Ctx ctx, string title)
     {
         var followed = (await tg.GetBindingsForBookAsync(ctx.Book!.Id)).Where(b => b.IsActive).ToList();
-        var sb = new StringBuilder(title).Append("<h4>🔗 Chats that follow the book</h4>");
-        if (followed.Count == 0) sb.Append("<p><i>None yet.</i></p>");
+        var sb = new StringBuilder(title).Append($"<h4>{Texts.T("cards.r.chatsTitle")}</h4>");
+        if (followed.Count == 0) sb.Append($"<p><i>{Texts.T("cards.r.noneYet")}</i></p>");
         else
         {
             sb.Append("<ul>");
             foreach (var b in followed)
                 sb.Append("<li>").Append(H(Clip(b.ChatTitle, 80))).Append(" · <i>").Append(b.Level).Append("</i> · ")
-                  .Append(L(ctx, "disconnect", "unbind", b.Id)).Append("</li>");
+                  .Append(L(ctx, Texts.T("cards.r.disconnect"), "unbind", b.Id)).Append("</li>");
             sb.Append("</ul>");
         }
-        sb.Append("<p><i>To connect a chat, pick what everyone there may do: the bot sends a one-time code (15 minutes) with a link ")
-          .Append("for this private chat, one to add the bot to a group, and a command for a topic or channel.</i></p>");
+        sb.Append($"<p><i>{Texts.T("cards.r.connectHint")}</i></p>");
         return (sb.ToString(),
         [
-            [B(ctx, "🔗 Read", "code", nameof(TelegramAccessLevel.Read)), B(ctx, "🔗 Participate", "code", nameof(TelegramAccessLevel.Participate)),
-             B(ctx, "🔗 Control", "code", nameof(TelegramAccessLevel.Control))],
-            [B(ctx, "⬅️ Book", "view", "main")],
+            [B(ctx, Texts.T("cards.r.codeRead"), "code", nameof(TelegramAccessLevel.Read)), B(ctx, Texts.T("cards.r.codeParticipate"), "code", nameof(TelegramAccessLevel.Participate)),
+             B(ctx, Texts.T("cards.r.codeControl"), "code", nameof(TelegramAccessLevel.Control))],
+            [B(ctx, Texts.T("cards.r.book"), "view", "main")],
         ]);
     }
 
@@ -289,14 +291,14 @@ public sealed partial class TelegramCardService
         var bible = await repo.GetStoryBibleAsync(bookId);
         var saved = bible is null ? new Dictionary<string, string>() : BookContentRender.Fields(bible);
         var locked = BookContentService.IsBibleLocked(ctx.Book);
-        var title = $"<h3>🌍 Story Bible</h3><p><i>{H(Clip(ctx.Book.Title, 80))}</i>{(locked ? " · 🔒 locked since writing started" : "")}</p>";
+        var title = $"<h3>{Texts.T("cards.r.storyBible")}</h3><p><i>{H(Clip(ctx.Book.Title, 80))}</i>{(locked ? Texts.T("cards.r.bibleLockedSince") : "")}</p>";
 
         if (s.View == "full" && s.Focus is { } focus)
             return RenderFull(ctx, title, CardFields.Bible.First(f => f.Key == focus).Label, s.Draft.GetValueOrDefault(focus, saved.GetValueOrDefault(focus, "")), "main");
         if (s.View == "versions")
         {
             var snaps = (await repo.GetStoryBibleSnapshotsAsync(bookId)).OrderByDescending(x => x.CreatedAt).ToList();
-            return VersionList(ctx, title, snaps.Select(x => (x.Id, $"{x.CreatedAt:dd MMM HH:mm} · {x.Reason}")).ToList());
+            return VersionList(ctx, title, snaps.Select(x => (x.Id, $"{Date(x.CreatedAt)} · {x.Reason}")).ToList());
         }
         if (s.View == "version" && s.VersionId is int vid && await repo.GetStoryBibleSnapshotAsync(bookId, vid) is { } snap)
         {
@@ -306,12 +308,12 @@ public sealed partial class TelegramCardService
                 ["toneAndStyle"] = snap.ToneAndStyle, ["worldRules"] = snap.WorldRules, ["notes"] = snap.Notes,
             };
             var (vtext, _) = Fields(ctx, CardFields.Bible, fields, canEdit: false);
-            return VersionView(ctx, title, $"{snap.CreatedAt:dd MMM HH:mm} · {snap.Reason}", vtext);
+            return VersionView(ctx, title, $"{Date(snap.CreatedAt)} · {snap.Reason}", vtext);
         }
 
         var (text, clipped) = Fields(ctx, CardFields.Bible, saved, canEdit: !locked);
         var rows = FieldButtons(ctx, CardFields.Bible, clipped, canEdit: !locked);
-        rows.Add([B(ctx, "🕘 Versions", "view", "versions"), B(ctx, "⬅️ Book", "nav", "book")]);
+        rows.Add([B(ctx, Texts.T("cards.r.versionsButton"), "view", "versions"), B(ctx, Texts.T("cards.r.book"), "nav", "book")]);
         return (title + text, rows);
     }
 
@@ -319,20 +321,20 @@ public sealed partial class TelegramCardService
     {
         var pages = Math.Max(1, (versions.Count + ListPage - 1) / ListPage);
         var page = Math.Clamp(ctx.State.Page, 0, pages - 1);
-        var sb = new StringBuilder(title).Append("<h4>🕘 Versions · ").Append(versions.Count).Append("</h4>")
-            .Append("<p><i>Tap one to see it and restore it. Restoring keeps everything else in the history.</i></p><ul>");
+        var sb = new StringBuilder(title).Append("<h4>").Append(Texts.T("cards.r.versions", new { count = versions.Count })).Append("</h4>")
+            .Append("<p><i>").Append(Texts.T("cards.r.versionsHint")).Append("</i></p><ul>");
         foreach (var v in versions.Skip(page * ListPage).Take(ListPage))
             sb.Append("<li>").Append(L(ctx, Clip(v.Label, 70), "ver", v.Id)).Append("</li>");
         sb.Append("</ul>");
-        List<IReadOnlyList<TgButton>> rows = [Pager(ctx, page, pages), new[] { B(ctx, "⬅️ Back", "view", "main") }];
+        List<IReadOnlyList<TgButton>> rows = [Pager(ctx, page, pages), new[] { B(ctx, Texts.T("cards.r.back"), "view", "main") }];
         return (sb.ToString(), rows.Where(r => r.Count > 0).ToList());
     }
 
     private static (string, List<IReadOnlyList<TgButton>>) VersionView(Ctx ctx, string heading, string label, string body) =>
         ($"{heading}<h4>🕘 {H(label)}</h4>{body}",
             [ctx.CanControl
-                ? [B(ctx, "♻️ Restore this version", "restore", style: "danger"), B(ctx, "⬅️ Versions", "view", "versions")]
-                : [B(ctx, "⬅️ Versions", "view", "versions")]]);
+                ? [B(ctx, Texts.T("cards.r.restore"), "restore", style: "danger"), B(ctx, Texts.T("cards.r.backVersions"), "view", "versions")]
+                : [B(ctx, Texts.T("cards.r.backVersions"), "view", "versions")]]);
 
     // ── Lists: characters, plot threads, chapters ─────────────────────────────
 
@@ -348,27 +350,27 @@ public sealed partial class TelegramCardService
             case "chars":
                 items = (await repo.GetAllCharacterCardsAsync(bookId)).Where(c => c.IsArchived == archived)
                     .OrderBy(c => c.Role).ThenBy(c => c.Name).Select(c => (c.Id, c.Name, c.Role.ToString())).ToList();
-                title = "👤 Characters";
+                title = Texts.T("cards.r.characters");
                 itemKind = "char";
                 break;
             case "threads":
                 items = (await repo.GetAllPlotThreadsAsync(bookId)).Where(t => t.IsArchived == archived)
                     .OrderBy(t => t.Type).ThenBy(t => t.Name).Select(t => (t.Id, t.Name, $"{t.Type} · {t.Status}")).ToList();
-                title = "🧵 Plot threads";
+                title = Texts.T("cards.r.plotThreads");
                 itemKind = "thread";
                 break;
             default:
                 // Already in book order; an archived chapter shows the number it last had.
                 items = (await repo.GetChaptersAsync(bookId, includeArchived: true)).Where(c => c.IsArchived == archived)
-                    .Select(c => (c.Id, archived ? $"(was {c.Number}) {c.Title}" : $"{c.Number}. {c.Title}", c.Status.ToString())).ToList();
-                title = "📚 Chapters";
+                    .Select(c => (c.Id, archived ? Texts.T("cards.r.wasNumber", new { n = c.Number, title = c.Title }) : $"{c.Number}. {c.Title}", c.Status.ToString())).ToList();
+                title = Texts.T("cards.r.chapters");
                 itemKind = "chapter";
                 break;
         }
         var pages = Math.Max(1, (items.Count + ListPage - 1) / ListPage);
         var page = Math.Clamp(ctx.State.Page, 0, pages - 1);
-        var sb = new StringBuilder($"<h3>{title}{(archived ? " · 🗄 archived" : "")}</h3><p><i>{H(Clip(ctx.Book.Title, 80))}</i></p>");
-        if (items.Count == 0) sb.Append("<p><i>None.</i></p>");
+        var sb = new StringBuilder($"<h3>{title}{(archived ? Texts.T("cards.r.archivedTag") : "")}</h3><p><i>{H(Clip(ctx.Book.Title, 80))}</i></p>");
+        if (items.Count == 0) sb.Append($"<p><i>{Texts.T("cards.r.none")}</i></p>");
         else
         {
             sb.Append("<ul>");
@@ -377,9 +379,9 @@ public sealed partial class TelegramCardService
             sb.Append("</ul>");
         }
         var last = new List<TgButton>();
-        if (!archived) last.Add(B(ctx, "➕ Add", "add", style: "primary"));
-        last.Add(archived ? B(ctx, "⬅️ Active", "view", "main") : B(ctx, "🗄 Archived", "view", "archived"));
-        last.Add(B(ctx, "⬅️ Book", "nav", "book"));
+        if (!archived) last.Add(B(ctx, Texts.T("cards.r.add2"), "add", style: "primary"));
+        last.Add(archived ? B(ctx, Texts.T("cards.r.active"), "view", "main") : B(ctx, Texts.T("cards.r.archived"), "view", "archived"));
+        last.Add(B(ctx, Texts.T("cards.r.book"), "nav", "book"));
         var rows = new List<IReadOnlyList<TgButton>> { Pager(ctx, page, pages), last };
         return (sb.ToString(), rows.Where(r => r.Count > 0).ToList());
     }
@@ -403,14 +405,14 @@ public sealed partial class TelegramCardService
             {
                 var card = s.ItemId is int id ? (await repo.GetAllCharacterCardsAsync(bookId)).FirstOrDefault(c => c.Id == id) : null;
                 if (card is not null) { saved = BookContentRender.Fields(card); archived = card.IsArchived; }
-                heading = card is null ? "<h3>👤 New character</h3>" : $"<h3>👤 {H(card.Name)}</h3>";
+                heading = card is null ? $"<h3>{Texts.T("cards.r.newCharacter")}</h3>" : $"<h3>👤 {H(card.Name)}</h3>";
                 break;
             }
             case "thread":
             {
                 var thread = s.ItemId is int id ? (await repo.GetAllPlotThreadsAsync(bookId)).FirstOrDefault(t => t.Id == id) : null;
                 if (thread is not null) { saved = BookContentRender.Fields(thread); archived = thread.IsArchived; }
-                heading = thread is null ? "<h3>🧵 New plot thread</h3>" : $"<h3>🧵 {H(thread.Name)}</h3>";
+                heading = thread is null ? $"<h3>{Texts.T("cards.r.newThread")}</h3>" : $"<h3>🧵 {H(thread.Name)}</h3>";
                 break;
             }
             default:
@@ -420,18 +422,18 @@ public sealed partial class TelegramCardService
                 var target = chapter is null && s.SectionId is int sid ? await repo.GetSectionAsync(bookId, sid) : null;
                 var near = chapter is null && s.InsertNearChapterId is int nid ? await repo.GetChapterAsync(bookId, nid) : null;
                 heading = chapter is null
-                    ? "<h3>📚 New chapter</h3><p><i>" +
-                      (near is not null ? $"Inserted {(s.InsertBefore ? "before" : "after")} Chapter {near.Number}: {H(Clip(near.Title, 80))} — later chapters are renumbered."
-                       : target is null ? "Added after the last one, as a section of its own."
-                       : $"Added at the end of Section {target.Number}: {H(Clip(target.Title, 80))}.") +
+                    ? $"<h3>{Texts.T("cards.r.newChapter")}</h3><p><i>" +
+                      (near is not null ? Texts.T(s.InsertBefore ? "cards.r.insertedBefore" : "cards.r.insertedAfter", new { n = near.Number, title = H(Clip(near.Title, 80)) })
+                       : target is null ? Texts.T("cards.r.addedLast")
+                       : Texts.T("cards.r.addedInSection", new { n = target.Number, title = H(Clip(target.Title, 80)) })) +
                       "</i></p>"
-                    : $"<h3>📚 Chapter {chapter.Number}: {H(chapter.Title)}</h3><p>{chapter.Status}" +
-                      (string.IsNullOrWhiteSpace(chapter.Content) ? " · not written yet" : $" · {N(CountWords(chapter.Content))} words") +
+                    : $"<h3>{Texts.T("cards.r.chapterHeading", new { n = chapter.Number, title = H(chapter.Title) })}</h3><p>{chapter.Status}" +
+                      (string.IsNullOrWhiteSpace(chapter.Content) ? Texts.T("cards.r.notWrittenYet") : " · " + Texts.T("cards.r.words", new { count = CountWords(chapter.Content) })) +
                       await SectionLineAsync(ctx, chapter) + "</p>";
                 break;
             }
         }
-        if (archived) heading += "<p>🗄 <i>Archived</i></p>";
+        if (archived) heading += $"<p>{Texts.T("cards.r.archivedNote")}</p>";
 
         if (s.View == "full" && s.Focus is { } focus)
             return RenderFull(ctx, heading, fields.First(f => f.Key == focus).Label, s.Draft.GetValueOrDefault(focus, saved.GetValueOrDefault(focus, "")), "main");
@@ -443,25 +445,25 @@ public sealed partial class TelegramCardService
         if (chapter is not null && !archived)
         {
             var actions = new List<TgButton>();
-            if (!string.IsNullOrWhiteSpace(chapter.Content)) actions.Add(B(ctx, "📄 File", "file"));
+            if (!string.IsNullOrWhiteSpace(chapter.Content)) actions.Add(B(ctx, Texts.T("cards.r.file"), "file"));
             actions.Add(s.ConfirmWrite
-                ? B(ctx, "✍️ Write anyway", "write!", style: "danger")
-                : B(ctx, string.IsNullOrWhiteSpace(chapter.Content) ? "✍️ Write" : "✍️ Rewrite", "write"));
+                ? B(ctx, Texts.T("cards.r.writeAnyway"), "write!", style: "danger")
+                : B(ctx, string.IsNullOrWhiteSpace(chapter.Content) ? Texts.T("cards.r.write") : Texts.T("cards.r.rewrite"), "write"));
             rows.Add(actions);
             // The same runs as the web UI's chapter menu (ChapterRunService) — for written chapters, with Control.
             if (ctx.CanControl && !string.IsNullOrWhiteSpace(chapter.Content))
-                rows.Add([B(ctx, "🖋 Edit prose", "edit"), B(ctx, "🔍 Check", "check")]);
-            rows.Add([B(ctx, "➕ Insert before", "ins", "before"), B(ctx, "➕ Insert after", "ins", "after")]);
+                rows.Add([B(ctx, Texts.T("cards.r.editProse"), "edit"), B(ctx, Texts.T("cards.r.check"), "check")]);
+            rows.Add([B(ctx, Texts.T("cards.r.insertBefore"), "ins", "before"), B(ctx, Texts.T("cards.r.insertAfter"), "ins", "after")]);
             if (ctx.CanControl)
-                rows.Add([B(ctx, "⬆️ Move up", "mv", "up"), B(ctx, "⬇️ Move down", "mv", "down")]);
+                rows.Add([B(ctx, Texts.T("cards.r.moveUp"), "mv", "up"), B(ctx, Texts.T("cards.r.moveDown"), "mv", "down")]);
         }
         var last = new List<TgButton>();
         if (s.ItemId is not null)
         {
-            last.Add(B(ctx, "🕘 Versions", "view", "versions"));
-            if (ctx.CanControl) last.Add(archived ? B(ctx, "♻️ Bring back", "unarch") : B(ctx, "🗄 Archive", "arch"));
+            last.Add(B(ctx, Texts.T("cards.r.versionsButton"), "view", "versions"));
+            if (ctx.CanControl) last.Add(archived ? B(ctx, Texts.T("cards.r.bringBack"), "unarch") : B(ctx, Texts.T("cards.r.archive"), "arch"));
         }
-        last.Add(B(ctx, "⬅️ List", "nav", listKind));
+        last.Add(B(ctx, Texts.T("cards.r.list"), "nav", listKind));
         rows.Add(last);
         return (heading + text, rows);
     }
@@ -472,8 +474,8 @@ public sealed partial class TelegramCardService
         if (chapter.SectionId is not int sid || await repo.GetSectionAsync(ctx.Book!.Id, sid) is not { } section) return "";
         var siblings = (await repo.GetChaptersAsync(ctx.Book.Id)).Where(c => c.SectionId == sid).ToList();
         var part = siblings.Count > 1 && siblings.FindIndex(c => c.Id == chapter.Id) is var i and >= 0
-            ? $" (part {i + 1} of {siblings.Count})" : "";
-        return "<br>🧩 " + L(ctx, $"Section {section.Number}", "nav", $"section.{sid}") + part;
+            ? Texts.T("cards.r.partOf", new { i = i + 1, count = siblings.Count }) : "";
+        return "<br>🧩 " + L(ctx, Texts.T("cards.r.section", new { n = section.Number }), "nav", $"section.{sid}") + part;
     }
 
     // ── Sections ──────────────────────────────────────────────────────────────
@@ -486,9 +488,9 @@ public sealed partial class TelegramCardService
         var sections = (await repo.GetSectionsAsync(bookId, includeArchived: true)).Where(x => x.IsArchived == archived).ToList();
         var pages = Math.Max(1, (sections.Count + ListPage - 1) / ListPage);
         var page = Math.Clamp(ctx.State.Page, 0, pages - 1);
-        var sb = new StringBuilder($"<h3>🧩 Sections{(archived ? " · 🗄 archived" : "")}</h3><p><i>{H(Clip(ctx.Book.Title, 80))}</i></p>");
-        if (!archived) sb.Append("<p><i>The parts of the plan, in order; each has one chapter or several.</i></p>");
-        if (sections.Count == 0) sb.Append("<p><i>None.</i></p>");
+        var sb = new StringBuilder($"<h3>{Texts.T("cards.r.sectionsTitle")}{(archived ? Texts.T("cards.r.archivedTag") : "")}</h3><p><i>{H(Clip(ctx.Book.Title, 80))}</i></p>");
+        if (!archived) sb.Append($"<p><i>{Texts.T("cards.r.sectionsHint")}</i></p>");
+        if (sections.Count == 0) sb.Append($"<p><i>{Texts.T("cards.r.none")}</i></p>");
         else
         {
             sb.Append("<ul>");
@@ -496,17 +498,17 @@ public sealed partial class TelegramCardService
             {
                 var own = chapters.Where(c => c.SectionId == x.Id && c.IsArchived == archived).ToList();
                 var written = own.Count(c => !string.IsNullOrWhiteSpace(c.Content));
-                var label = archived ? $"(was {x.Number}) {x.Title}" : $"{x.Number}. {x.Title}";
+                var label = archived ? Texts.T("cards.r.wasNumber", new { n = x.Number, title = x.Title }) : $"{x.Number}. {x.Title}";
                 sb.Append("<li>").Append(L(ctx, Clip(label, 60), "nav", $"section.{x.Id}")).Append(" · <i>")
-                  .Append(own.Count == 1 ? "1 chapter" : $"{own.Count} chapters")
-                  .Append(written > 0 ? $", {written} written" : "").Append("</i></li>");
+                  .Append(Texts.T("cards.r.chapterCount", new { count = own.Count }))
+                  .Append(written > 0 ? Texts.T("cards.r.written", new { count = written }) : "").Append("</i></li>");
             }
             sb.Append("</ul>");
         }
         var last = new List<TgButton>();
-        if (!archived) last.Add(B(ctx, "➕ Add", "add", style: "primary"));
-        last.Add(archived ? B(ctx, "⬅️ Active", "view", "main") : B(ctx, "🗄 Archived", "view", "archived"));
-        last.Add(B(ctx, "⬅️ Book", "nav", "book"));
+        if (!archived) last.Add(B(ctx, Texts.T("cards.r.add2"), "add", style: "primary"));
+        last.Add(archived ? B(ctx, Texts.T("cards.r.active"), "view", "main") : B(ctx, Texts.T("cards.r.archived"), "view", "archived"));
+        last.Add(B(ctx, Texts.T("cards.r.book"), "nav", "book"));
         var rows = new List<IReadOnlyList<TgButton>> { Pager(ctx, page, pages), last };
         return (sb.ToString(), rows.Where(r => r.Count > 0).ToList());
     }
@@ -520,49 +522,49 @@ public sealed partial class TelegramCardService
         var s = ctx.State;
         var bookId = ctx.Book!.Id;
         var section = s.ItemId is int id ? await repo.GetSectionAsync(bookId, id) : null;
-        if (section is null) return ("<p>This section is gone.</p>", [[B(ctx, "⬅️ Sections", "nav", "sections")]]);
+        if (section is null) return ($"<p>{Texts.T("cards.r.sectionGone")}</p>", [[B(ctx, Texts.T("cards.r.backSections"), "nav", "sections")]]);
         var archived = section.IsArchived;
         var chapters = (await repo.GetChaptersAsync(bookId, includeArchived: true)).Where(c => c.SectionId == section.Id).ToList();
         var active = chapters.Where(c => !c.IsArchived).ToList();
         var saved = BookContentRender.Fields(section);
-        var heading = $"<h3>🧩 Section {section.Number}: {H(section.Title)}</h3>" +
-                      (archived ? "<p>🗄 <i>Archived</i></p>" : "") +
-                      (active.Count == 1 ? "<p><i>One chapter: the section's plan is the chapter's plan.</i></p>"
-                       : active.Count > 1 ? "<p><i>The overall plan; each chapter has its own detailed outline.</i></p>" : "");
+        var heading = $"<h3>{Texts.T("cards.r.sectionHeading", new { n = section.Number, title = H(section.Title) })}</h3>" +
+                      (archived ? $"<p>{Texts.T("cards.r.archivedNote")}</p>" : "") +
+                      (active.Count == 1 ? $"<p><i>{Texts.T("cards.r.oneChapter")}</i></p>"
+                       : active.Count > 1 ? $"<p><i>{Texts.T("cards.r.severalChapters")}</i></p>" : "");
         if (s.View == "full" && s.Focus is { } focus)
             return RenderFull(ctx, heading, CardFields.Section.First(f => f.Key == focus).Label, s.Draft.GetValueOrDefault(focus, saved.GetValueOrDefault(focus, "")), "main");
 
-        var list = new StringBuilder("<h4>📚 Chapters</h4><ul>");
+        var list = new StringBuilder($"<h4>{Texts.T("cards.r.chaptersList")}</h4><ul>");
         foreach (var c in chapters.Where(c => c.IsArchived == archived))
             list.Append("<li>").Append(L(ctx, Clip($"{c.Number}. {c.Title}", 60), "nav", $"chapter.{c.Id}")).Append(" · <i>")
-                .Append(string.IsNullOrWhiteSpace(c.Content) ? "not written" : $"{N(CountWords(c.Content))} words").Append("</i></li>");
+                .Append(string.IsNullOrWhiteSpace(c.Content) ? Texts.T("cards.r.notWritten") : Texts.T("cards.r.words", new { count = CountWords(c.Content) })).Append("</i></li>");
         list.Append("</ul>");
 
         var (text, clipped) = Fields(ctx, CardFields.Section, saved, canEdit: !archived);
         var rows = FieldButtons(ctx, CardFields.Section, clipped, canEdit: !archived);
         if (!archived)
         {
-            rows.Add([B(ctx, "➕ Chapter in this section", "addin")]);
+            rows.Add([B(ctx, Texts.T("cards.r.chapterInSection"), "addin")]);
             // ✍️ Write section (ChapterRunService: the book chat or Write Book's cycle) — only for a section of several
             // chapters, a one-chapter section is written from its chapter's card — and a check of each written chapter.
             var runs = new List<TgButton>();
             var interactive = ctx.Book!.Mode == BookMode.Interactive;
             if (active.Count > 1 && (interactive ? active.Any(c => string.IsNullOrWhiteSpace(c.Content)) : active.Any(c => c.Status != ChapterStatus.Done)))
-                runs.Add(s.ConfirmWrite ? B(ctx, "✍️ Write section anyway", "wsec!", style: "danger") : B(ctx, "✍️ Write section", "wsec"));
+                runs.Add(s.ConfirmWrite ? B(ctx, Texts.T("cards.r.writeSectionAnyway"), "wsec!", style: "danger") : B(ctx, Texts.T("cards.r.writeSection"), "wsec"));
             if (ctx.CanControl && active.Count > 1 && active.Any(c => ABook.Api.Services.ChapterRunService.IsCheckable(ctx.Book, c)))
-                runs.Add(B(ctx, "🔍 Check section", "csec"));
+                runs.Add(B(ctx, Texts.T("cards.r.checkSection"), "csec"));
             if (runs.Count > 0) rows.Add(runs);
             if (ctx.CanControl)
             {
-                var controls = new List<TgButton> { B(ctx, "⬆️ Move up", "mv", "up"), B(ctx, "⬇️ Move down", "mv", "down") };
+                var controls = new List<TgButton> { B(ctx, Texts.T("cards.r.moveUp"), "mv", "up"), B(ctx, Texts.T("cards.r.moveDown"), "mv", "down") };
                 rows.Add(controls);
                 if (active.Count > 0 && active.All(c => string.IsNullOrWhiteSpace(c.Content)))
-                    rows.Add([B(ctx, "⋔ Break down (planner decides)", "brk"), B(ctx, "⋔ into 2", "brk", 2), B(ctx, "3", "brk", 3)]);
+                    rows.Add([B(ctx, Texts.T("cards.r.breakDown"), "brk"), B(ctx, Texts.T("cards.r.into2"), "brk", 2), B(ctx, "3", "brk", 3)]);
             }
         }
         var last = new List<TgButton>();
-        if (ctx.CanControl) last.Add(archived ? B(ctx, "♻️ Bring back", "unarch") : B(ctx, "🗄 Archive", "arch"));
-        last.Add(B(ctx, "⬅️ Sections", "nav", "sections"));
+        if (ctx.CanControl) last.Add(archived ? B(ctx, Texts.T("cards.r.bringBack"), "unarch") : B(ctx, Texts.T("cards.r.archive"), "arch"));
+        last.Add(B(ctx, Texts.T("cards.r.backSections"), "nav", "sections"));
         rows.Add(last);
         return (heading + text + list, rows);
     }
@@ -584,9 +586,9 @@ public sealed partial class TelegramCardService
                         ["personality"] = v.Personality, ["backstory"] = v.Backstory, ["goalMotivation"] = v.GoalMotivation,
                         ["arc"] = v.Arc, ["firstAppearanceChapterNumber"] = v.FirstAppearanceChapterNumber?.ToString() ?? "", ["notes"] = v.Notes,
                     }, canEdit: false);
-                    return VersionView(ctx, heading, $"v{v.VersionNumber} · {v.CreatedAt:dd MMM HH:mm} · {v.CreatedBy}", vt);
+                    return VersionView(ctx, heading, $"v{v.VersionNumber} · {Date(v.CreatedAt)} · {v.CreatedBy}", vt);
                 }
-                return VersionList(ctx, heading, versions.Select(x => (x.Id, $"v{x.VersionNumber} · {x.CreatedAt:dd MMM HH:mm} · {x.CreatedBy}")).ToList());
+                return VersionList(ctx, heading, versions.Select(x => (x.Id, $"v{x.VersionNumber} · {Date(x.CreatedAt)} · {x.CreatedBy}")).ToList());
             }
             case "thread":
             {
@@ -599,22 +601,22 @@ public sealed partial class TelegramCardService
                         ["introducedChapterNumber"] = v.IntroducedChapterNumber?.ToString() ?? "",
                         ["resolvedChapterNumber"] = v.ResolvedChapterNumber?.ToString() ?? "",
                     }, canEdit: false);
-                    return VersionView(ctx, heading, $"v{v.VersionNumber} · {v.CreatedAt:dd MMM HH:mm} · {v.CreatedBy}", vt);
+                    return VersionView(ctx, heading, $"v{v.VersionNumber} · {Date(v.CreatedAt)} · {v.CreatedBy}", vt);
                 }
-                return VersionList(ctx, heading, versions.Select(x => (x.Id, $"v{x.VersionNumber} · {x.CreatedAt:dd MMM HH:mm} · {x.CreatedBy}")).ToList());
+                return VersionList(ctx, heading, versions.Select(x => (x.Id, $"v{x.VersionNumber} · {Date(x.CreatedAt)} · {x.CreatedBy}")).ToList());
             }
             default:
             {
                 var versions = (await repo.GetChapterVersionsAsync(itemId)).OrderByDescending(v => v.VersionNumber).ToList();
                 if (s.View == "version" && versions.FirstOrDefault(v => v.Id == s.VersionId) is { } v)
                 {
-                    var body = $"<p><b>Title:</b> {H(v.Title)}<br><b>Status:</b> {v.Status} · {N(CountWords(v.Content))} words</p>" +
-                               (v.Content.Length > 0 ? $"<details><summary><b>Beginning</b></summary><p>{Lines(Clip(v.Content, 1500))}</p></details>" : "") +
-                               (v.Outline.Length > 0 ? $"<details><summary><b>Outline</b></summary><p>{Lines(Clip(v.Outline, 3000))}</p></details>" : "");
-                    return VersionView(ctx, heading, $"v{v.VersionNumber} · {v.CreatedAt:dd MMM HH:mm} · {v.CreatedBy}{(v.IsActive ? " · current" : "")}", body);
+                    var body = $"<p><b>{Texts.T("cards.r.titleLabel")}</b> {H(v.Title)}<br><b>{Texts.T("cards.r.statusLabel")}</b> {v.Status} · {Texts.T("cards.r.words", new { count = CountWords(v.Content) })}</p>" +
+                               (v.Content.Length > 0 ? $"<details><summary><b>{Texts.T("cards.r.beginning")}</b></summary><p>{Lines(Clip(v.Content, 1500))}</p></details>" : "") +
+                               (v.Outline.Length > 0 ? $"<details><summary><b>{Texts.T("cards.r.outline")}</b></summary><p>{Lines(Clip(v.Outline, 3000))}</p></details>" : "");
+                    return VersionView(ctx, heading, $"v{v.VersionNumber} · {Date(v.CreatedAt)} · {v.CreatedBy}{(v.IsActive ? Texts.T("cards.r.current") : "")}", body);
                 }
                 return VersionList(ctx, heading, versions.Select(x => (x.Id,
-                    $"v{x.VersionNumber}{(x.IsActive ? " ●" : "")} · {x.CreatedAt:dd MMM HH:mm} · {x.CreatedBy} · {N(CountWords(x.Content))} w")).ToList());
+                    $"v{x.VersionNumber}{(x.IsActive ? " ●" : "")} · {Date(x.CreatedAt)} · {x.CreatedBy} · {Texts.T("cards.r.wordsShort", new { count = CountWords(x.Content) })}")).ToList());
             }
         }
     }
@@ -626,21 +628,21 @@ public sealed partial class TelegramCardService
         var all = (await repo.GetClarificationsAsync(ctx.Book!.Id)).OrderBy(c => c.IsOpen ? 0 : 1).ThenByDescending(c => c.Id).ToList();
         var pages = Math.Max(1, (all.Count + 5) / 6);
         var page = Math.Clamp(ctx.State.Page, 0, pages - 1);
-        var sb = new StringBuilder($"<h3>❓ Clarifications</h3><p><i>{H(Clip(ctx.Book.Title, 80))} — the agents follow these answers and notes.</i></p>");
-        if (all.Count == 0) sb.Append("<p><i>None yet.</i></p>");
+        var sb = new StringBuilder($"<h3>{Texts.T("cards.r.clarsTitle")}</h3><p><i>{Texts.T("cards.r.clarsHint", new { title = H(Clip(ctx.Book.Title, 80)) })}</i></p>");
+        if (all.Count == 0) sb.Append($"<p><i>{Texts.T("cards.r.noneYet")}</i></p>");
         var i = page * 6;
         foreach (var c in all.Skip(page * 6).Take(6))
         {
             i++;
             sb.Append(c.IsOpen ? "<details open>" : "<details>").Append("<summary><b>").Append(i).Append(". ").Append(H(Clip(c.Question, 200))).Append("</b>")
-              .Append(c.IsOpen ? " · <i>open</i>" : "").Append("</summary>");
+              .Append(c.IsOpen ? Texts.T("cards.r.open") : "").Append("</summary>");
             if (!c.IsOpen) sb.Append("<p>").Append(Lines(Clip(c.Answer, 2000))).Append("</p>");
-            sb.Append("<p>").Append(L(ctx, c.IsOpen ? "answer" : "change the answer", "ans", c.Id)).Append(" · ").Append(L(ctx, "archive", "skip", c.Id)).Append("</p></details>");
+            sb.Append("<p>").Append(L(ctx, c.IsOpen ? Texts.T("cards.r.answerLink") : Texts.T("cards.r.changeAnswer"), "ans", c.Id)).Append(" · ").Append(L(ctx, Texts.T("cards.r.archiveLink"), "skip", c.Id)).Append("</p></details>");
         }
         List<IReadOnlyList<TgButton>> rows =
         [
             Pager(ctx, page, pages),
-            new[] { B(ctx, "📝 Add a note", "note", style: "primary"), B(ctx, "⬅️ Book", "nav", "book") },
+            new[] { B(ctx, Texts.T("cards.r.addNote"), "note", style: "primary"), B(ctx, Texts.T("cards.r.book"), "nav", "book") },
         ];
         return (sb.ToString(), rows.Where(r => r.Count > 0).ToList());
     }

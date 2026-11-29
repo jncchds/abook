@@ -1,0 +1,18 @@
+{
+  "export": {
+    "chapter": "Розділ {n}",
+    "contents": "Зміст",
+    "setting": "Світ:",
+    "tone": "Тон:",
+    "theme": "Тема",
+    "size": "Розмір",
+    "smaller": "Зменшити шрифт",
+    "larger": "Збільшити шрифт",
+    "light": "Світла",
+    "dark": "Темна",
+    "contrast": "Контрастна",
+    "sepia": "Сепія",
+    "solarized": "Solarized",
+    "retro": "Ретро"
+  }
+}

@@ -50,7 +50,7 @@ public class AgentController : ControllerBase
         var denied = await this.RequireBookOwnershipAsync(bookId, _repo);
         if (denied is not null) return denied;
         if (await _repo.GetByIdAsync(bookId) is { Mode: BookMode.Interactive })
-            return Conflict(new { message = "This is an Interactive book: it is planned and written in the book chat. Switch its mode in Book Settings to use the automatic pipeline." });
+            return Conflict(new { message = Texts.T("api.interactiveOnlyChat") });
         var result = _runner.TryStart(bookId, role, null, action);
         return result == RunStartResult.Success ? Accepted() : Conflict(new { message = result.ToMessage() });
     }
@@ -85,7 +85,7 @@ public class AgentController : ControllerBase
     public Task<IActionResult> Continuity(int bookId, [FromQuery] int? chapterId = null, [FromQuery] int? sectionId = null)
     {
         if (chapterId is not null && sectionId is not null)
-            return Task.FromResult<IActionResult>(BadRequest(new { message = "Pass chapterId or sectionId, not both." }));
+            return Task.FromResult<IActionResult>(BadRequest(new { message = Texts.T("api.chapterOrSection") }));
         if (chapterId is int cid) return RunAsync(bookId, () => _runs.CheckChapterAsync(bookId, cid));
         if (sectionId is int sid) return RunAsync(bookId, () => _runs.CheckSectionAsync(bookId, sid));
         return StartAutonomousAsync(bookId, AgentRole.ContinuityChecker, (o, c) => o.StartContinuityCheckAsync(bookId, null, c));

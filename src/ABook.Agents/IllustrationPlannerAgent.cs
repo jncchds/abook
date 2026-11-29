@@ -49,7 +49,7 @@ public class IllustrationPlannerAgent : AgentBase
         if (stale.Count == 0) return;
 
         await Notifier.NotifyWorkflowProgressAsync(bookId,
-            $"Describing how {stale.Count} character{(stale.Count == 1 ? "" : "s")} look…", false, ct);
+            Texts.T("agents.illustrations.describing", new { count = stale.Count }), false, ct);
 
         var book = await Repo.GetByIdAsync(bookId) ?? throw new InvalidOperationException($"Book {bookId} not found.");
         var (client, config, messages) = await StartConversationAsync(book);
@@ -116,7 +116,7 @@ public class IllustrationPlannerAgent : AgentBase
             .Select(c => c.Name).ToList();
         if (missing.Count > 0)
             await ReportNoteAsync(bookId, null, AgentRole.IllustrationPlanner,
-                $"No visual description came back for: {string.Join(", ", missing)}. Plan again to retry.", ct);
+                Texts.T("agents.illustrations.noVisual", new { names = string.Join(", ", missing) }), ct);
     }
 
     /// <summary>
@@ -133,7 +133,7 @@ public class IllustrationPlannerAgent : AgentBase
         if (!force && !string.IsNullOrWhiteSpace(book.IllustrationStyle) && (book.IllustrationStyleSource ?? "") == brief)
             return;
 
-        await Notifier.NotifyWorkflowProgressAsync(bookId, "Writing the book's art direction…", false, ct);
+        await Notifier.NotifyWorkflowProgressAsync(bookId, Texts.T("agents.illustrations.artDirection"), false, ct);
         // Written from the brief, never from the art direction it replaces.
         var (client, llmConfig, messages) = await StartConversationAsync(book,
             styleOverride: brief.Length > 0 ? brief : Prompts.Current.VisualStyleUnset);
@@ -228,10 +228,10 @@ public class IllustrationPlannerAgent : AgentBase
         var chapter = EnsureNotArchived(await Repo.GetChapterAsync(bookId, chapterId)
             ?? throw new InvalidOperationException($"Chapter {chapterId} not found."));
         if (string.IsNullOrWhiteSpace(chapter.Content))
-            throw new InvalidOperationException($"Chapter {chapter.Number} has no text to illustrate yet.");
+            throw new InvalidOperationException(Texts.T("agents.illustrations.noText", new { n = chapter.Number }));
 
         await EnsureCharacterVisualsAsync(bookId, ct);
-        await Notifier.NotifyWorkflowProgressAsync(bookId, $"Planning illustrations for Chapter {chapter.Number}…", false, ct);
+        await Notifier.NotifyWorkflowProgressAsync(bookId, Texts.T("agents.illustrations.planningChapter", new { n = chapter.Number }), false, ct);
 
         var book = await Repo.GetByIdAsync(bookId) ?? throw new InvalidOperationException($"Book {bookId} not found.");
         var cards = (await Repo.GetCharacterCardsAsync(bookId)).ToList();
@@ -286,8 +286,7 @@ public class IllustrationPlannerAgent : AgentBase
         {
             if (persisted.Count > 0)
                 await ReportNoteAsync(bookId, chapterId, AgentRole.IllustrationPlanner,
-                    $"Planning Chapter {chapter.Number}'s illustrations was interrupted — kept the {persisted.Count} " +
-                    $"illustration{(persisted.Count == 1 ? "" : "s")} planned before it stopped.", CancellationToken.None);
+                    Texts.T("agents.illustrations.interrupted", new { n = chapter.Number, count = persisted.Count }), CancellationToken.None);
             Rethrow(failure);
         }
 
@@ -305,7 +304,7 @@ public class IllustrationPlannerAgent : AgentBase
     public async Task<Illustration> PlanCoverAsync(int bookId, CancellationToken ct)
     {
         await EnsureCharacterVisualsAsync(bookId, ct);
-        await Notifier.NotifyWorkflowProgressAsync(bookId, "Planning the cover…", false, ct);
+        await Notifier.NotifyWorkflowProgressAsync(bookId, Texts.T("agents.illustrations.planningCover"), false, ct);
 
         var book = await Repo.GetByIdAsync(bookId) ?? throw new InvalidOperationException($"Book {bookId} not found.");
         var bible = await Repo.GetStoryBibleAsync(bookId);
@@ -348,7 +347,7 @@ public class IllustrationPlannerAgent : AgentBase
         }
 
         await Notifier.NotifyIllustrationsUpdatedAsync(bookId, cover.Id, ct);
-        await Notifier.NotifyWorkflowProgressAsync(bookId, "Cover planned.", false, ct);
+        await Notifier.NotifyWorkflowProgressAsync(bookId, Texts.T("agents.illustrations.coverPlanned"), false, ct);
         return cover;
     }
 

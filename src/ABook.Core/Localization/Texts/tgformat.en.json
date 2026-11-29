@@ -1,0 +1,182 @@
+{
+  "tgfmt": {
+    "level": {
+      "Read": "read: status, notices and files",
+      "Participate": "participate: also answer questions, export, add notes, and write in the book chat and apply what it suggests",
+      "Control": "control: also start, continue and stop runs, rewind and disconnect"
+    },
+    "row": {
+      "book": "Book",
+      "chapters": "Chapters",
+      "status": "Status",
+      "step": "Step",
+      "written": "Written",
+      "questions": "Questions",
+      "tokens": "Tokens"
+    },
+    "interactive": "💬 Interactive",
+    "autonomous": "🤖 Autonomous",
+    "chaptersDone": "{done}/{total} chapters done",
+    "idle": "⚪️ Idle",
+    "state": {
+      "Running": "Running",
+      "WaitingForInput": "Waiting for answers",
+      "Done": "Finished",
+      "Failed": "Failed",
+      "Cancelled": "Stopped"
+    },
+    "chapter": "Chapter {n}",
+    "wordsSoFar": {
+      "one": "✍️ ~{count} word so far",
+      "other": "✍️ ~{count} words so far"
+    },
+    "toAnswer": "❓ {count} to answer — reply to the question messages",
+    "tokensInOut": "{in} in · {out} out",
+    "updated": "🕒 Updated {time}",
+    "stop": "⏹ Stop",
+    "startBook": "▶️ Start the book",
+    "planOnly": "🗂 Plan only",
+    "continue": "⏩ Continue",
+    "planRest": "▶️ Plan and write the rest",
+    "lockBible": "🔒 Lock bible & start writing",
+    "writeChapter": "✍️ Write Chapter {n}: {title}",
+    "refresh": "🔄 Refresh",
+    "export": "📦 Export",
+    "role": {
+      "Planner": "Planner",
+      "Writer": "Writer",
+      "Editor": "Editor",
+      "StoryBibleAgent": "Story Bible",
+      "CharactersAgent": "Characters",
+      "PlotThreadsAgent": "Plot threads",
+      "ChaptersAgent": "Chapter outlines",
+      "ContinuityChecker": "Checker",
+      "IllustrationPlanner": "Illustration planner",
+      "BookChat": "Book chat",
+      "Embedder": "Embedder",
+      "Illustrator": "Illustrator",
+      "ChapterSummarizer": "Summarizer",
+      "Rewind": "Rewind",
+      "SectionChat": "Section chat",
+      "WorkflowStep": "Workflow"
+    },
+    "rewindTitle": "⏪ Rewind the book to {moment}?",
+    "hiddenMessages": {
+      "one": "{count} chat message hidden",
+      "other": "{count} chat messages hidden"
+    },
+    "allChanges": "All changes ({count})",
+    "andMore": "… and {count} more",
+    "rewindFooter": "Each part gets the state it had then, as a new version — everything in between stays in its history. Later book-chat messages are hidden for good.",
+    "kind": {
+      "Restore": "restored",
+      "Archive": "archived",
+      "Recreate": "brought back"
+    },
+    "group": "{count} {what} {kind}",
+    "types": {
+      "Book": {
+        "one": "book fields",
+        "other": "book fields"
+      },
+      "Chapter": {
+        "one": "chapter",
+        "other": "chapters"
+      },
+      "Section": {
+        "one": "section",
+        "other": "sections"
+      },
+      "StoryBible": {
+        "one": "Story Bible",
+        "other": "Story Bible"
+      },
+      "CharacterCard": {
+        "one": "character",
+        "other": "characters"
+      },
+      "PlotThread": {
+        "one": "plot thread",
+        "other": "plot threads"
+      },
+      "Clarification": {
+        "one": "clarification",
+        "other": "clarifications"
+      },
+      "ChatProposal": {
+        "one": "chat suggestion",
+        "other": "chat suggestions"
+      }
+    },
+    "suggestedChanges": "🛠 Suggested changes",
+    "option": "option {g}",
+    "details": "details",
+    "typeLabel": {
+      "update_premise": "Premise",
+      "update_story_bible": "Story Bible",
+      "upsert_character": "Character",
+      "archive_character": "Character",
+      "upsert_plot_thread": "Plot thread",
+      "archive_plot_thread": "Plot thread",
+      "add_section": "New section",
+      "update_section_plan": "Section plan",
+      "move_section": "Move section",
+      "archive_section": "Remove section",
+      "add_chapter": "New chapter",
+      "update_chapter_outline": "Outline",
+      "archive_chapter": "Remove chapter",
+      "move_chapter": "Move chapter",
+      "write_chapter": "Write",
+      "write_section": "Write section",
+      "revise_chapter": "Revise",
+      "patch_chapter": "Edit passage",
+      "add_note": "Note",
+      "update_note": "Note",
+      "archive_note": "Remove note",
+      "set_part_requests": "Setting",
+      "check_outline": "Outline check",
+      "check_chapter": "Continuity check",
+      "summarize_chapter": "Summary",
+      "break_down_section": "Breakdown"
+    },
+    "status": {
+      "Pending": "Pending",
+      "Applying": "Applying",
+      "Applied": "Applied",
+      "Rejected": "Rejected",
+      "Superseded": "Superseded",
+      "Failed": "Failed",
+      "Undone": "Undone",
+      "Queued": "Queued",
+      "Running": "Running",
+      "Done": "Done"
+    },
+    "nOfTotal": "{n} of {total}",
+    "locksBible": "Applying this locks the premise and Story Bible.",
+    "conflict": "⚠️ Conflict with the book",
+    "changes": "Changes",
+    "noChanges": "No changes.",
+    "result": "Result:",
+    "open": "Open ↗",
+    "unchangedLines": {
+      "one": "{count} unchanged line",
+      "other": "{count} unchanged lines"
+    },
+    "chooseOption": "Choose option {g}",
+    "apply": "✅ Apply",
+    "reject": "✖️ Reject",
+    "startNow": "▶ Start now",
+    "cancel": "✖️ Cancel",
+    "runAgain": "↻ Run again",
+    "undo": "↩️ Undo",
+    "allChangesButton": "☰ All changes",
+    "undoN": "↩️ Undo {n}. {label}",
+    "startN": "▶ Start {n}. {label} now",
+    "runAgainN": "↻ Run {n}. {label} again",
+    "applyTicked": "✅ Apply ticked ({count})",
+    "rejectTicked": "✖️ Reject ticked",
+    "clear": "Clear",
+    "applyAll": "✅ Apply all ({count})",
+    "rejectAll": "✖️ Reject all"
+  }
+}

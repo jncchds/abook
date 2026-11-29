@@ -62,9 +62,9 @@ public static partial class TelegramFormat
 
     public static string LevelText(TelegramAccessLevel level) => level switch
     {
-        TelegramAccessLevel.Read => "read: status, notices and files",
-        TelegramAccessLevel.Participate => "participate: also answer questions, export, add notes, and write in the book chat and apply what it suggests",
-        _ => "control: also start, continue and stop runs, rewind and disconnect",
+        TelegramAccessLevel.Read => Texts.T("tgfmt.level.Read"),
+        TelegramAccessLevel.Participate => Texts.T("tgfmt.level.Participate"),
+        _ => Texts.T("tgfmt.level.Control"),
     };
 
     // ── Status card ───────────────────────────────────────────────────────────
@@ -89,37 +89,37 @@ public static partial class TelegramFormat
         var rows = new List<(string Key, string Value)>();
         var done = v.Chapters.Count(c => c.Status == ChapterStatus.Done);
         var total = Math.Max(v.Chapters.Count, v.Book.Mode == BookMode.Autonomous ? v.Book.TargetChapterCount : 0);
-        rows.Add(("Book", v.Book.Mode == BookMode.Interactive ? "💬 Interactive" : "🤖 Autonomous"));
-        if (total > 0) rows.Add(("Chapters", $"{done}/{total} chapters done {Bar(done, total)}"));
+        rows.Add((Texts.T("tgfmt.row.book"), v.Book.Mode == BookMode.Interactive ? Texts.T("tgfmt.interactive") : Texts.T("tgfmt.autonomous")));
+        if (total > 0) rows.Add((Texts.T("tgfmt.row.chapters"), $"{Texts.T("tgfmt.chaptersDone", new { done, total })} {Bar(done, total)}"));
 
         var run = v.Run;
         if (run is null)
-            rows.Add(("Status", "⚪️ Idle"));
+            rows.Add((Texts.T("tgfmt.row.status"), Texts.T("tgfmt.idle")));
         else
         {
             var chapter = run.ChapterId is int id ? v.Chapters.FirstOrDefault(c => c.Id == id) : null;
             var (icon, label) = run.State switch
             {
-                RunStates.Running => ("▶️", "Running"),
-                RunStates.WaitingForInput => ("⏸", "Waiting for answers"),
-                RunStates.Done => ("✅", "Finished"),
-                RunStates.Failed => ("❌", "Failed"),
-                RunStates.Cancelled => ("⏹", "Stopped"),
+                RunStates.Running => ("▶️", Texts.T("tgfmt.state.Running")),
+                RunStates.WaitingForInput => ("⏸", Texts.T("tgfmt.state.WaitingForInput")),
+                RunStates.Done => ("✅", Texts.T("tgfmt.state.Done")),
+                RunStates.Failed => ("❌", Texts.T("tgfmt.state.Failed")),
+                RunStates.Cancelled => ("⏹", Texts.T("tgfmt.state.Cancelled")),
                 _ => ("•", run.State),
             };
             var state = $"{icon} <b>{label}</b>";
             if (run.IsActive)
-                state += $" — {H(RoleName(run.Role))}{(chapter is not null ? $" · Chapter {chapter.Number}" : "")}";
-            rows.Add(("Status", state));
+                state += $" — {H(RoleName(run.Role))}{(chapter is not null ? " · " + Texts.T("tgfmt.chapter", new { n = chapter.Number }) : "")}";
+            rows.Add((Texts.T("tgfmt.row.status"), state));
             if (run.IsActive && !string.IsNullOrWhiteSpace(v.Step))
-                rows.Add(("Step", $"<i>{H(Clip(v.Step, 200))}</i>"));
+                rows.Add((Texts.T("tgfmt.row.step"), $"<i>{H(Clip(v.Step, 200))}</i>"));
             if (run.IsActive && v.LiveWords is int words and > 0)
-                rows.Add(("Written", $"✍️ ~{N(words)} words so far"));
+                rows.Add((Texts.T("tgfmt.row.written"), Texts.T("tgfmt.wordsSoFar", new { count = words })));
             if (run.State == RunStates.WaitingForInput && v.OpenClarifications > 0)
-                rows.Add(("Questions", $"❓ {v.OpenClarifications} to answer — reply to the question messages"));
+                rows.Add((Texts.T("tgfmt.row.questions"), Texts.T("tgfmt.toAnswer", new { count = v.OpenClarifications })));
         }
         if (v.PromptTokens + v.CompletionTokens > 0)
-            rows.Add(("Tokens", $"{N(v.PromptTokens)} in · {N(v.CompletionTokens)} out"));
+            rows.Add((Texts.T("tgfmt.row.tokens"), Texts.T("tgfmt.tokensInOut", new { @in = N(v.PromptTokens), @out = N(v.CompletionTokens) })));
 
         var sb = new StringBuilder();
         sb.Append("<h3>📖 ").Append(H(v.Book.Title)).Append("</h3><table compact>");
@@ -127,7 +127,8 @@ public static partial class TelegramFormat
             sb.Append("<tr><td><b>").Append(key).Append("</b></td><td>").Append(value).Append("</td></tr>");
         // To the minute, so a card that didn't change is not edited again just for the time.
         var now = DateTime.UtcNow;
-        sb.Append("</table><footer>🕒 Updated ").Append(TelegramRich.Time(new DateTime(now.Year, now.Month, now.Day, now.Hour, now.Minute, 0, DateTimeKind.Utc)))
+        sb.Append("</table><footer>")
+          .Append(Texts.T("tgfmt.updated", new { time = TelegramRich.Time(new DateTime(now.Year, now.Month, now.Day, now.Hour, now.Minute, 0, DateTimeKind.Utc)) }))
           .Append("</footer>");
         return sb.ToString();
     }
@@ -139,31 +140,31 @@ public static partial class TelegramFormat
         if (binding.Level == TelegramAccessLevel.Control && v.Book.Mode == BookMode.Autonomous)
         {
             if (v.Run is { IsActive: true })
-                rows.Add([new TgButton("⏹ Stop", Callback(b, "stop"), Style: "danger")]);
+                rows.Add([new TgButton(Texts.T("tgfmt.stop"), Callback(b, "stop"), Style: "danger")]);
             else if (v.Chapters.Count == 0)
-                rows.Add([new TgButton("▶️ Start the book", Callback(b, "start"), Style: "success"),
-                          new TgButton("🗂 Plan only", Callback(b, "plan"))]);
+                rows.Add([new TgButton(Texts.T("tgfmt.startBook"), Callback(b, "start"), Style: "success"),
+                          new TgButton(Texts.T("tgfmt.planOnly"), Callback(b, "plan"))]);
             else if (v.Chapters.Any(c => c.Status != ChapterStatus.Done))
-                rows.Add([new TgButton("⏩ Continue", Callback(b, "cont"), Style: "success")]);
+                rows.Add([new TgButton(Texts.T("tgfmt.continue"), Callback(b, "cont"), Style: "success")]);
             else if (v.Chapters.Count < v.Book.TargetChapterCount)
                 // Every chapter so far is done but the plan is short of the target: the workflow plans the rest.
-                rows.Add([new TgButton("▶️ Plan and write the rest", Callback(b, "start"), Style: "success")]);
+                rows.Add([new TgButton(Texts.T("tgfmt.planRest"), Callback(b, "start"), Style: "success")]);
         }
         else if (binding.Level == TelegramAccessLevel.Control && v.Run is { IsActive: true })
-            rows.Add([new TgButton("⏹ Stop", Callback(b, "stop"), Style: "danger")]);
+            rows.Add([new TgButton(Texts.T("tgfmt.stop"), Callback(b, "stop"), Style: "danger")]);
 
         // Interactive books, while idle: lock the foundation, then write the next chapter not written yet.
         if (binding.Level >= TelegramAccessLevel.Participate && v.Book.Mode == BookMode.Interactive && v.Run is not { IsActive: true })
         {
             if (v.Book.StoryBibleLockedAt is null)
-                rows.Add([new TgButton("🔒 Lock bible & start writing", Callback(b, "lock"))]);
+                rows.Add([new TgButton(Texts.T("tgfmt.lockBible"), Callback(b, "lock"))]);
             else if (NextUnwritten(v.Chapters) is { } next)
-                rows.Add([new TgButton(Clip($"✍️ Write Chapter {next.Number}: {next.Title}", 60), Callback(b, "wrch", next.Id), Style: "success")]);
+                rows.Add([new TgButton(Clip(Texts.T("tgfmt.writeChapter", new { n = next.Number, title = next.Title }), 60), Callback(b, "wrch", next.Id), Style: "success")]);
         }
 
-        var row = new List<TgButton> { new("🔄 Refresh", Callback(b, "refresh")) };
+        var row = new List<TgButton> { new(Texts.T("tgfmt.refresh"), Callback(b, "refresh")) };
         if (binding.Level >= TelegramAccessLevel.Participate)
-            row.Add(new TgButton("📦 Export", Callback(b, "export")));
+            row.Add(new TgButton(Texts.T("tgfmt.export"), Callback(b, "export")));
         rows.Add(row);
         return rows;
     }
@@ -183,17 +184,7 @@ public static partial class TelegramFormat
     public static string RoleName(string role) =>
         Enum.TryParse<AgentRole>(role, out var parsed) ? RoleName(parsed) : role;
 
-    public static string RoleName(AgentRole role) => role switch
-    {
-        AgentRole.StoryBibleAgent => "Story Bible",
-        AgentRole.CharactersAgent => "Characters",
-        AgentRole.PlotThreadsAgent => "Plot threads",
-        AgentRole.ChaptersAgent => "Chapter outlines",
-        AgentRole.ContinuityChecker => "Checker",
-        AgentRole.IllustrationPlanner => "Illustration planner",
-        AgentRole.BookChat => "Book chat",
-        _ => role.ToString(),
-    };
+    public static string RoleName(AgentRole role) => Texts.TOr($"tgfmt.role.{role}", role.ToString());
 
     // ── Callbacks ─────────────────────────────────────────────────────────────
 
@@ -219,52 +210,36 @@ public static partial class TelegramFormat
     public static long Micros(DateTime at) => (at.ToUniversalTime() - DateTime.UnixEpoch).Ticks / 10;
     public static DateTime FromMicros(long micros) => DateTime.SpecifyKind(DateTime.UnixEpoch.AddTicks(micros * 10), DateTimeKind.Utc);
 
-    public static string MomentText(DateTime at) => at.ToUniversalTime().ToString("d MMM HH:mm:ss", CultureInfo.InvariantCulture) + " UTC";
+    public static string MomentText(DateTime at) => at.ToUniversalTime().ToString("d MMM HH:mm:ss", Texts.Culture) + " UTC";
 
     /// <summary>The preview: a one-line summary, then every change in an expandable quote.</summary>
     public static string RewindPreview(ABook.Core.Interfaces.RewindPlan plan)
     {
         var sb = new StringBuilder();
-        sb.Append("<h3>⏪ Rewind the book to ").Append(MomentText(plan.At)).Append("?</h3>");
+        sb.Append("<h3>").Append(Texts.T("tgfmt.rewindTitle", new { moment = MomentText(plan.At) })).Append("</h3>");
         var parts = plan.Changes
             .GroupBy(c => (c.EntityType, c.Kind))
-            .Select(g => $"{g.Count()} {TypeWords(g.Key.EntityType, g.Count())} {KindWords(g.Key.Kind)}")
+            .Select(g => Texts.T("tgfmt.group", new { count = g.Count(), what = TypeWords(g.Key.EntityType, g.Count()), kind = KindWords(g.Key.Kind) }))
             .ToList();
-        if (plan.HiddenChatMessages > 0) parts.Add($"{plan.HiddenChatMessages} chat message(s) hidden");
+        if (plan.HiddenChatMessages > 0) parts.Add(Texts.T("tgfmt.hiddenMessages", new { count = plan.HiddenChatMessages }));
         sb.Append("<p>").Append(H(string.Join(" · ", parts))).Append("</p>");
 
         if (plan.Changes.Count > 0)
         {
-            sb.Append(plan.Changes.Count <= 8 ? "<details open>" : "<details>").Append("<summary>All changes (").Append(plan.Changes.Count).Append(")</summary><ul>");
+            sb.Append(plan.Changes.Count <= 8 ? "<details open>" : "<details>").Append("<summary>").Append(Texts.T("tgfmt.allChanges", new { count = plan.Changes.Count })).Append("</summary><ul>");
             foreach (var c in plan.Changes.Take(80))
                 sb.Append("<li><b>").Append(KindWords(c.Kind)).Append(":</b> ").Append(H(Clip(c.Label, 90)))
                   .Append(c.Fields.Count > 0 ? $" <i>({H(string.Join(", ", c.Fields.Take(6)))})</i>" : "").Append("</li>");
-            if (plan.Changes.Count > 80) sb.Append("<li>… and ").Append(plan.Changes.Count - 80).Append(" more</li>");
+            if (plan.Changes.Count > 80) sb.Append("<li>").Append(Texts.T("tgfmt.andMore", new { count = plan.Changes.Count - 80 })).Append("</li>");
             sb.Append("</ul></details>");
         }
-        sb.Append("<footer>Each part gets the state it had then, as a new version — everything in between stays in its history. " +
-                  "Later book-chat messages are hidden for good.</footer>");
+        sb.Append("<footer>").Append(Texts.T("tgfmt.rewindFooter")).Append("</footer>");
         return sb.ToString();
     }
 
-    private static string KindWords(ABook.Core.Interfaces.RewindChangeKind kind) => kind switch
-    {
-        ABook.Core.Interfaces.RewindChangeKind.Restore => "restored",
-        ABook.Core.Interfaces.RewindChangeKind.Archive => "archived",
-        _ => "brought back",
-    };
+    private static string KindWords(ABook.Core.Interfaces.RewindChangeKind kind) => Texts.T($"tgfmt.kind.{kind}");
 
-    private static string TypeWords(string type, int count) => (type, count == 1) switch
-    {
-        ("Book", _) => "book fields",
-        ("Chapter", true) => "chapter", ("Chapter", false) => "chapters",
-        ("StoryBible", _) => "Story Bible",
-        ("CharacterCard", true) => "character", ("CharacterCard", false) => "characters",
-        ("PlotThread", true) => "plot thread", ("PlotThread", false) => "plot threads",
-        ("Clarification", true) => "clarification", ("Clarification", false) => "clarifications",
-        ("ChatProposal", true) => "chat suggestion", ("ChatProposal", false) => "chat suggestions",
-        _ => type,
-    };
+    private static string TypeWords(string type, int count) => Texts.TOr($"tgfmt.types.{type}", type, new { count });
 
     // ── Book chat ─────────────────────────────────────────────────────────────
 
@@ -283,12 +258,12 @@ public static partial class TelegramFormat
 
     public static string ProposalsText(IReadOnlyList<ChatProposal> proposals)
     {
-        var sb = new StringBuilder("🛠 <b>Suggested changes</b>\n");
+        var sb = new StringBuilder($"<b>{Texts.T("tgfmt.suggestedChanges")}</b>\n");
         var i = 0;
         foreach (var p in proposals)
         {
             sb.Append(++i).Append(". ").Append(ProposalStatusIcon(p.Status)).Append(' ').Append(H(Clip(p.Label, 200)));
-            if (p.OptionGroup is { Length: > 0 } g) sb.Append(" <i>(option ").Append(H(g)).Append(")</i>");
+            if (p.OptionGroup is { Length: > 0 } g) sb.Append(" <i>(").Append(Texts.T("tgfmt.option", new { g = H(g) })).Append(")</i>");
             // Tapping the command posts the suggestion's full details as a separate message.
             sb.Append("  ").Append(DetailsCommandPrefix).Append(p.Id);
             if (p.Status is ChatProposalStatus.Failed && p.ResultNote is { Length: > 0 } note)
@@ -306,15 +281,15 @@ public static partial class TelegramFormat
     /// </summary>
     public static string ProposalsRich(int bindingId, IReadOnlyList<ChatProposal> proposals, string? footer)
     {
-        var sb = new StringBuilder("<h3>🛠 Suggested changes</h3>");
+        var sb = new StringBuilder($"<h3>{Texts.T("tgfmt.suggestedChanges")}</h3>");
         var i = 0;
         foreach (var p in proposals)
         {
             sb.Append("<p><b>").Append(++i).Append(".</b> ").Append(ProposalStatusIcon(p.Status)).Append(' ');
             sb.Append(p.Status is ChatProposalStatus.Rejected or ChatProposalStatus.Superseded or ChatProposalStatus.Undone
                 ? $"<s>{H(Clip(p.Label, 200))}</s>" : H(Clip(p.Label, 200)));
-            if (p.OptionGroup is { Length: > 0 } g) sb.Append(" <i>(option ").Append(H(g)).Append(")</i>");
-            sb.Append(" · ").Append(TelegramRich.Link("details", Callback(bindingId, "det", p.Id)));
+            if (p.OptionGroup is { Length: > 0 } g) sb.Append(" <i>(").Append(Texts.T("tgfmt.option", new { g = H(g) })).Append(")</i>");
+            sb.Append(" · ").Append(TelegramRich.Link(Texts.T("tgfmt.details"), Callback(bindingId, "det", p.Id)));
             if (p.Status is ChatProposalStatus.Failed or ChatProposalStatus.Queued && p.ResultNote is { Length: > 0 } note)
                 sb.Append("<br><i>").Append(H(Clip(note, 200))).Append("</i>");
             sb.Append("</p>");
@@ -324,20 +299,7 @@ public static partial class TelegramFormat
     }
 
     /// <summary>What the web UI calls each action type (the card's tag).</summary>
-    private static readonly Dictionary<string, string> TypeLabels = new()
-    {
-        ["update_premise"] = "Premise", ["update_story_bible"] = "Story Bible",
-        ["upsert_character"] = "Character", ["archive_character"] = "Character",
-        ["upsert_plot_thread"] = "Plot thread", ["archive_plot_thread"] = "Plot thread",
-        ["add_section"] = "New section", ["update_section_plan"] = "Section plan", ["move_section"] = "Move section", ["archive_section"] = "Remove section",
-        ["add_chapter"] = "New chapter", ["update_chapter_outline"] = "Outline", ["archive_chapter"] = "Remove chapter", ["move_chapter"] = "Move chapter",
-        ["write_chapter"] = "Write", ["write_section"] = "Write section", ["revise_chapter"] = "Revise", ["patch_chapter"] = "Edit passage", ["add_note"] = "Note",
-        ["update_note"] = "Note", ["archive_note"] = "Remove note", ["set_part_requests"] = "Setting",
-        ["check_outline"] = "Outline check", ["check_chapter"] = "Continuity check", ["summarize_chapter"] = "Summary",
-        ["break_down_section"] = "Breakdown",
-    };
-
-    public static string TypeLabel(string type) => TypeLabels.GetValueOrDefault(type, type.Replace('_', ' '));
+    public static string TypeLabel(string type) => Texts.TOr($"tgfmt.typeLabel.{type}", type.Replace('_', ' '));
 
     /// <summary>
     /// One suggestion in full, as the web UI's card shows it: its kind and status, the Writer's or Editor's instructions
@@ -349,33 +311,33 @@ public static partial class TelegramFormat
     {
         var step = ABook.Agents.BookChatActions.IsStep(p.Type);
         var longAction = p.Type is ABook.Agents.BookChatActions.WriteChapter or ABook.Agents.BookChatActions.ReviseChapter;
-        var status = step && p.Status == ChatProposalStatus.Applying ? "Running"
-            : step && p.Status == ChatProposalStatus.Applied ? "Done" : p.Status.ToString();
+        var status = Texts.TOr($"tgfmt.status.{(step && p.Status == ChatProposalStatus.Applying ? "Running"
+            : step && p.Status == ChatProposalStatus.Applied ? "Done" : p.Status.ToString())}", p.Status.ToString());
 
         var sb = new StringBuilder();
         sb.Append("<h3>🔍 ").Append(number).Append(". ").Append(H(Clip(p.Label, 300))).Append("</h3>");
         sb.Append("<p><b>").Append(H(TypeLabel(p.Type))).Append("</b> · ").Append(ProposalStatusIcon(p.Status)).Append(' ').Append(status);
-        if (p.OptionGroup is { Length: > 0 } g) sb.Append(" · option ").Append(H(g));
-        if (total is int count) sb.Append(" · ").Append(number).Append(" of ").Append(count);
+        if (p.OptionGroup is { Length: > 0 } g) sb.Append(" · ").Append(Texts.T("tgfmt.option", new { g = H(g) }));
+        if (total is int count) sb.Append(" · ").Append(Texts.T("tgfmt.nOfTotal", new { n = number, total = count }));
         sb.Append("</p>");
         if ((longAction || p.Type == ABook.Agents.BookChatActions.WriteSection) && PayloadInstructions(p) is { Length: > 0 } instructions)
             sb.Append("<blockquote>").Append(Lines(Clip(instructions, 4000))).Append("</blockquote>");
         if (p.Type is ABook.Agents.BookChatActions.WriteChapter or ABook.Agents.BookChatActions.WriteSection && !bibleLocked && IsOpen(p))
-            sb.Append("<p><i>Applying this locks the premise and Story Bible.</i></p>");
+            sb.Append("<p><i>").Append(Texts.T("tgfmt.locksBible")).Append("</i></p>");
         if (p.ConflictNote is { Length: > 0 } conflict)
-            sb.Append("<p><b>⚠️ Conflict with the book</b></p><blockquote>").Append(Lines(Clip(conflict, 1500))).Append("</blockquote>");
+            sb.Append("<p><b>").Append(Texts.T("tgfmt.conflict")).Append("</b></p><blockquote>").Append(Lines(Clip(conflict, 1500))).Append("</blockquote>");
 
         if (!longAction && (p.PreviewBefore.Length > 0 || p.PreviewAfter.Length > 0))
         {
             var diff = DiffRich(p.PreviewBefore, p.PreviewAfter, 12000);
             sb.Append(diff.Length > 0
-                ? $"<p><b>Changes</b></p><blockquote>{diff}</blockquote>"
-                : "<p><i>No changes.</i></p>");
+                ? $"<p><b>{Texts.T("tgfmt.changes")}</b></p><blockquote>{diff}</blockquote>"
+                : $"<p><i>{Texts.T("tgfmt.noChanges")}</i></p>");
         }
         if (p.ResultNote is { Length: > 0 } result)
-            sb.Append("<p><b>Result:</b> ").Append(H(Clip(result, 600))).Append("</p>");
+            sb.Append("<p><b>").Append(Texts.T("tgfmt.result")).Append("</b> ").Append(H(Clip(result, 600))).Append("</p>");
         if (p.Status == ChatProposalStatus.Applied && baseUrl is { Length: > 0 } && TargetPath(p.BookId, p.Target) is { } path)
-            sb.Append("<p><a href=\"").Append(H(baseUrl.TrimEnd('/') + path)).Append("\">Open ↗</a></p>");
+            sb.Append("<p><a href=\"").Append(H(baseUrl.TrimEnd('/') + path)).Append("\">").Append(Texts.T("tgfmt.open")).Append("</a></p>");
         return sb.ToString();
     }
 
@@ -432,7 +394,7 @@ public static partial class TelegramFormat
         void Flush()
         {
             if (skipped == 0) return;
-            sb.Append("⋯ ").Append(skipped).Append(skipped == 1 ? " unchanged line\n" : " unchanged lines\n");
+            sb.Append("⋯ ").Append(Texts.T("tgfmt.unchangedLines", new { count = skipped })).Append('\n');
             skipped = 0;
         }
         for (var i = 0; i < lines.Count; i++)
@@ -517,16 +479,16 @@ public static partial class TelegramFormat
     {
         if (IsOpen(p))
             return p.OptionGroup is { Length: > 0 } g
-                ? [new TgButton($"Choose option {g}", Callback(bindingId, "opt", p.Id), Style: "primary")]
-                : [new TgButton("✅ Apply", Callback(bindingId, "apply", p.Id), Style: "success"),
-                   new TgButton("✖️ Reject", Callback(bindingId, "reject", p.Id))];
+                ? [new TgButton(Texts.T("tgfmt.chooseOption", new { g }), Callback(bindingId, "opt", p.Id), Style: "primary")]
+                : [new TgButton(Texts.T("tgfmt.apply"), Callback(bindingId, "apply", p.Id), Style: "success"),
+                   new TgButton(Texts.T("tgfmt.reject"), Callback(bindingId, "reject", p.Id))];
         if (p.Status == ChatProposalStatus.Queued)
-            return [new TgButton("▶ Start now", Callback(bindingId, "apply", p.Id)),
-                    new TgButton("✖️ Cancel", Callback(bindingId, "reject", p.Id))];
+            return [new TgButton(Texts.T("tgfmt.startNow"), Callback(bindingId, "apply", p.Id)),
+                    new TgButton(Texts.T("tgfmt.cancel"), Callback(bindingId, "reject", p.Id))];
         if (p.Status == ChatProposalStatus.Applied && ABook.Agents.BookChatActions.IsStep(p.Type))
-            return [new TgButton("↻ Run again", Callback(bindingId, "apply", p.Id))];
+            return [new TgButton(Texts.T("tgfmt.runAgain"), Callback(bindingId, "apply", p.Id))];
         if (p.Status == ChatProposalStatus.Applied && ABook.Agents.BookChatActions.HasUndo(p.Type))
-            return [new TgButton("↩️ Undo", Callback(bindingId, "undo", p.Id))];
+            return [new TgButton(Texts.T("tgfmt.undo"), Callback(bindingId, "undo", p.Id))];
         return [];
     }
 
@@ -541,7 +503,7 @@ public static partial class TelegramFormat
         if (canAct && ProposalActionButtons(bindingId, proposals[index]) is { Count: > 0 } actions) rows.Add(actions);
         var nav = new List<TgButton>();
         if (index > 0) nav.Add(new TgButton($"‹ {index}", Callback(bindingId, "det", proposals[index - 1].Id)));
-        nav.Add(new TgButton("☰ All changes", Callback(bindingId, "list", chatMessageId)));
+        nav.Add(new TgButton(Texts.T("tgfmt.allChangesButton"), Callback(bindingId, "list", chatMessageId)));
         if (index < proposals.Count - 1) nav.Add(new TgButton($"{index + 2} ›", Callback(bindingId, "det", proposals[index + 1].Id)));
         rows.Add(nav);
         return rows;
@@ -560,9 +522,9 @@ public static partial class TelegramFormat
             if (p.OptionGroup is { Length: > 0 } group)
             {
                 if (IsOpen(p) && shownGroups.Add(group))
-                    rows.Add([new TgButton($"Choose option {group}", Callback(bindingId, "opt", p.Id), Style: "primary")]);
+                    rows.Add([new TgButton(Texts.T("tgfmt.chooseOption", new { g = group }), Callback(bindingId, "opt", p.Id), Style: "primary")]);
                 else if (p.Status == ChatProposalStatus.Applied)
-                    rows.Add([new TgButton($"↩️ Undo {n}. {Clip(p.Label, 30)}", Callback(bindingId, "undo", p.Id))]);
+                    rows.Add([new TgButton(Texts.T("tgfmt.undoN", new { n, label = Clip(p.Label, 30) }), Callback(bindingId, "undo", p.Id))]);
                 continue;
             }
             if (IsOpen(p))
@@ -573,27 +535,27 @@ public static partial class TelegramFormat
                 ]);
             else if (p.Status == ChatProposalStatus.Queued)
                 rows.Add([
-                    new TgButton($"▶ Start {n}. {Clip(p.Label, 26)} now", Callback(bindingId, "apply", p.Id)),
-                    new TgButton("✖️ Cancel", Callback(bindingId, "reject", p.Id)),
+                    new TgButton(Texts.T("tgfmt.startN", new { n, label = Clip(p.Label, 26) }), Callback(bindingId, "apply", p.Id)),
+                    new TgButton(Texts.T("tgfmt.cancel"), Callback(bindingId, "reject", p.Id)),
                 ]);
             else if (p.Status == ChatProposalStatus.Applied && ABook.Agents.BookChatActions.IsStep(p.Type))
-                rows.Add([new TgButton($"↻ Run {n}. {Clip(p.Label, 30)} again", Callback(bindingId, "apply", p.Id))]);
+                rows.Add([new TgButton(Texts.T("tgfmt.runAgainN", new { n, label = Clip(p.Label, 30) }), Callback(bindingId, "apply", p.Id))]);
             else if (p.Status == ChatProposalStatus.Applied && ABook.Agents.BookChatActions.HasUndo(p.Type))
-                rows.Add([new TgButton($"↩️ Undo {n}. {Clip(p.Label, 30)}", Callback(bindingId, "undo", p.Id))]);
+                rows.Add([new TgButton(Texts.T("tgfmt.undoN", new { n, label = Clip(p.Label, 30) }), Callback(bindingId, "undo", p.Id))]);
         }
 
         var tickable = proposals.Where(p => IsOpen(p) && p.OptionGroup is not { Length: > 0 }).ToList();
         var tickedOpen = tickable.Count(p => ticked.Contains(p.Id));
         if (tickedOpen > 0)
             rows.Add([
-                new TgButton($"✅ Apply ticked ({tickedOpen})", Callback(bindingId, "aptk", chatMessageId), Style: "success"),
-                new TgButton("✖️ Reject ticked", Callback(bindingId, "rjtk", chatMessageId)),
-                new TgButton("Clear", Callback(bindingId, "clrtk", chatMessageId)),
+                new TgButton(Texts.T("tgfmt.applyTicked", new { count = tickedOpen }), Callback(bindingId, "aptk", chatMessageId), Style: "success"),
+                new TgButton(Texts.T("tgfmt.rejectTicked"), Callback(bindingId, "rjtk", chatMessageId)),
+                new TgButton(Texts.T("tgfmt.clear"), Callback(bindingId, "clrtk", chatMessageId)),
             ]);
         else if (tickable.Count >= 2)
             rows.Add([
-                new TgButton($"✅ Apply all ({tickable.Count})", Callback(bindingId, "applyall", chatMessageId), Style: "primary"),
-                new TgButton("✖️ Reject all", Callback(bindingId, "rejall", chatMessageId)),
+                new TgButton(Texts.T("tgfmt.applyAll", new { count = tickable.Count }), Callback(bindingId, "applyall", chatMessageId), Style: "primary"),
+                new TgButton(Texts.T("tgfmt.rejectAll"), Callback(bindingId, "rejall", chatMessageId)),
             ]);
         return rows;
     }
@@ -609,10 +571,15 @@ public static partial class TelegramFormat
         var verb = m.Groups["verb"].Value.ToLowerInvariant();
         var numbers = System.Text.RegularExpressions.Regex.Matches(m.Groups["nums"].Value, "[0-9]+")
             .Select(x => int.Parse(x.Value, CultureInfo.InvariantCulture)).Distinct().ToList();
-        return numbers.Count == 0 ? null : (verb is "reject" or "✖️" or "✖" or "x", numbers);
+        return numbers.Count == 0 ? null : (RejectVerbs.Contains(verb), numbers);
     }
 
-    [System.Text.RegularExpressions.GeneratedRegex(@"^(?<verb>apply|accept|reject|✅|✖️|✖|x)?\s*(?<nums>[0-9]+(?:\s*(?:,|\s|and)\s*[0-9]+)*)\s*$",
+    /// <summary>The words for "reject" in the supported languages (and the ✖ marks).</summary>
+    private static readonly HashSet<string> RejectVerbs =
+        ["reject", "✖️", "✖", "x", "відхилити", "відхили", "отклонить", "отклони", "odrzuć", "odrzuc", "ablehnen"];
+
+    // "apply"/"reject" (and "and") in English, Ukrainian, Russian, Polish and German.
+    [System.Text.RegularExpressions.GeneratedRegex(@"^(?<verb>apply|accept|reject|застосувати|застосуй|прийняти|відхилити|відхили|применить|примени|принять|отклонить|отклони|zastosuj|akceptuj|odrzuć|odrzuc|anwenden|übernehmen|ablehnen|✅|✖️|✖|x)?\s*(?<nums>[0-9]+(?:\s*(?:,|\s|and|і|и|та|i|und)\s*[0-9]+)*)\s*$",
         System.Text.RegularExpressions.RegexOptions.IgnoreCase)]
     private static partial System.Text.RegularExpressions.Regex ProposalPick();
 

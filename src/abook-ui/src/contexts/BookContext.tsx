@@ -502,13 +502,13 @@ export function BookContextProvider({ bookId, children }: { bookId: number; chil
         )
         refreshMessages()
       }
-      if (step.includes('Phase 2/4')) {
+      if (/\b2\/4\b/.test(step)) {
         setStoryBibleStream('')
         getStoryBible(bookId).then(r => setStoryBible(r.data)).catch(() => {})
-      } else if (step.includes('Phase 3/4')) {
+      } else if (/\b3\/4\b/.test(step)) {
         setCharactersStream('')
         getCharacters(bookId, true).then(r => setCharacters(r.data)).catch(() => {})
-      } else if (step.includes('Phase 4/4')) {
+      } else if (/\b4\/4\b/.test(step)) {
         setPlotThreadsStream('')
         getPlotThreads(bookId, true).then(r => setPlotThreads(r.data)).catch(() => {})
       }

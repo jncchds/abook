@@ -363,7 +363,7 @@ public static partial class BookChatActions
 
         foreach (var (a, i) in raw.Select((a, i) => (a, i + 1)))
         {
-            if (actions.Count >= maxActions) { dropped.Add($"#{i} {a.Type}: more than {maxActions} changes in one reply."); continue; }
+            if (actions.Count >= maxActions) { dropped.Add(Texts.T("actions.tooMany", new { i, type = a.Type, max = maxActions })); continue; }
             var error = Check(a, i);
             if (error is not null) dropped.Add($"#{i} {(a.Label.Length > 0 ? a.Label : a.Type)}: {error}");
         }
@@ -371,9 +371,9 @@ public static partial class BookChatActions
 
         string? Check(RawChatAction a, int index)
         {
-            if (!All.Contains(a.Type)) return $"unknown action \"{a.Type}\".";
+            if (!All.Contains(a.Type)) return Texts.T("actions.unknown", new { type = a.Type });
             if (state.BibleLocked && FoundationOnly.Contains(a.Type))
-                return "the premise and Story Bible are locked now that writing has started.";
+                return Texts.T("actions.locked");
 
             var (changes, unknown) = Fields(a);
             if (a.Type is AddChapter or AddSection) PlanFromText(a, changes);
@@ -381,43 +381,42 @@ public static partial class BookChatActions
             NormalizedAction Make(ChatActionPayload p, string label, string? target, int? dependsOn = null) =>
                 new(p, a.Label.Length > 0 ? a.Label : label, target, dependsOn, group);
             string UnknownNote() =>
-                unknown.Count > 0 ? $" (ignored unknown field(s): {string.Join(", ", unknown)})"
-                : a.Changes.Count == 0 ? " (\"changes\" was empty)" : "";
+                unknown.Count > 0 ? Texts.T("actions.ignoredFields", new { fields = string.Join(", ", unknown) })
+                : a.Changes.Count == 0 ? Texts.T("actions.changesEmpty") : "";
 
             switch (a.Type)
             {
                 case UpdatePremise:
-                    if (a.Text is null) return "no new premise text.";
-                    actions.Add(Make(Payload(a.Type, text: a.Text), "Update the premise", BookContentService.PremiseTarget));
+                    if (a.Text is null) return Texts.T("actions.noPremise");
+                    actions.Add(Make(Payload(a.Type, text: a.Text), Texts.T("actions.updatePremise"), BookContentService.PremiseTarget));
                     return null;
 
                 case UpdateStoryBible:
-                    if (changes.Count == 0) return "no Story Bible fields to change." + UnknownNote();
-                    actions.Add(Make(Payload(a.Type, changes: changes), "Update the Story Bible", BookContentService.BibleTarget));
+                    if (changes.Count == 0) return Texts.T("actions.noBibleFields") + UnknownNote();
+                    actions.Add(Make(Payload(a.Type, changes: changes), Texts.T("actions.updateBible"), BookContentService.BibleTarget));
                     return null;
 
                 case UpsertCharacter or UpsertPlotThread:
                 {
-                    if (a.Name is null) return "no name.";
+                    if (a.Name is null) return Texts.T("actions.noName");
                     var isCharacter = a.Type == UpsertCharacter;
                     var known = (isCharacter ? characters : threads).TryGetValue(a.Name, out var existing);
                     var name = known ? existing! : a.Name;
-                    if (known && changes.Count == 0) return "nothing to change." + UnknownNote();
+                    if (known && changes.Count == 0) return Texts.T("actions.nothingToChange") + UnknownNote();
                     (isCharacter ? characters : threads).Add(name);
-                    var what = isCharacter ? "character" : "plot thread";
                     actions.Add(Make(Payload(a.Type, name: name, changes: changes),
-                        known ? $"Update {what} {name}" : $"Add {what} {name}",
+                        Texts.T(isCharacter ? (known ? "actions.updateCharacter" : "actions.addCharacter") : (known ? "actions.updateThread" : "actions.addThread"), new { name }),
                         isCharacter ? BookContentService.CharacterTarget(name) : BookContentService.ThreadTarget(name)));
                     return null;
                 }
 
                 case ArchiveCharacter or ArchivePlotThread:
                 {
-                    if (a.Name is null) return "no name.";
+                    if (a.Name is null) return Texts.T("actions.noName");
                     var isCharacter = a.Type == ArchiveCharacter;
                     if (!(isCharacter ? characters : threads).TryGetValue(a.Name, out var name))
-                        return $"there is no {(isCharacter ? "character" : "plot thread")} called {a.Name}.";
-                    actions.Add(Make(Payload(a.Type, name: name), $"Archive {(isCharacter ? "character" : "plot thread")} {name}",
+                        return Texts.T(isCharacter ? "actions.noCharacter" : "actions.noThread", new { name = a.Name });
+                    actions.Add(Make(Payload(a.Type, name: name), Texts.T(isCharacter ? "actions.archiveCharacter" : "actions.archiveThread", new { name }),
                         isCharacter ? BookContentService.CharacterTarget(name) : BookContentService.ThreadTarget(name)));
                     return null;
                 }
@@ -425,11 +424,11 @@ public static partial class BookChatActions
                 // At the end of Section N: a chapter number of its own only when that is the end of the book.
                 case AddChapter when a.Section is int sectionNumber:
                 {
-                    if (!changes.ContainsKey("title") && !changes.ContainsKey("outline")) return "no title or outline." + UnknownNote();
+                    if (!changes.ContainsKey("title") && !changes.ContainsKey("outline")) return Texts.T("actions.noTitleOutline") + UnknownNote();
                     if (addedSections.ContainsKey(sectionNumber))
-                        return $"Section {sectionNumber} is added in this same reply — give it its chapter count (\"chapters\") and break it down once it is applied.";
+                        return Texts.T("actions.sectionAddedSameReply", new { n = sectionNumber });
                     var section = sections.FirstOrDefault(s => s.Number == sectionNumber);
-                    if (section is null) return $"the book has no Section {sectionNumber}.";
+                    if (section is null) return Texts.T("actions.noSection", new { n = sectionNumber });
                     var title = changes.GetValueOrDefault("title", "").Trim();
                     var titlePart = title.Length > 0 ? $": {title}" : "";
                     if (section.Id == tailSectionId)
@@ -437,13 +436,13 @@ public static partial class BookChatActions
                         var number = lastNumber + added.Count + 1;
                         added[number] = actions.Count;
                         actions.Add(Make(Payload(a.Type, number: number, changes: changes) with { SectionId = section.Id, SectionNumber = sectionNumber },
-                            $"Add Chapter {number} to Section {sectionNumber}{titlePart}", null));
+                            Texts.T("actions.addChapterToSection", new { number, n = sectionNumber, title = titlePart }), null));
                         return null;
                     }
                     // Mid-book: later chapters move down, so it cannot be referred to by number in the same reply.
                     var lastOfSection = ChaptersOf(section).LastOrDefault();
                     actions.Add(Make(Payload(a.Type, number: (lastOfSection?.Number ?? 0) + 1, changes: changes) with { SectionId = section.Id, SectionNumber = sectionNumber },
-                        $"Add a chapter at the end of Section {sectionNumber}{titlePart}", null));
+                        Texts.T("actions.addChapterEndOfSection", new { n = sectionNumber, title = titlePart }), null));
                     return null;
                 }
 
@@ -452,19 +451,19 @@ public static partial class BookChatActions
                 {
                     // Inserted after chapter `anchor` (0 = at the start): later chapters move down. It cannot be
                     // referred to by number in the same reply — its Write card comes once it is applied.
-                    if (!changes.ContainsKey("title") && !changes.ContainsKey("outline")) return "no title or outline." + UnknownNote();
+                    if (!changes.ContainsKey("title") && !changes.ContainsKey("outline")) return Texts.T("actions.noTitleOutline") + UnknownNote();
                     var after = anchor == 0 ? null : chapters.FirstOrDefault(c => c.Number == anchor);
-                    if (anchor != 0 && after is null) return $"the book has no Chapter {anchor} to insert after.";
+                    if (anchor != 0 && after is null) return Texts.T("actions.noChapterToInsertAfter", new { n = anchor });
                     var title = changes.GetValueOrDefault("title", "").Trim();
                     actions.Add(Make(Payload(a.Type, number: anchor + 1, changes: changes) with { AfterChapterId = after?.Id, AtStart = after is null },
-                        (anchor == 0 ? "Insert a chapter at the start" : $"Insert a chapter after Chapter {anchor}") + (title.Length > 0 ? $": {title}" : ""),
+                        (anchor == 0 ? Texts.T("actions.insertChapterStart") : Texts.T("actions.insertChapterAfter", new { n = anchor })) + (title.Length > 0 ? $": {title}" : ""),
                         null));
                     return null;
                 }
 
                 case AddChapter:
                 {
-                    if (!changes.ContainsKey("title") && !changes.ContainsKey("outline")) return "no title or outline." + UnknownNote();
+                    if (!changes.ContainsKey("title") && !changes.ContainsKey("outline")) return Texts.T("actions.noTitleOutline") + UnknownNote();
                     var number = lastNumber + added.Count + 1;
                     added[number] = actions.Count;
                     // It goes in a section of its own at the end.
@@ -478,19 +477,19 @@ public static partial class BookChatActions
 
                 case AddSection:
                 {
-                    if (!changes.ContainsKey("title") && !changes.ContainsKey("outline")) return "no title or outline (the section's plan)." + UnknownNote();
+                    if (!changes.ContainsKey("title") && !changes.ContainsKey("outline")) return Texts.T("actions.noTitleOutlinePlan") + UnknownNote();
                     if (PlannedError(changes, 1) is { } error) return error;
                     var title = changes.GetValueOrDefault("title", "").Trim();
                     var planned = BookContentRender.Number(changes.GetValueOrDefault(BookContentRender.PlannedChaptersField)) ?? 1;
-                    var detail = (planned > 1 ? $" ({planned} chapters)" : "") + (title.Length > 0 ? $": {title}" : "");
+                    var detail = (planned > 1 ? Texts.T("actions.plannedChapters", new { count = planned }) : "") + (title.Length > 0 ? $": {title}" : "");
                     if (a.Section is int anchor && anchor >= 0 && anchor < lastSection)
                     {
                         // Inserted after Section `anchor` (0 = at the start); like an inserted chapter, it cannot be
                         // referred to by number in the same reply.
                         var after = anchor == 0 ? null : sections.FirstOrDefault(s => s.Number == anchor);
-                        if (anchor != 0 && after is null) return $"the book has no Section {anchor} to insert after.";
+                        if (anchor != 0 && after is null) return Texts.T("actions.noSectionToInsertAfter", new { n = anchor });
                         actions.Add(Make(Payload(a.Type, changes: changes) with { SectionNumber = anchor + 1, AfterSectionId = after?.Id, AtStart = after is null },
-                            (anchor == 0 ? "Insert a section at the start" : $"Insert a section after Section {anchor}") + detail, null));
+                            (anchor == 0 ? Texts.T("actions.insertSectionStart") : Texts.T("actions.insertSectionAfter", new { n = anchor })) + detail, null));
                         return null;
                     }
                     var number = lastSection + appendedSections + 1;
@@ -506,7 +505,7 @@ public static partial class BookChatActions
 
                 case UpdateSectionPlan or MoveSection or ArchiveSection or WriteSection or BreakDownSection:
                 {
-                    if (a.Section is not int number) return "no section number (\"section\").";
+                    if (a.Section is not int number) return Texts.T("actions.noSectionNumber");
                     var section = sections.FirstOrDefault(s => s.Number == number);
                     if (section is null)
                     {
@@ -518,8 +517,8 @@ public static partial class BookChatActions
                             return null;
                         }
                         return addedSections.ContainsKey(number)
-                            ? $"Section {number} is added in this same reply — put its plan in add_section."
-                            : $"the book has no Section {number}.";
+                            ? Texts.T("actions.sectionPlanSameReply", new { n = number })
+                            : Texts.T("actions.noSection", new { n = number });
                     }
                     var own = ChaptersOf(section);
                     var written = own.Where(Written).ToList();
@@ -529,47 +528,46 @@ public static partial class BookChatActions
                     switch (a.Type)
                     {
                         case UpdateSectionPlan:
-                            if (changes.Count == 0) return "no plan fields to change." + UnknownNote();
+                            if (changes.Count == 0) return Texts.T("actions.noPlanFields") + UnknownNote();
                             if (PlannedError(changes, 1) is { } planError) return planError;
-                            actions.Add(Make(SectionPayload(changes), $"Update the plan of Section {number}", target));
+                            actions.Add(Make(SectionPayload(changes), Texts.T("actions.updateSectionPlan", new { n = number }), target));
                             return null;
                         case MoveSection:
                         {
-                            if (written.Count > 0) return $"Section {number} has written chapters — only sections with nothing written can be moved.";
+                            if (written.Count > 0) return Texts.T("actions.sectionWrittenMove", new { n = number });
                             var afterText = changes.GetValueOrDefault("after")?.Trim();
                             if (BookContentRender.Number(afterText) is null && afterText != "0")
-                                return "no \"after\" section number (0 = to the start)." + UnknownNote();
+                                return Texts.T("actions.noAfterSection") + UnknownNote();
                             var to = BookContentRender.Number(afterText) ?? 0;
                             var afterSection = to == 0 ? null : sections.FirstOrDefault(s => s.Number == to);
-                            if (to != 0 && afterSection is null) return $"the book has no Section {to} to move it after.";
-                            if (to == number || to == number - 1) return $"Section {number} is already there.";
+                            if (to != 0 && afterSection is null) return Texts.T("actions.noSectionToMoveAfter", new { n = to });
+                            if (to == number || to == number - 1) return Texts.T("actions.sectionAlreadyThere", new { n = number });
                             actions.Add(Make(SectionPayload() with { AfterSectionId = afterSection?.Id, AtStart = afterSection is null },
-                                to == 0 ? $"Move Section {number} to the start" : $"Move Section {number} after Section {to}", target));
+                                to == 0 ? Texts.T("actions.moveSectionStart", new { n = number }) : Texts.T("actions.moveSectionAfter", new { n = number, to }), target));
                             return null;
                         }
                         case ArchiveSection:
-                            if (written.Count > 0) return $"Section {number} has written chapters — only sections with nothing written can be removed.";
+                            if (written.Count > 0) return Texts.T("actions.sectionWrittenRemove", new { n = number });
                             actions.Add(Make(SectionPayload(),
                                 $"Remove Section {number}: {section.Title}" + (own.Count > 1 ? $" ({own.Count} chapters)" : ""), target));
                             return null;
                         case WriteSection:
                         {
                             var unwritten = own.Where(c => !Written(c)).ToList();
-                            if (unwritten.Count == 0) return $"every chapter of Section {number} is written — revise them instead.";
+                            if (unwritten.Count == 0) return Texts.T("actions.sectionAllWritten", new { n = number });
                             if (own.Count == 1 && section.PlannedChapters > 1)
-                                return $"Section {number} is planned for {section.PlannedChapters} chapters but has one — break it down first " +
-                                       "(break_down_section), or plan it for 1 chapter (update_section_plan with \"chapters\" = 1).";
+                                return Texts.T("actions.sectionNeedsBreakdown", new { n = number, count = section.PlannedChapters });
                             var list = string.Join("\n", unwritten.Select(c => $"Chapter {c.Number}: {c.Title}"));
                             actions.Add(Make(SectionPayload() with { Instructions = a.Instructions, Text = list },
                                 unwritten.Count == 1
-                                    ? $"Write Section {number} (Chapter {unwritten[0].Number})"
-                                    : $"Write Section {number}: Chapters {string.Join(", ", unwritten.Select(c => c.Number))}, one at a time",
+                                    ? Texts.T("actions.writeSectionOne", new { n = number, chapter = unwritten[0].Number })
+                                    : Texts.T("actions.writeSectionMany", new { n = number, chapters = string.Join(", ", unwritten.Select(c => c.Number)) }),
                                 null));
                             return null;
                         }
                         default: // BreakDownSection — a step: no target
                             if (written.Count > 0)
-                                return $"Section {number} has written chapters — it can no longer be broken down (split a chapter instead).";
+                                return Texts.T("actions.sectionNoBreakdown", new { n = number });
                             if (PlannedError(changes, 2) is { } countError) return countError;
                             if (!changes.ContainsKey(BookContentRender.PlannedChaptersField) && section.PlannedChapters > 1)
                                 changes[BookContentRender.PlannedChaptersField] = Math.Min(section.PlannedChapters, MaxSectionChapters).ToString();
@@ -581,91 +579,91 @@ public static partial class BookChatActions
                 case UpdateChapterOutline or ArchiveChapter or MoveChapter or WriteChapter or ReviseChapter or PatchChapter
                     or CheckOutline or CheckChapter or SummarizeChapter:
                 {
-                    if (a.Chapter is not int number) return "no chapter number.";
+                    if (a.Chapter is not int number) return Texts.T("actions.noChapterNumber");
                     var chapter = chapters.FirstOrDefault(c => c.Number == number);
                     if (chapter is null)
                     {
                         if (added.TryGetValue(number, out var addIndex) && a.Type is WriteChapter or CheckOutline)
                         {
                             actions.Add(Make(Payload(a.Type, number: number, instructions: a.Instructions),
-                                a.Type == WriteChapter ? $"Write Chapter {number}" : $"Check the outline of Chapter {number}",
+                                a.Type == WriteChapter ? Texts.T("actions.writeChapter", new { n = number }) : Texts.T("actions.checkOutline", new { n = number }),
                                 null, addIndex));
                             return null;
                         }
                         return added.ContainsKey(number)
-                            ? $"Chapter {number} is added in this same reply — put its outline in add_chapter."
-                            : $"the book has no Chapter {number}.";
+                            ? Texts.T("actions.chapterOutlineSameReply", new { n = number })
+                            : Texts.T("actions.noChapter", new { n = number });
                     }
                     var hasProse = chapter.Content.Trim().Length > 0;
                     switch (a.Type)
                     {
                         case UpdateChapterOutline:
-                            if (changes.Count == 0) return "no outline fields to change." + UnknownNote();
+                            if (changes.Count == 0) return Texts.T("actions.noOutlineFields") + UnknownNote();
                             actions.Add(Make(Payload(a.Type, chapter.Id, number, changes: changes),
-                                $"Update the outline of Chapter {number}", BookContentService.ChapterTarget(chapter.Id)));
+                                Texts.T("actions.updateOutline", new { n = number }), BookContentService.ChapterTarget(chapter.Id)));
                             return null;
                         case ArchiveChapter:
                             if (hasProse && (number != lastNumber || added.Count > 0))
-                                return $"Chapter {number} is written — of the written chapters only the last one (Chapter {lastNumber}) can be removed.";
+                                return Texts.T("actions.onlyLastRemovable", new { n = number, last = lastNumber });
                             actions.Add(Make(Payload(a.Type, chapter.Id, number),
                                 $"Remove Chapter {number}: {chapter.Title}", BookContentService.ChapterTarget(chapter.Id)));
                             return null;
                         case MoveChapter:
                         {
-                            if (hasProse) return $"Chapter {number} is written — only chapters not written yet can be moved.";
+                            if (hasProse) return Texts.T("actions.chapterWrittenMove", new { n = number });
                             var afterText = changes.GetValueOrDefault("after")?.Trim();
                             if (BookContentRender.Number(afterText) is null && afterText != "0")
-                                return "no \"after\" chapter number (0 = to the start)." + UnknownNote();
+                                return Texts.T("actions.noAfterChapter") + UnknownNote();
                             var target = BookContentRender.Number(afterText) ?? 0;
                             var afterChapter = target == 0 ? null : chapters.FirstOrDefault(c => c.Number == target);
-                            if (target != 0 && afterChapter is null) return $"the book has no Chapter {target} to move it after.";
-                            if (target == number || target == number - 1) return $"Chapter {number} is already there.";
+                            if (target != 0 && afterChapter is null) return Texts.T("actions.noChapterToMoveAfter", new { n = target });
+                            if (target == number || target == number - 1) return Texts.T("actions.chapterAlreadyThere", new { n = number });
                             actions.Add(Make(Payload(a.Type, chapter.Id, number) with { AfterChapterId = afterChapter?.Id, AtStart = afterChapter is null },
-                                target == 0 ? $"Move Chapter {number} to the start" : $"Move Chapter {number} after Chapter {target}",
+                                target == 0 ? Texts.T("actions.moveChapterStart", new { n = number }) : Texts.T("actions.moveChapterAfter", new { n = number, to = target }),
                                 BookContentService.ChapterTarget(chapter.Id)));
                             return null;
                         }
                         case WriteChapter:
                             actions.Add(Make(Payload(a.Type, chapter.Id, number, instructions: a.Instructions),
-                                hasProse ? $"Rewrite Chapter {number} from its outline" : $"Write Chapter {number}",
+                                hasProse ? Texts.T("actions.rewriteChapter", new { n = number }) : Texts.T("actions.writeChapter", new { n = number }),
                                 BookContentService.ProseTarget(chapter.Id)));
                             return null;
                         case ReviseChapter:
-                            if (!hasProse) return $"Chapter {number} is not written yet — write it first.";
-                            if (a.Instructions is null) return "no instructions for the revision.";
+                            if (!hasProse) return Texts.T("actions.notWrittenFirst", new { n = number });
+                            if (a.Instructions is null) return Texts.T("actions.noInstructions");
                             actions.Add(Make(Payload(a.Type, chapter.Id, number, instructions: a.Instructions),
                                 $"Revise Chapter {number}", BookContentService.ProseTarget(chapter.Id)));
                             return null;
                         // Steps have no target: they change nothing, so they never supersede or block a change.
                         case CheckOutline:
-                            if (chapter.Outline.Trim().Length == 0) return $"Chapter {number} has no outline to check.";
+                            if (chapter.Outline.Trim().Length == 0) return Texts.T("actions.noOutline", new { n = number });
                             actions.Add(Make(Payload(a.Type, chapter.Id, number),
-                                $"Check the outline of Chapter {number}", null));
+                                Texts.T("actions.checkOutline", new { n = number }), null));
                             return null;
                         case CheckChapter:
-                            if (!hasProse) return $"Chapter {number} is not written yet — check its outline instead.";
+                            if (!hasProse) return Texts.T("actions.notWrittenCheckOutline", new { n = number });
                             actions.Add(Make(Payload(a.Type, chapter.Id, number),
-                                $"Run the continuity check on Chapter {number}", null));
+                                Texts.T("actions.runCheck", new { n = number }), null));
                             return null;
                         case SummarizeChapter:
-                            if (!hasProse) return $"Chapter {number} is not written yet.";
+                            if (!hasProse) return Texts.T("actions.notWritten", new { n = number });
                             actions.Add(Make(Payload(a.Type, chapter.Id, number),
                                 $"Re-summarize Chapter {number}", null));
                             return null;
                         default: // PatchChapter
-                            if (!hasProse) return $"Chapter {number} is not written yet.";
-                            if (a.OriginalText is null) return "no text to replace.";
+                            if (!hasProse) return Texts.T("actions.notWritten", new { n = number });
+                            if (a.OriginalText is null) return Texts.T("actions.noTextToReplace");
                             var match = EditorAgent.FindPatchLocation(chapter.Content,
                                 new CheckerIssue("continuity", "", "", a.OriginalText, a.ReplacementText ?? "", null));
-                            if (match.Offset < 0) return $"the text to replace was not found in Chapter {number} ({match.Reason}).";
+                            if (match.Offset < 0) return Texts.T("actions.textNotFound", new { n = number, reason = match.Reason });
                             actions.Add(Make(Payload(a.Type, chapter.Id, number, originalText: a.OriginalText, replacementText: a.ReplacementText ?? ""),
-                                $"Edit a passage of Chapter {number}", BookContentService.ProseTarget(chapter.Id)));
+                                Texts.T("actions.editPassage", new { n = number }), BookContentService.ProseTarget(chapter.Id)));
                             return null;
                     }
                 }
 
                 case AddNote:
-                    if ((a.Text ?? a.Instructions) is not string note) return "no note text.";
+                    if ((a.Text ?? a.Instructions) is not string note) return Texts.T("actions.noNoteText");
                     actions.Add(Make(Payload(a.Type, text: note), "Note a decision", BookContentService.NoteTarget));
                     return null;
 
@@ -674,30 +672,30 @@ public static partial class BookChatActions
                     var notes = state.Notes ?? [];
                     var reference = a.Name ?? a.Chapter?.ToString();
                     var number = reference is null ? null : BookContentRender.Number(reference.TrimStart('N', 'n', '[').TrimEnd(']'));
-                    if (number is null) return "no note number (\"name\": \"N2\").";
+                    if (number is null) return Texts.T("actions.noNoteNumber");
                     var target = notes.FirstOrDefault(n => n.Number == number);
-                    if (target is null) return $"there is no note N{number}.";
+                    if (target is null) return Texts.T("actions.noNote", new { n = number });
                     if (a.Type == ArchiveNote)
                     {
-                        actions.Add(Make(Payload(a.Type, name: $"N{number}"), $"Archive note N{number}", BookContentService.NoteIdTarget(target.Id)));
+                        actions.Add(Make(Payload(a.Type, name: $"N{number}"), Texts.T("actions.archiveNote", new { n = number }), BookContentService.NoteIdTarget(target.Id)));
                         return null;
                     }
-                    if ((a.Text ?? a.Instructions) is not string text) return "no new note text.";
-                    if (text.Trim() == target.Text.Trim()) return $"note N{number} already says that.";
-                    actions.Add(Make(Payload(a.Type, name: $"N{number}", text: text), $"Update note N{number}", BookContentService.NoteIdTarget(target.Id)));
+                    if ((a.Text ?? a.Instructions) is not string text) return Texts.T("actions.noNewNoteText");
+                    if (text.Trim() == target.Text.Trim()) return Texts.T("actions.noteSame", new { n = number });
+                    actions.Add(Make(Payload(a.Type, name: $"N{number}", text: text), Texts.T("actions.updateNote", new { n = number }), BookContentService.NoteIdTarget(target.Id)));
                     return null;
                 }
 
                 case SetPartRequests:
                 {
-                    if (OnOff(a.Text ?? a.Instructions) is not bool on) return "\"text\" must be \"on\" or \"off\".";
+                    if (OnOff(a.Text ?? a.Instructions) is not bool on) return Texts.T("actions.onOff");
                     actions.Add(Make(Payload(a.Type, text: on ? "on" : "off"),
-                        on ? "Let the chat read the parts of the book it needs before answering" : "Stop the chat asking for parts of the book",
+                        on ? Texts.T("actions.partRequestsOn") : Texts.T("actions.partRequestsOff"),
                         BookContentService.PartRequestsTarget));
                     return null;
                 }
             }
-            return $"unknown action \"{a.Type}\".";
+            return Texts.T("actions.unknown", new { type = a.Type });
         }
 
         (Dictionary<string, string> Known, List<string> Unknown) Fields(RawChatAction a)
@@ -748,16 +746,16 @@ public static partial class BookChatActions
             changes[BookContentRender.PlannedChaptersField] = n.ToString();
             return null;
         }
-        return $"\"chapters\" must be a number from {min} to {MaxSectionChapters} (it was \"{Clip(value, 30)}\")" +
-               (n > MaxSectionChapters ? " — a part of the story that needs more chapters is split into several sections." : ".");
+        return Texts.T("actions.chaptersRange", new { min, max = MaxSectionChapters, value = Clip(value, 30) }) +
+               (n > MaxSectionChapters ? Texts.T("actions.chaptersSplit") : ".");
     }
 
     private static string Clip(string s, int max) => s.Length <= max ? s.Trim() : s[..max].Trim() + "…";
 
     private static string BreakDownLabel(int section, IReadOnlyDictionary<string, string> changes) =>
         changes.TryGetValue(BookContentRender.PlannedChaptersField, out var n)
-            ? $"Break Section {section} down into {n} chapters"
-            : $"Break Section {section} down into chapters";
+            ? Texts.T("actions.breakDownInto", new { n = section, count = n })
+            : Texts.T("actions.breakDown", new { n = section });
 
     /// <summary>"on"/"off" and the usual synonyms; null when it is neither.</summary>
     public static bool? OnOff(string? text) => text?.Trim().ToLowerInvariant() switch

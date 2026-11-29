@@ -35,7 +35,7 @@ public class PlanningPhasesController(IBookRepository repo, PlanningPhaseService
         if (error is not null) return error;
         return await phases.SetStatusAsync(book!, phase, status)
             ? Ok()
-            : BadRequest(new { message = $"Unknown planning phase: {phase}" });
+            : BadRequest(new { message = Texts.T("api.unknownPhase", new { phase }) });
     }
 
     [HttpDelete("{phase}")]

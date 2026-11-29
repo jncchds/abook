@@ -69,6 +69,10 @@ public class RunRecoveryService : BackgroundService
 
             try
             {
+                // The notes are for the book's author: in the author's language.
+                var book = await repo.GetByIdAsync(run.BookId);
+                var owner = book?.UserId is int ownerId ? await scope.ServiceProvider.GetRequiredService<IUserRepository>().GetByIdAsync(ownerId) : null;
+                using var texts = Texts.Use(SupportedLanguages.AuthorLanguage(book?.Language, owner?.Language));
                 run.Status = AgentRunPersistStatus.Orphaned;
                 var pendingMessageId = run.PendingMessageId;
                 run.PendingMessageId = null;
@@ -87,12 +91,12 @@ public class RunRecoveryService : BackgroundService
 
                 // No pending message: the run was waiting for clarifications, which outlive the run.
                 var reason = isChat
-                    ? "The book chat was interrupted by a server restart. Retry your message, or apply the change again."
+                    ? Texts.T("recovery.chat")
                     : !wasWaiting
-                    ? "Agent run was interrupted by a server restart."
+                    ? Texts.T("recovery.run")
                     : pendingMessageId is null
-                        ? "The server restarted while the planner was waiting for your clarifications. Your answers are kept — answer the open ones on the Clarifications page."
-                        : "The server restarted while the agent was waiting for your answer, so that question can no longer be answered.";
+                        ? Texts.T("recovery.clarifications")
+                        : Texts.T("recovery.question");
                 await repo.AddMessageAsync(new AgentMessage
                 {
                     BookId = run.BookId,
@@ -100,8 +104,8 @@ public class RunRecoveryService : BackgroundService
                     AgentRole = run.CurrentRole,
                     MessageType = MessageType.SystemNote,
                     Content = isChat
-                        ? $"❌ {reason} (run {run.Id})"
-                        : $"❌ {reason} {ResumeHint(run.RunType)} (run {run.Id})",
+                        ? $"❌ {reason} {Texts.T("recovery.run_id", new { id = run.Id.ToString() })}"
+                        : $"❌ {reason} {ResumeHint(run.RunType)} {Texts.T("recovery.run_id", new { id = run.Id.ToString() })}",
                     IsResolved = true
                 });
 
@@ -132,6 +136,6 @@ public class RunRecoveryService : BackgroundService
     /// type is "plan" or "write" by its first role, so those hints cover it too).
     /// </summary>
     internal static string ResumeHint(string runType) => runType == "rewind"
-        ? "Nothing was changed; start the rewind again."
-        : "Plan Book and Write Book pick up where it stopped (Telegram: /plan, /continue); a chapter or section run can simply be started again.";
+        ? Texts.T("recovery.rewindHint")
+        : Texts.T("recovery.resumeHint");
 }

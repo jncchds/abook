@@ -46,13 +46,13 @@ public class IllustrationRenderer
             ?? throw new InvalidOperationException(LlmConfiguration.MissingMessage);
         if (!config.HasImageGeneration())
             throw new InvalidOperationException(
-                "No image endpoint is configured. Set one in the book's image generation settings.");
+                Texts.T("agents.noImageEndpoint"));
 
         var cards = (await _repo.GetAllCharacterCardsAsync(bookId)).ToDictionary(c => c.Id);
         var targets = await SelectTargetsAsync(bookId, request, cards);
         if (targets.Count == 0)
         {
-            await _notifier.NotifyWorkflowProgressAsync(bookId, "Nothing to render — every planned illustration is up to date.", false, ct);
+            await _notifier.NotifyWorkflowProgressAsync(bookId, Texts.T("agents.nothingToRender"), false, ct);
             return;
         }
 
@@ -63,9 +63,9 @@ public class IllustrationRenderer
         var health = await generator.CheckHealthAsync(config, ct);
         if (!health.Ready)
             throw new InvalidOperationException(
-                $"The image server at {config.ImageEndpoint} is not ready (status: {health.Status}{(health.Detail is null ? "" : $", {health.Detail}")}).");
+                Texts.T("agents.imageServerNotReady", new { endpoint = config.ImageEndpoint, status = health.Status, detail = health.Detail is null ? "" : $", {health.Detail}" }));
         if (health.Status == "idle" && health.Detail is not null)
-            await _notifier.NotifyWorkflowProgressAsync(bookId, $"No image model is loaded yet: {health.Detail}.", false, ct);
+            await _notifier.NotifyWorkflowProgressAsync(bookId, Texts.T("agents.noImageModel", new { detail = health.Detail }), false, ct);
 
         var chapterNumbers = (await _repo.GetChaptersAsync(bookId, includeArchived: true)).ToDictionary(c => c.Id, c => c.Number);
         var failures = 0;
@@ -75,7 +75,7 @@ public class IllustrationRenderer
             var ill = targets[i];
             _state.UpdateRunRole(bookId, AgentRole.Illustrator, ill.ChapterId);
             await _notifier.NotifyWorkflowProgressAsync(bookId,
-                $"Rendering {i + 1}/{targets.Count}: {Describe(ill, cards, chapterNumbers)}…", false, ct);
+                Texts.T("agents.rendering", new { i = i + 1, total = targets.Count, what = Describe(ill, cards, chapterNumbers) }), false, ct);
 
             var reroll = request.Reroll && request.Scope == RenderScope.Single;
             var seed = reroll ? Random.Shared.NextInt64(1, int.MaxValue) : SeedFor(bookId, ill, cards);
@@ -112,10 +112,10 @@ public class IllustrationRenderer
 
         var rendered = targets.Count - failures;
         await _notifier.NotifyWorkflowProgressAsync(bookId,
-            $"Rendered {rendered} of {targets.Count} illustration{(targets.Count == 1 ? "" : "s")}.", false, ct);
+            Texts.T("agents.rendered", new { rendered, count = targets.Count }), false, ct);
         if (failures > 0)
             await AgentBase.ReportAgentErrorCoreAsync(_repo, _notifier, _logger, bookId, AgentRole.Illustrator, null,
-                $"{failures} illustration{(failures == 1 ? "" : "s")} failed to render — see the Illustrations page for the errors, then render again.");
+                Texts.T("agents.renderFailures", new { count = failures }));
     }
 
     private async Task<List<Illustration>> SelectTargetsAsync(int bookId, RenderRequest request, IReadOnlyDictionary<int, CharacterCard> cards)
@@ -198,22 +198,22 @@ public class IllustrationRenderer
         try
         {
             if (await _unloader.UnloadAsync(config, ct))
-                await _notifier.NotifyWorkflowProgressAsync(bookId, $"Unloaded {config.ModelName} from Ollama to free VRAM.", false, ct);
+                await _notifier.NotifyWorkflowProgressAsync(bookId, Texts.T("agents.unloaded", new { model = config.ModelName }), false, ct);
         }
         catch (OperationCanceledException) when (ct.IsCancellationRequested) { throw; }
         catch (Exception ex)
         {
             _logger.LogWarning(ex, "[Book {BookId}] Could not unload the LLM before rendering.", bookId);
-            await _notifier.NotifyWorkflowProgressAsync(bookId, $"Could not unload the LLM ({ex.Message}) — rendering anyway.", false, ct);
+            await _notifier.NotifyWorkflowProgressAsync(bookId, Texts.T("agents.unloadFailed", new { detail = ex.Message }), false, ct);
         }
     }
 
     private static string Describe(Illustration ill, IReadOnlyDictionary<int, CharacterCard> cards, IReadOnlyDictionary<int, int> chapterNumbers) =>
         ill.Kind switch
         {
-            IllustrationKind.Cover => "cover",
-            IllustrationKind.Portrait => $"portrait of {(ill.CharacterCardId is int id && cards.TryGetValue(id, out var c) ? c.Name : "a character")}",
-            _ => $"Chapter {(ill.ChapterId is int ch && chapterNumbers.TryGetValue(ch, out var n) ? n : 0)}"
+            IllustrationKind.Cover => Texts.T("agents.renderCover"),
+            IllustrationKind.Portrait => Texts.T("agents.renderPortraitOf", new { name = ill.CharacterCardId is int id && cards.TryGetValue(id, out var c) ? c.Name : Texts.T("agents.aCharacter") }),
+            _ => Texts.T("agents.renderChapter", new { n = ill.ChapterId is int ch && chapterNumbers.TryGetValue(ch, out var n) ? n : 0 })
                  + (string.IsNullOrWhiteSpace(ill.Caption) ? "" : $" — {ill.Caption}"),
         };
 }

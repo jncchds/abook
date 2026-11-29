@@ -1,0 +1,18 @@
+{
+  "export": {
+    "chapter": "Kapitel {n}",
+    "contents": "Inhalt",
+    "setting": "Schauplatz:",
+    "tone": "Ton:",
+    "theme": "Design",
+    "size": "Größe",
+    "smaller": "Schrift verkleinern",
+    "larger": "Schrift vergrößern",
+    "light": "Hell",
+    "dark": "Dunkel",
+    "contrast": "Kontrast",
+    "sepia": "Sepia",
+    "solarized": "Solarized",
+    "retro": "Retro"
+  }
+}

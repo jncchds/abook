@@ -1,0 +1,11 @@
+{
+  "recovery": {
+    "chat": "Der Buch-Chat wurde durch einen Serverneustart unterbrochen. Sende deine Nachricht erneut oder übernimm die Änderung noch einmal.",
+    "run": "Der Agentenlauf wurde durch einen Serverneustart unterbrochen.",
+    "clarifications": "Der Server wurde neu gestartet, während der Planer auf deine Klarstellungen gewartet hat. Deine Antworten bleiben erhalten — beantworte die offenen auf der Seite Klarstellungen.",
+    "question": "Der Server wurde neu gestartet, während der Agent auf deine Antwort gewartet hat, daher lässt sich diese Frage nicht mehr beantworten.",
+    "rewindHint": "Nichts wurde geändert; starte das Zurückspulen erneut.",
+    "resumeHint": "„Buch planen“ und „Buch schreiben“ machen dort weiter, wo es angehalten hat (Telegram: /plan, /continue); ein Kapitel- oder Teil-Lauf lässt sich einfach neu starten.",
+    "run_id": "(Lauf {id})"
+  }
+}

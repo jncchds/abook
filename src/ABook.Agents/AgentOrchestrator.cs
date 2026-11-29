@@ -72,7 +72,7 @@ public class AgentOrchestrator : IAgentOrchestrator
     public Task RewindAsync(int bookId, DateTime at, string? fingerprint, string? origin, CancellationToken ct = default) =>
         ExecuteAgentRunAsync(bookId, AgentRole.Rewind, null, ct, async c =>
         {
-            await _notifier.NotifyWorkflowProgressAsync(bookId, $"Rewinding to {at:yyyy-MM-dd HH:mm:ss} UTC…", false, c);
+            await _notifier.NotifyWorkflowProgressAsync(bookId, Texts.T("agents.rewinding", new { at = at.ToString("yyyy-MM-dd HH:mm:ss") }), false, c);
             var result = await _rewinder.RewindAsync(bookId, at, fingerprint, origin, c);
 
             // Restored text that was never embedded before: RAG needs it for the next step.
@@ -85,10 +85,10 @@ public class AgentOrchestrator : IAgentOrchestrator
                 BookId = bookId,
                 AgentRole = AgentRole.Rewind,
                 MessageType = MessageType.SystemNote,
-                Content = $"⏪ Rewound the book to {at:yyyy-MM-dd HH:mm:ss} UTC — {plan.Changes.Count} change(s)" +
-                          (plan.HiddenChatMessages > 0 ? $", {plan.HiddenChatMessages} book-chat message(s) hidden" : "") +
-                          ". Everything in between stays in each part's history." +
-                          (plan.Changes.Count > 0 ? "\n\n" + string.Join("\n", plan.Changes.Select(ch => $"- {ch.Kind}: {ch.Label}" +
+                Content = Texts.T("agents.rewound", new { at = at.ToString("yyyy-MM-dd HH:mm:ss"), count = plan.Changes.Count }) +
+                          (plan.HiddenChatMessages > 0 ? Texts.T("agents.rewoundHidden", new { count = plan.HiddenChatMessages }) : "") +
+                          Texts.T("agents.rewoundHistory") +
+                          (plan.Changes.Count > 0 ? "\n\n" + string.Join("\n", plan.Changes.Select(ch => $"- {Texts.T($"agents.changeKind.{ch.Kind}")}: {ch.Label}" +
                               (ch.Fields.Count > 0 ? $" ({string.Join(", ", ch.Fields)})" : ""))) : ""),
                 IsResolved = true,
                 Origin = origin,
@@ -117,12 +117,12 @@ public class AgentOrchestrator : IAgentOrchestrator
             if (skipSb && skipChars && skipThreads && skipChapters)
             {
                 await _notifier.NotifyWorkflowProgressAsync(bookId,
-                    "All planning phases are already complete. Use Reopen or Clear to reset a phase.", true, c);
+                    Texts.T("agents.planningAllComplete"), true, c);
                 return;
             }
 
             if (isContinue)
-                await _notifier.NotifyWorkflowProgressAsync(bookId, "Continuing planning...", false, c);
+                await _notifier.NotifyWorkflowProgressAsync(bookId, Texts.T("agents.continuingPlanning"), false, c);
 
             await RunPlanningPipelineAsync(bookId, skipSb, skipChars, skipThreads, skipChapters, c);
         });
@@ -171,7 +171,7 @@ public class AgentOrchestrator : IAgentOrchestrator
             // The checker reviews written chapters only; asked about another it would review the whole manuscript.
             if (chapterId is int id && await _repo.GetChapterAsync(bookId, id) is { } chapter
                 && chapter.Status is not (ChapterStatus.Done or ChapterStatus.Review))
-                throw new InvalidOperationException($"Chapter {chapter.Number} is not written yet ({chapter.Status}) — only written chapters (Review or Done) can be checked.");
+                throw new InvalidOperationException(Texts.T("agents.notCheckable", new { n = chapter.Number, status = chapter.Status }));
             await _continuity.CheckAsync(bookId, chapterId, c);
         });
 
@@ -184,7 +184,7 @@ public class AgentOrchestrator : IAgentOrchestrator
         {
             var section = await _repo.GetSectionAsync(bookId, sectionId)
                 ?? throw new InvalidOperationException($"Section {sectionId} not found.");
-            await _notifier.NotifyWorkflowProgressAsync(bookId, $"Writing section {section.Number}: {section.Title}…", false, c);
+            await _notifier.NotifyWorkflowProgressAsync(bookId, Texts.T("agents.writingSection", new { n = section.Number, title = section.Title }), false, c);
 
             var own = (await _repo.GetChaptersAsync(bookId)).Where(ch => ch.SectionId == sectionId).ToList();
             if (section.PlannedChapters > 1 && own.Count == 1 && string.IsNullOrWhiteSpace(own[0].Content))
@@ -200,7 +200,7 @@ public class AgentOrchestrator : IAgentOrchestrator
                 c.ThrowIfCancellationRequested();
                 if (chapter.Status == ChapterStatus.Done)
                 {
-                    await _notifier.NotifyWorkflowProgressAsync(bookId, $"Chapter {chapter.Number} already done — skipping.", false, c);
+                    await _notifier.NotifyWorkflowProgressAsync(bookId, Texts.T("agents.chapterDoneSkipping", new { n = chapter.Number }), false, c);
                     continue;
                 }
                 await ProcessChapterAsync(bookId, chapter, c, resumeFromStatus: chapter.Status);
@@ -215,7 +215,7 @@ public class AgentOrchestrator : IAgentOrchestrator
                 .Where(ch => ch.SectionId == sectionId && ch.Status is ChapterStatus.Done or ChapterStatus.Review)
                 .ToList();
             if (written.Count == 0)
-                throw new InvalidOperationException("This section has no written chapters to check.");
+                throw new InvalidOperationException(Texts.T("agents.sectionNothingToCheck"));
             foreach (var chapter in written)
             {
                 c.ThrowIfCancellationRequested();
@@ -232,7 +232,7 @@ public class AgentOrchestrator : IAgentOrchestrator
     public Task StartWorkflowAsync(int bookId, CancellationToken ct = default) =>
         ExecuteAgentRunAsync(bookId, AgentRole.Planner, null, ct, async c =>
         {
-            await _notifier.NotifyWorkflowProgressAsync(bookId, "Starting workflow…", false, c);
+            await _notifier.NotifyWorkflowProgressAsync(bookId, Texts.T("agents.startingWorkflow"), false, c);
 
             var book = await _repo.GetByIdAsync(bookId)
                 ?? throw new InvalidOperationException($"Book {bookId} not found.");
@@ -241,7 +241,7 @@ public class AgentOrchestrator : IAgentOrchestrator
 
             var chapters = await RunPlanningPipelineAsync(bookId, skipSb, skipChars, skipThreads, skipChapters, c);
             await _notifier.NotifyWorkflowProgressAsync(bookId,
-                $"Planning complete — {chapters.Count} chapter{(chapters.Count == 1 ? "" : "s")} outlined.", false, c);
+                Texts.T("agents.planningOutlined", new { count = chapters.Count }), false, c);
 
             await BreakDownPlannedSectionsAsync(bookId, c);
 
@@ -253,7 +253,7 @@ public class AgentOrchestrator : IAgentOrchestrator
                 if (chapter.Status == ChapterStatus.Done)
                 {
                     await _notifier.NotifyWorkflowProgressAsync(bookId,
-                        $"Chapter {chapter.Number} already done — skipping.", false, c);
+                        Texts.T("agents.chapterDoneSkipping", new { n = chapter.Number }), false, c);
                     continue;
                 }
 
@@ -262,7 +262,7 @@ public class AgentOrchestrator : IAgentOrchestrator
 
             c.ThrowIfCancellationRequested();
             _state.UpdateRunRole(bookId, AgentRole.ContinuityChecker, null);
-            await _notifier.NotifyWorkflowProgressAsync(bookId, "Running final continuity check…", false, c);
+            await _notifier.NotifyWorkflowProgressAsync(bookId, Texts.T("agents.finalCheck"), false, c);
             await _continuity.CheckAsync(bookId, ct: c);
             await PlanCoverIfEnabledAsync(bookId, c);
             // Terminal WorkflowProgress(isComplete=true) is emitted by ExecuteAgentRunAsync after this body returns.
@@ -279,9 +279,9 @@ public class AgentOrchestrator : IAgentOrchestrator
                 ?? throw new InvalidOperationException($"Book {bookId} not found.");
 
             if (!(await _repo.GetChaptersAsync(bookId)).Any())
-                throw new InvalidOperationException("No chapters to continue. Run the planner first.");
+                throw new InvalidOperationException(Texts.T("agents.noChaptersToContinue"));
 
-            await _notifier.NotifyWorkflowProgressAsync(bookId, "Continuing workflow…", false, c);
+            await _notifier.NotifyWorkflowProgressAsync(bookId, Texts.T("agents.continuingWorkflow"), false, c);
             await BreakDownPlannedSectionsAsync(bookId, c);
             // Loaded after the breakdown, which may have added chapters.
             var allChapters = (await _repo.GetChaptersAsync(bookId)).ToList();
@@ -293,7 +293,7 @@ public class AgentOrchestrator : IAgentOrchestrator
                 if (chapter.Status == ChapterStatus.Done)
                 {
                     await _notifier.NotifyWorkflowProgressAsync(bookId,
-                        $"Chapter {chapter.Number} already done — skipping.", false, c);
+                        Texts.T("agents.chapterDoneSkipping", new { n = chapter.Number }), false, c);
                     continue;
                 }
 
@@ -302,7 +302,7 @@ public class AgentOrchestrator : IAgentOrchestrator
 
             c.ThrowIfCancellationRequested();
             _state.UpdateRunRole(bookId, AgentRole.ContinuityChecker, null);
-            await _notifier.NotifyWorkflowProgressAsync(bookId, "Running continuity check…", false, c);
+            await _notifier.NotifyWorkflowProgressAsync(bookId, Texts.T("agents.runningCheck"), false, c);
             await _continuity.CheckAsync(bookId, ct: c);
             await PlanCoverIfEnabledAsync(bookId, c);
             // Terminal WorkflowProgress(isComplete=true) is emitted by ExecuteAgentRunAsync after this body returns.
@@ -414,21 +414,21 @@ public class AgentOrchestrator : IAgentOrchestrator
             _state.SetStatus(bookId, new AgentRunStatus(cancelledRole, RunStates.Cancelled, cur?.ChapterId));
             await _state.PersistRunFinishedAsync(bookId, AgentRunPersistStatus.Cancelled);
             await NotifySafelyAsync(bookId, () => _notifier.NotifyStatusChangedAsync(bookId, cancelledRole, RunStates.Cancelled, cur?.ChapterId, CancellationToken.None));
-            await NotifySafelyAsync(bookId, () => _notifier.NotifyWorkflowProgressAsync(bookId, "Workflow stopped.", true, CancellationToken.None));
+            await NotifySafelyAsync(bookId, () => _notifier.NotifyWorkflowProgressAsync(bookId, Texts.T("agents.workflowStopped"), true, CancellationToken.None));
             _logger.LogWarning("[Book {BookId}] {Role} stopped by user.", bookId, role);
             throw;
         }
         catch (OperationCanceledException ex)
         {
             await FailRunAsync(bookId, role, ex,
-                $"Request cancelled unexpectedly — possible LLM timeout or connection issue. Detail: {ex.Message}",
-                "Workflow failed (request cancelled).");
+                Texts.T("agents.cancelledUnexpectedly", new { detail = ex.Message }),
+                Texts.T("agents.failedCancelled"));
             throw;
         }
         catch (Exception ex)
         {
             var failedRole = _state.GetStatus(bookId)?.Role ?? role;
-            await FailRunAsync(bookId, role, ex, $"{failedRole} failed: {ex.Message}", "Workflow failed.");
+            await FailRunAsync(bookId, role, ex, Texts.T("agents.roleFailed", new { role = failedRole, detail = ex.Message }), Texts.T("agents.workflowFailed"));
             throw;
         }
 
@@ -439,18 +439,18 @@ public class AgentOrchestrator : IAgentOrchestrator
         // clear the running state regardless of which intermediate "Done" events were fired.
         var completionMsg = runType switch
         {
-            "write"      => "Writing complete.",
-            "write-section" => "Section written.",
-            "edit"       => "Editing complete.",
-            "continuity" => "Continuity check complete.",
-            "plan"       => "Planning complete.",
-            "illustrate-plan" => "Illustration planning complete.",
-            "illustrate" => "Illustrating complete.",
-            "chat"       => "Reply ready.",
-            "chat-apply" => "Changes applied.",
-            "chat-undo"  => "Change undone.",
-            "rewind"     => "Rewind complete.",
-            _            => "Workflow complete!",
+            "write"      => Texts.T("agents.done.write"),
+            "write-section" => Texts.T("agents.done.writeSection"),
+            "edit"       => Texts.T("agents.done.edit"),
+            "continuity" => Texts.T("agents.done.continuity"),
+            "plan"       => Texts.T("agents.done.plan"),
+            "illustrate-plan" => Texts.T("agents.done.illustratePlan"),
+            "illustrate" => Texts.T("agents.done.illustrate"),
+            "chat"       => Texts.T("agents.done.chat"),
+            "chat-apply" => Texts.T("agents.done.chatApply"),
+            "chat-undo"  => Texts.T("agents.done.chatUndo"),
+            "rewind"     => Texts.T("agents.done.rewind"),
+            _            => Texts.T("agents.done.other"),
         };
         await NotifySafelyAsync(bookId, () => _notifier.NotifyWorkflowProgressAsync(bookId, completionMsg, true, CancellationToken.None));
         _logger.LogInformation("[Book {BookId}] {Role} finished.", bookId, role);
@@ -493,7 +493,7 @@ public class AgentOrchestrator : IAgentOrchestrator
         {
             _state.UpdateRunRole(bookId, AgentRole.ContinuityChecker, chapter.Id);
             await _notifier.NotifyWorkflowProgressAsync(bookId,
-                $"Pre-write review for Chapter {chapter.Number}…", false, ct);
+                Texts.T("agents.preWriteReview", new { n = chapter.Number }), false, ct);
             await _continuity.PreWriteCheckAndFixAsync(bookId, chapter.Id, ct);
             ct.ThrowIfCancellationRequested();
 
@@ -528,7 +528,7 @@ public class AgentOrchestrator : IAgentOrchestrator
             {
                 _state.UpdateRunRole(bookId, AgentRole.Editor, chapter.Id);
                 await _notifier.NotifyWorkflowProgressAsync(bookId,
-                    $"Applying {patches.Length} mechanical fix(es) to Chapter {chapter.Number}…", false, ct);
+                    Texts.T("agents.applyingFixes", new { count = patches.Length, n = chapter.Number }), false, ct);
                 await _editor.ApplyMechanicalFixesAsync(bookId, chapter.Id,
                     new CheckerResult(true, patches, checkerResult.Summary), finalizeStatus: false, ct);
                 ct.ThrowIfCancellationRequested();
@@ -536,7 +536,7 @@ public class AgentOrchestrator : IAgentOrchestrator
             else if (!checkerResult.HasIssues)
             {
                 await _notifier.NotifyWorkflowProgressAsync(bookId,
-                    $"Chapter {chapter.Number} checks passed.", false, ct);
+                    Texts.T("agents.checksPassed", new { n = chapter.Number }), false, ct);
             }
 
             // The creative pass costs a full-chapter LLM call — only run it when the checker asked for one.
@@ -544,7 +544,7 @@ public class AgentOrchestrator : IAgentOrchestrator
             {
                 _state.UpdateRunRole(bookId, AgentRole.Editor, chapter.Id);
                 await _notifier.NotifyWorkflowProgressAsync(bookId,
-                    $"Creative rewrite for Chapter {chapter.Number}…", false, ct);
+                    Texts.T("agents.creativeRewrite", new { n = chapter.Number }), false, ct);
                 await _editor.RewriteAsync(bookId, chapter.Id, rewrites, authorNotes: null, finalizeStatus: false, ct);
                 ct.ThrowIfCancellationRequested();
             }
@@ -600,7 +600,7 @@ public class AgentOrchestrator : IAgentOrchestrator
         // instead of asking new ones.
         if (book.ClarificationsStatus == PlanningPhaseStatus.Complete)
         {
-            await _notifier.NotifyWorkflowProgressAsync(bookId, "Planning: Skipping clarifications (marked complete).", false, ct);
+            await _notifier.NotifyWorkflowProgressAsync(bookId, Texts.T("agents.skipClarifications"), false, ct);
         }
         else
         {
@@ -627,7 +627,7 @@ public class AgentOrchestrator : IAgentOrchestrator
         StoryBible bible;
         if (skipStoryBible)
         {
-            await _notifier.NotifyWorkflowProgressAsync(bookId, "Planning: Skipping Story Bible (marked complete).", false, ct);
+            await _notifier.NotifyWorkflowProgressAsync(bookId, Texts.T("agents.skipStoryBible"), false, ct);
             bible = await _repo.GetStoryBibleAsync(bookId)
                 ?? throw new InvalidOperationException("Story Bible is marked complete but was not found in DB.");
         }
@@ -640,7 +640,7 @@ public class AgentOrchestrator : IAgentOrchestrator
         IReadOnlyList<CharacterCard> characters;
         if (skipCharacters)
         {
-            await _notifier.NotifyWorkflowProgressAsync(bookId, "Planning: Skipping Characters (marked complete).", false, ct);
+            await _notifier.NotifyWorkflowProgressAsync(bookId, Texts.T("agents.skipCharacters"), false, ct);
             characters = (await _repo.GetCharacterCardsAsync(bookId)).ToList();
         }
         else
@@ -652,7 +652,7 @@ public class AgentOrchestrator : IAgentOrchestrator
         IReadOnlyList<PlotThread> threads;
         if (skipPlotThreads)
         {
-            await _notifier.NotifyWorkflowProgressAsync(bookId, "Planning: Skipping Plot Threads (marked complete).", false, ct);
+            await _notifier.NotifyWorkflowProgressAsync(bookId, Texts.T("agents.skipPlotThreads"), false, ct);
             threads = (await _repo.GetPlotThreadsAsync(bookId)).ToList();
         }
         else
@@ -664,7 +664,7 @@ public class AgentOrchestrator : IAgentOrchestrator
         IReadOnlyList<Chapter> chapters;
         if (skipChapters)
         {
-            await _notifier.NotifyWorkflowProgressAsync(bookId, "Planning: Skipping Chapter Outlines (marked complete).", false, ct);
+            await _notifier.NotifyWorkflowProgressAsync(bookId, Texts.T("agents.skipChapterOutlines"), false, ct);
             chapters = (await _repo.GetChaptersAsync(bookId)).ToList();
         }
         else

@@ -1,0 +1,32 @@
+{
+  "tgbind": {
+    "codeInvalid": "❌ Ten kod jest nieprawidłowy. Właściciel książki może utworzyć nowy w abook: Ustawienia książki → Telegram.",
+    "codeUsed": "❌ Ten kod został już użyty. Poproś właściciela książki o nowy.",
+    "codeExpired": "❌ Ten kod wygasł. Poproś właściciela książki o nowy.",
+    "bookGone": "❌ Książka już nie istnieje.",
+    "justBound": "❌ Ten czat przed chwilą połączono z książką. Najpierw wyślij /unbind.",
+    "connectedNote": "🔗 Połączono z Telegramem: {chat} ({level}).",
+    "privateChat": "Czat prywatny z {who}",
+    "topic": " · temat",
+    "alreadyChat": "ℹ️ Ten czat już śledzi tę książkę.",
+    "alreadyTopic": "ℹ️ Ten temat już śledzi tę książkę.",
+    "anotherBook": "inną książkę",
+    "otherChat": "❌ Ten czat już śledzi „{title}”. Najpierw wyślij tu /unbind albo użyj dla drugiej książki grupy (lub jednego z jej tematów).",
+    "otherTopic": "❌ Ten temat już śledzi „{title}”. Najpierw wyślij tu /unbind albo użyj innego tematu.",
+    "theBook": "książki",
+    "disconnectedChat": "🔌 Ten czat nie jest już połączony z <b>{title}</b>: {reason}",
+    "disconnectedTopic": "🔌 Ten temat nie jest już połączony z <b>{title}</b>: {reason}",
+    "disconnectedNote": "🔌 Odłączono od Telegrama: {chat} — {reason}",
+    "bookDeleted": "🗑 Książkę połączoną tutaj usunięto w abook. Ten czat nie jest już połączony.",
+    "linkPrivate": "🔒 Połącz konto w prywatnym czacie z botem, nie tutaj.",
+    "linkInvalid": "❌ Ten link jest nieprawidłowy. Utwórz nowy w abook: Ustawienia → Telegram.",
+    "linkUsed": "❌ Ten link został już użyty. Utwórz nowy w abook: Ustawienia → Telegram.",
+    "linkExpired": "❌ Ten link wygasł. Utwórz nowy w abook: Ustawienia → Telegram.",
+    "accountGone": "❌ To konto abook już nie istnieje.",
+    "alreadyLinked": "❌ To konto Telegram jest już połączone z kontem abook <b>{name}</b>. Najpierw wyślij /unlink.",
+    "linkUsedShort": "❌ Ten link został już użyty.",
+    "linked": "✅ Połączono z kontem abook <b>{name}</b>.\n\nTutaj możesz zarządzać książkami: /newbook — zacznij książkę, /books — otwórz książkę, /book w temacie książki — jej ustawienia i treść. W każdym czacie połączonym z jedną z twoich książek masz teraz pełne uprawnienia. /unlink — cofnij.",
+    "ownerDisconnected": "odłączone przez właściciela książki",
+    "cardDisconnected": "odłączone przez {who} z karty książki"
+  }
+}

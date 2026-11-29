@@ -1,0 +1,42 @@
+{
+  "rewind": {
+    "beforeMessage": "Перед вашим повідомленням «{text}»",
+    "afterReply": "Після відповіді «{text}»",
+    "afterVersion": "Після розділу {n} v{version}",
+    "afterVersionBy": "Після розділу {n} v{version} ({by})",
+    "afterRewind": "Після відкату",
+    "before": "Перед початком: {what}",
+    "after": {
+      "Completed": "Після завершення: {what}",
+      "Failed": "Після помилки: {what}",
+      "Cancelled": "Після зупинки: {what}",
+      "Ended": "Після закінчення: {what}"
+    },
+    "run": {
+      "workflow": "процес",
+      "plan": "планування",
+      "write": "написання",
+      "edit": "редагування",
+      "continuity": "перевірка узгодженості",
+      "illustrate-plan": "планування ілюстрацій",
+      "illustrate": "ілюстрування",
+      "chat": "відповідь чату книги",
+      "chat-apply": "застосування змін",
+      "chat-undo": "скасування"
+    },
+    "label": {
+      "book": "Книга (задум, назва, перебіг планування, пам'ять чату)",
+      "bible": "Біблія історії",
+      "chapter": "Розділ {n}",
+      "chapterTitled": "Розділ {n}: {title}",
+      "section": "Частина {n}",
+      "sectionTitled": "Частина {n}: {title}",
+      "character": "Персонаж {name}",
+      "thread": "Сюжетна лінія {name}",
+      "clarification": "Уточнення «{text}»",
+      "proposal": "Пропозиція чату книги «{text}»"
+    },
+    "interrupted": "Перервано перезапуском сервера.",
+    "rewoundProposal": "Відкочено — зроблено після моменту, до якого відкочено книгу."
+  }
+}

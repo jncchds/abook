@@ -50,6 +50,11 @@ public sealed class BindingWorker
     private DateTime _lastDraft = DateTime.MinValue;
     private long _lastStreamSeen, _lastStatusStreamSeen;
 
+    // The language the bot writes in here (the book's author language), looked up again now and then.
+    private SupportedLanguage _language = SupportedLanguages.English;
+    private DateTime _languageAt = DateTime.MinValue;
+    private static readonly TimeSpan LanguageRecheck = TimeSpan.FromMinutes(1);
+
     /// <summary>When the bot last explained to this thread that plain messages do nothing (to not repeat it).</summary>
     public DateTime LastHint { get; set; } = DateTime.MinValue;
 
@@ -104,7 +109,11 @@ public sealed class BindingWorker
         var ct = _cts.Token;
         try
         {
-            if (_isNew) await WithScopeAsync(Welcome);
+            if (_isNew)
+            {
+                await GuardAsync(RefreshLanguageAsync);
+                using (Texts.Use(_language)) await WithScopeAsync(Welcome);
+            }
             while (!ct.IsCancellationRequested)
             {
                 using (var wait = CancellationTokenSource.CreateLinkedTokenSource(ct))
@@ -113,6 +122,8 @@ public sealed class BindingWorker
                     try { await _inbox.Reader.WaitToReadAsync(wait.Token); }
                     catch (OperationCanceledException) when (!ct.IsCancellationRequested) { }
                 }
+                await GuardAsync(RefreshLanguageAsync);
+                using var texts = Texts.Use(_language);
                 while (_inbox.Reader.TryRead(out var item))
                 {
                     if (item is TgBookEvent ev) await GuardAsync(() => OnEventAsync(ev));
@@ -127,6 +138,14 @@ public sealed class BindingWorker
         {
             _d.OnWorkerEnded(this);
         }
+    }
+
+    /// <summary>The book's author language, looked up at most once a minute (the owner may change it).</summary>
+    private async Task RefreshLanguageAsync()
+    {
+        if (DateTime.UtcNow - _languageAt < LanguageRecheck) return;
+        _languageAt = DateTime.UtcNow;
+        await WithScopeAsync(async sp => _language = await TelegramLanguage.OfBookAsync(sp, _b.BookId));
     }
 
     /// <summary>Runs one piece of work; a failure is logged and never stops the loop (only a gone chat does).</summary>
@@ -157,7 +176,7 @@ public sealed class BindingWorker
                     _planningRunSeen = true;
                 _statusDirty = true;
                 if (s.State == RunStates.WaitingForInput) { _askClarification = true; _statusUrgent = true; }
-                if (s.State == RunStates.Cancelled) await SendTextAsync("⏹ The run was stopped.", silent: true);
+                if (s.State == RunStates.Cancelled) await SendTextAsync(Texts.T("tg.worker.runStopped"), silent: true);
                 break;
             case TgProgressEvent p:
                 _lastStep = p.Step;
@@ -219,18 +238,18 @@ public sealed class BindingWorker
                 if (await tg.GetLatestLinkAsync(_b.Id, TelegramLinkKind.ChatMessage, messageId) is { MessageId: > 0 } link
                     && link.Version != TelegramUpdateHandler.UserMessageVersion && message is not null)
                     await EditQuietlyAsync(link.MessageId,
-                        $"⏪ <i>Rewound — no longer part of the book chat.</i>\n<s>{H(Clip(message.Content, 3000))}</s>", null);
+                        $"{Texts.T("tg.worker.rewoundMessage")}\n<s>{H(Clip(message.Content, 3000))}</s>", null);
                 if (await tg.GetLatestLinkAsync(_b.Id, TelegramLinkKind.ChatProposals, messageId) is { MessageId: > 0 } proposals)
-                    await EditQuietlyAsync(proposals.MessageId, "🛠 <s>Suggested changes</s> — ⏪ <i>rewound</i>", null);
+                    await EditQuietlyAsync(proposals.MessageId, Texts.T("tg.worker.rewoundProposals"), null);
             }
         }
 
         var before = await tg.GetLastLinkBeforeAsync(_b.Id, r.At);
-        var who = r.Origin is { Length: > 0 } o ? $" by {H(o)}" : "";
+        var header = r.Origin is { Length: > 0 } o
+            ? Texts.T("tg.worker.rewoundBy", new { moment = MomentText(r.At), who = H(o) })
+            : Texts.T("tg.worker.rewound", new { moment = MomentText(r.At) });
         await SendTextAsync(
-            $"⏪ <b>Rewound to {MomentText(r.At)}</b>{who}.\n" +
-            "What came after that point no longer counts: every part is back to its state then (as new versions — " +
-            "the old ones stay in abook's history), and later book-chat messages are hidden.",
+            header + "\n" + Texts.T("tg.worker.rewoundExplain"),
             replyTo: before?.MessageId);
 
         _rewound = true;
@@ -340,7 +359,7 @@ public sealed class BindingWorker
         }
         catch (TelegramApiException ex) when (ex.ChatGone)
         {
-            await WithScopeAsync(sp => EndAsync(sp, $"Telegram refused to deliver: {ex.Description}"));
+            await WithScopeAsync(sp => EndAsync(sp, Texts.T("tg.worker.refused", new { detail = ex.Description })));
             throw new BindingGoneException();
         }
         finally
@@ -410,11 +429,9 @@ public sealed class BindingWorker
     {
         var book = await sp.GetRequiredService<IBookRepository>().GetByIdAsync(_b.BookId);
         if (book is null) return;
-        var text = $"✅ This {(_b.IsPrivate ? "chat" : _b.IsChannel ? "channel" : "thread")} is now connected to <b>{H(book.Title)}</b>.\n" +
-                   $"Everyone here can {H(LevelText(_b.Level))}.\n\n" +
-                   (_b.IsChannel
-                       ? "Progress, chapter files and the finished book will be posted here."
-                       : "Chapter files arrive after each chapter edit. Type /help for the commands.");
+        var text = Texts.T(_b.IsPrivate ? "tg.worker.welcomeChat" : _b.IsChannel ? "tg.worker.welcomeChannel" : "tg.worker.welcomeThread", new { title = H(book.Title) }) + "\n" +
+                   Texts.T("tg.worker.everyoneCan", new { level = H(LevelText(_b.Level)) }) + "\n\n" +
+                   (_b.IsChannel ? Texts.T("tg.worker.welcomeChannelInfo") : Texts.T("tg.worker.welcomeInfo"));
         await SendTextAsync(text);
         RefreshStatus();
     }
@@ -519,10 +536,10 @@ public sealed class BindingWorker
         var next = waiting ?? open[0];
 
         var canAnswer = _b.Level >= TelegramAccessLevel.Participate;
-        var text = $"❓ <b>Planner question</b> · {open.Count} open\n\n{H(next.Question)}" +
-                   (canAnswer ? "\n\n<i>Reply to this message to answer it.</i>" : "");
+        var text = $"{Texts.T("tg.worker.plannerQuestion", new { count = open.Count })}\n\n{H(next.Question)}" +
+                   (canAnswer ? "\n\n" + Texts.T("tg.worker.replyToAnswer") : "");
         var keyboard = canAnswer
-            ? new List<IReadOnlyList<TgButton>> { new[] { new TgButton("⏭ Skip", Callback(_b.Id, "skipc", next.Id)) } }
+            ? new List<IReadOnlyList<TgButton>> { new[] { new TgButton(Texts.T("tg.worker.skip"), Callback(_b.Id, "skipc", next.Id)) } }
             : null;
         var sent = await SendTextAsync(text, keyboard);
         await tg.AddLinkAsync(new TelegramMessageLink
@@ -541,8 +558,8 @@ public sealed class BindingWorker
         if (message is not { MessageType: MessageType.Question, IsResolved: false }) return;
 
         var canAnswer = _b.Level >= TelegramAccessLevel.Participate;
-        var text = $"❓ <b>{H(RoleName(message.AgentRole))} asks</b>\n\n{H(Clip(message.Content, 3500))}" +
-                   (canAnswer ? "\n\n<i>Reply to this message to answer it.</i>" : "");
+        var text = $"{Texts.T("tg.worker.asks", new { role = H(RoleName(message.AgentRole)) })}\n\n{H(Clip(message.Content, 3500))}" +
+                   (canAnswer ? "\n\n" + Texts.T("tg.worker.replyToAnswer") : "");
         var sent = await SendTextAsync(text);
         await tg.AddLinkAsync(new TelegramMessageLink
         {
@@ -554,7 +571,7 @@ public sealed class BindingWorker
     {
         var keyboard = new List<IReadOnlyList<TgButton>>();
         if (_b.Level == TelegramAccessLevel.Control)
-            keyboard.Add([new TgButton("⏩ Continue", Callback(_b.Id, "cont"), Style: "success")]);
+            keyboard.Add([new TgButton(Texts.T("tg.worker.continue"), Callback(_b.Id, "cont"), Style: "success")]);
         await SendTextAsync($"❌ <b>{H(RoleName(e.Role))}</b>: {H(Clip(e.Message, 1500))}", keyboard.Count > 0 ? keyboard : null);
         RefreshStatus();
     }
@@ -584,8 +601,10 @@ public sealed class BindingWorker
 
             var version = (last?.Version ?? 0) + 1;
             var (bytes, contentType, fileName) = await exporter.ExportChapterAsync(_b.BookId, chapter.Id, _b.FileFormat);
-            var caption = $"📄 <b>Chapter {chapter.Number}{(chapter.Title.Length > 0 ? ": " + H(Clip(chapter.Title, 150)) : "")}</b>\n" +
-                          $"v{version}{(_rewound ? " · ⏪ rewound" : "")} · {N(CountWords(chapter.Content))} words" +
+            var caption = (chapter.Title.Length > 0
+                              ? Texts.T("tg.worker.chapterCaptionTitled", new { n = chapter.Number, title = H(Clip(chapter.Title, 150)) })
+                              : Texts.T("tg.worker.chapterCaption", new { n = chapter.Number })) + "\n" +
+                          $"v{version}{(_rewound ? Texts.T("tg.worker.rewoundTag") : "")} · {Texts.T("tg.worker.words", new { count = CountWords(chapter.Content) })}" +
                           (string.IsNullOrWhiteSpace(chapter.Summary) ? "" : $"\n\n{H(Clip(chapter.Summary, 650))}");
             var replyTo = last is { MessageId: > 0 } ? last.MessageId : (int?)null;
             var messageId = await SendFileOrNoticeAsync(fileName, bytes, contentType, caption, replyTo);
@@ -611,8 +630,8 @@ public sealed class BindingWorker
         var max = _d.Options.MaxUploadBytes;
         if (bytes.Length > max)
         {
-            var notice = await SendTextAsync(caption +
-                $"\n\n⚠️ The file is {bytes.Length / (1024 * 1024)} MB — over the {max / (1024 * 1024)} MB a bot may upload. Download it from abook.",
+            var notice = await SendTextAsync(caption + "\n\n" +
+                Texts.T("tg.worker.tooLarge", new { size = bytes.Length / (1024 * 1024), max = max / (1024 * 1024) }),
                 replyTo: replyTo);
             return notice.MessageId;
         }
@@ -659,8 +678,9 @@ public sealed class BindingWorker
         var (bytes, contentType, fileName) = await sp.GetRequiredService<BookExportService>().ExportAsync(_b.BookId, "metadata");
         var characters = (await repo.GetCharacterCardsAsync(_b.BookId)).Count();
         var threads = (await repo.GetPlotThreadsAsync(_b.BookId)).Count();
-        var caption = $"🗺 <b>Planning complete</b>\n{chapters.Count} chapters · {characters} characters · {threads} plot threads\n\n" +
-                      "<i>Story Bible, characters, plot threads and chapter outlines.</i>";
+        var caption = Texts.T("tg.worker.planningComplete") + "\n" +
+                      Texts.T("tg.worker.planningCounts", new { chapters = chapters.Count, characters, threads }) + "\n\n" +
+                      Texts.T("tg.worker.planningContents");
         var messageId = await SendFileOrNoticeAsync(fileName, bytes, contentType, caption, null);
         await tg.AddLinkAsync(new TelegramMessageLink
         {
@@ -680,7 +700,8 @@ public sealed class BindingWorker
 
         var (bytes, contentType, fileName) = await sp.GetRequiredService<BookExportService>().ExportAsync(_b.BookId, _b.FileFormat);
         var words = chapters.Sum(c => CountWords(c.Content));
-        var caption = $"📚 <b>{H(Clip(book.Title, 300))}</b> is complete\n{chapters.Count} chapters · {N(words)} words";
+        var caption = Texts.T("tg.worker.bookComplete", new { title = H(Clip(book.Title, 300)) }) + "\n" +
+                      Texts.T("tg.worker.bookCounts", new { chapters = chapters.Count, words = Texts.T("tg.worker.words", new { count = words }) });
         var messageId = await SendFileOrNoticeAsync(fileName, bytes, contentType, caption, null);
         await tg.AddLinkAsync(new TelegramMessageLink
         {
@@ -698,13 +719,13 @@ public sealed class BindingWorker
         var chapters = (await repo.GetChaptersAsync(_b.BookId)).Where(c => !string.IsNullOrWhiteSpace(c.Content)).ToList();
         if (fmt != "metadata" && chapters.Count == 0)
         {
-            await SendTextAsync("📦 Nothing to export yet — no chapter has been written.");
+            await SendTextAsync(Texts.T("tg.worker.nothingToExport"));
             return;
         }
         var (bytes, contentType, fileName) = await sp.GetRequiredService<BookExportService>().ExportAsync(_b.BookId, fmt);
         var caption = fmt == "metadata"
-            ? $"🗺 <b>{H(Clip(book.Title, 300))}</b> — planning\n<i>Requested by {H(requestedBy)}</i>"
-            : $"📦 <b>{H(Clip(book.Title, 300))}</b> — {chapters.Count} chapter(s) so far\n<i>Requested by {H(requestedBy)}</i>";
+            ? Texts.T("tg.worker.exportPlanning", new { title = H(Clip(book.Title, 300)) }) + "\n" + Texts.T("tg.worker.requestedBy", new { who = H(requestedBy) })
+            : Texts.T("tg.worker.exportSoFar", new { title = H(Clip(book.Title, 300)), count = chapters.Count }) + "\n" + Texts.T("tg.worker.requestedBy", new { who = H(requestedBy) });
         await SendFileOrNoticeAsync(fileName, bytes, contentType, caption, null);
     }
 
@@ -729,9 +750,9 @@ public sealed class BindingWorker
             var (data, contentType) = ExportImageCompressor.Compress(image.Data, image.ContentType);
             var where = ill.Kind switch
             {
-                IllustrationKind.Cover => "Cover",
-                IllustrationKind.Portrait => "Portrait",
-                _ => ill.ChapterId is int id && chapters.TryGetValue(id, out var ch) ? $"Chapter {ch.Number}" : "Scene",
+                IllustrationKind.Cover => Texts.T("tg.worker.cover"),
+                IllustrationKind.Portrait => Texts.T("tg.worker.portrait"),
+                _ => ill.ChapterId is int id && chapters.TryGetValue(id, out var ch) ? Texts.T("tg.worker.chapter", new { n = ch.Number }) : Texts.T("tg.worker.scene"),
             };
             var caption = $"🎨 <b>{H(where)}</b>" + (ill.Caption.Length > 0 ? $" — {H(Clip(ill.Caption, 800))}" : "");
             var ext = contentType == "image/jpeg" ? "jpg" : contentType == "image/webp" ? "webp" : "png";
@@ -789,7 +810,7 @@ public sealed class BindingWorker
             var messageId = 0;
             // Typed in the web UI (or over MCP): show it so the thread reads as the whole conversation.
             if (m.Origin is null || !m.Origin.StartsWith("Telegram", StringComparison.Ordinal))
-                messageId = (await SendTextAsync($"✍️ <b>{H(m.Origin ?? "Author (web)")}</b>\n{H(Clip(m.Content, 3500))}", silent: true)).MessageId;
+                messageId = (await SendTextAsync($"✍️ <b>{H(m.Origin ?? Texts.T("tg.worker.authorWeb"))}</b>\n{H(Clip(m.Content, 3500))}", silent: true)).MessageId;
             link = await tg.AddLinkAsync(new TelegramMessageLink
             {
                 BindingId = _b.Id, Kind = TelegramLinkKind.ChatMessage, RefId = m.Id, MessageId = messageId,
@@ -800,9 +821,9 @@ public sealed class BindingWorker
         if (m.Status == BookChatMessageStatus.Failed)
         {
             var keyboard = _b.Level >= TelegramAccessLevel.Participate
-                ? new List<IReadOnlyList<TgButton>> { new[] { new TgButton("🔁 Retry", Callback(_b.Id, "retry", m.Id)) } }
+                ? new List<IReadOnlyList<TgButton>> { new[] { new TgButton(Texts.T("tg.worker.retry"), Callback(_b.Id, "retry", m.Id)) } }
                 : null;
-            await SendTextAsync($"⚠️ The reply to “{H(Clip(m.Content, 120))}” failed or was stopped.", keyboard,
+            await SendTextAsync(Texts.T("tg.worker.replyFailed", new { text = H(Clip(m.Content, 120)) }), keyboard,
                 replyTo: link.MessageId > 0 ? link.MessageId : null);
         }
         link.ContentHash = status;
@@ -814,7 +835,7 @@ public sealed class BindingWorker
         var text = m.Content.Trim();
         var conflicts = ReadConflicts(m.ConflictsJson);
         if (conflicts.Count > 0)
-            text += "\n\n⚠️ Conflicts with the book:\n" + string.Join("\n", conflicts.Select(c => "• " + c));
+            text += "\n\n" + Texts.T("tg.worker.conflicts") + "\n" + string.Join("\n", conflicts.Select(c => "• " + c));
         var first = 0;
         foreach (var chunk in SplitForMessages(text.Length > 0 ? text : "…"))
         {
@@ -834,7 +855,7 @@ public sealed class BindingWorker
             return (JsonSerializer.Deserialize<List<ChatConflict>>(json,
                         new JsonSerializerOptions { PropertyNameCaseInsensitive = true }) ?? [])
                 .Where(c => !string.IsNullOrWhiteSpace(c.Description))
-                .Select(c => c.Chapter is int n ? $"{c.Description} (chapter {n})" : c.Description)
+                .Select(c => c.Chapter is int n ? Texts.T("tg.worker.conflictChapter", new { text = c.Description, n }) : c.Description)
                 .ToList();
         }
         catch (JsonException) { return []; }
@@ -883,12 +904,11 @@ public sealed class BindingWorker
         }
 
         var footer = !canAct && proposals.Any(IsOpen)
-            ? "This chat can only follow the book — apply these in abook, or ask the book's owner for Participate access."
+            ? Texts.T("tg.worker.followOnly")
             : canAct && proposals.Count(IsOpen) >= 2
-                ? "Tick several and apply them together — or reply with their numbers (“1 3”, “reject 2”). " +
-                  "Anything else? Reply with what to change and get a revised list."
+                ? Texts.T("tg.worker.tickSeveral")
                 : canAct && proposals.Any(IsOpen)
-                    ? "Anything else? Reply with what to change and get a revised list."
+                    ? Texts.T("tg.worker.anythingElse")
                     : null;
         var keyboard = canAct ? ProposalsKeyboard(_b.Id, m.Id, proposals, ticked) : [];
         var rich = ProposalsRich(_b.Id, proposals, footer is null ? null : H(footer));
@@ -935,7 +955,7 @@ public sealed class BindingWorker
 
         _lastDraft = DateTime.UtcNow;
         var body = live.Content.Length > MaxDraftTail ? "…" + live.Content[^MaxDraftTail..] : live.Content;
-        var header = $"✍️ {live.AgentRole} · ~{N(CountWords(live.Content))} words\n\n";
+        var header = Texts.T("tg.worker.draft", new { role = live.AgentRole, words = Texts.T("tg.worker.words", new { count = CountWords(live.Content) }) }) + "\n\n";
         var draftId = DraftId(_b.BookId, live.ChapterId);
         try
         {

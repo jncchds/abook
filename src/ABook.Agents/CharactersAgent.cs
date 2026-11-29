@@ -27,7 +27,7 @@ public class CharactersAgent : AgentBase
         Book book, StoryBible bible, CancellationToken ct = default)
     {
         var bookId = book.Id;
-        await Notifier.NotifyWorkflowProgressAsync(bookId, "Planning: Phase 2/4 - Characters...", false, ct);
+        await Notifier.NotifyWorkflowProgressAsync(bookId, Texts.T("agents.phaseCharacters"), false, ct);
         await ReportRunningAsync(bookId, AgentRole.CharactersAgent, null, ct);
 
         var (client, config) = await GetChatClientAsync(bookId);
@@ -62,7 +62,7 @@ public class CharactersAgent : AgentBase
         if (failure is null && parseError is null && !PartialJson.IsComplete(raw))
         {
             parseError = new FormatException(
-                "The response was cut off before the character list was closed (the model likely hit its token limit).");
+                Texts.T("agents.charactersCutOff"));
             Logger.LogWarning("[Book {BookId}] CharactersAgent: response truncated — salvaged {Count} profile(s).",
                 bookId, characters.Count);
         }
@@ -78,7 +78,7 @@ public class CharactersAgent : AgentBase
             Logger.LogWarning("[Book {BookId}] CharactersAgent: dropped {Count} unusable element(s): {Detail}",
                 bookId, skipped.Count, string.Join(" | ", skipped));
             await ReportNoteAsync(bookId, null, AgentRole.CharactersAgent,
-                PlanningParse.KeptSummary(skipped, characters.Count, "character(s)"), ct);
+                PlanningParse.KeptSummary(skipped, Texts.T("agents.keptCharacters", new { count = characters.Count })), ct);
         }
 
         // Snapshot existing characters before deleting so they are preserved in history
@@ -110,7 +110,7 @@ public class CharactersAgent : AgentBase
         await Repo.UpdateAsync(book);
         await Notifier.NotifyStatusChangedAsync(bookId, AgentRole.CharactersAgent, RunStates.Done, ct: ct);
         await Notifier.NotifyWorkflowProgressAsync(bookId,
-            $"Planning: {characters.Count} character{(characters.Count == 1 ? "" : "s")} saved. (complete)", false, ct);
+            Texts.T("agents.charactersSaved", new { count = characters.Count }), false, ct);
         return characters;
     }
 
@@ -149,8 +149,8 @@ public class CharactersAgent : AgentBase
         {
             await ReportErrorAsync(bookId, null, AgentRole.CharactersAgent,
                 parseError is not null
-                    ? $"No characters could be saved: {parseError.Message} Try again."
-                    : "The Characters run failed before any complete profile arrived. Nothing was saved — try again.");
+                    ? Texts.T("agents.noCharactersSaved", new { detail = parseError.Message })
+                    : Texts.T("agents.charactersFailedNothing"));
             return;
         }
 
@@ -167,11 +167,10 @@ public class CharactersAgent : AgentBase
         Logger.LogWarning("[Book {BookId}] CharactersAgent: kept {Count} character(s) salvaged from the interrupted run.",
             bookId, saved.Count);
         await ReportErrorAsync(bookId, null, AgentRole.CharactersAgent,
-            $"The Characters run was interrupted. Kept the {saved.Count} profile{(saved.Count == 1 ? "" : "s")} " +
-            "received before the failure — run it again to complete the set." +
-            (parseError is not null ? $" Reason: {parseError.Message}" : ""));
+            Texts.T("agents.charactersInterrupted", new { count = saved.Count }) +
+            (parseError is not null ? Texts.T("agents.reason", new { detail = parseError.Message }) : ""));
         await Notifier.NotifyWorkflowProgressAsync(bookId,
-            $"Planning: kept {saved.Count} character{(saved.Count == 1 ? "" : "s")} from the interrupted run.",
+            Texts.T("agents.charactersKeptProgress", new { count = saved.Count }),
             false, CancellationToken.None);
     }
 

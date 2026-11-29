@@ -1,6 +1,6 @@
 import axios from 'axios'
 import { clearChatCaches } from './utils/chatCache'
-import { translateNow } from './i18n'
+import { currentLanguage, translateNow } from './i18n'
 
 const api = axios.create({ baseURL: '/api' })
 
@@ -57,6 +57,7 @@ export async function getAccessToken(): Promise<string | null> {
 const PUBLIC_AUTH_ENDPOINTS = new Set(['/auth/setup', '/auth/login', '/auth/register', '/auth/logout', '/auth/refresh'])
 
 api.interceptors.request.use(async config => {
+  config.headers['Accept-Language'] = currentLanguage()
   if (!PUBLIC_AUTH_ENDPOINTS.has(config.url ?? '')) {
     const token = await getAccessToken()
     if (token) config.headers.Authorization = `Bearer ${token}`

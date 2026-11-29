@@ -190,6 +190,13 @@ using (var scope = app.Services.CreateScope())
         app.Logger.LogInformation("Deleted {Count} expired or revoked sign-in sessions.", staleSessions);
 }
 
+// Server messages (errors, book-chat notes) in the language the UI sends; English otherwise. Agent runs set
+// their own scope from the book's owner (AgentRunnerService), the Telegram bot from the chat it answers.
+app.Use(async (context, next) =>
+{
+    using (Texts.Use(SupportedLanguages.FromTag(context.Request.Headers.AcceptLanguage)))
+        await next(context);
+});
 app.UseAuthentication();
 app.UseAuthorization();
 app.UseDefaultFiles();

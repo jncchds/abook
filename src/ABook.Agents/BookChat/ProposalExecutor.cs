@@ -47,28 +47,28 @@ public class ProposalExecutor(
     /// <summary>Why <paramref name="p"/> cannot be undone now, or null when it can.</summary>
     public async Task<string?> UndoBlockerAsync(int bookId, ChatProposal p)
     {
-        if (BookChatActions.IsStep(p.Type)) return "A check, summary or breakdown changes nothing in the book — there is nothing to undo.";
+        if (BookChatActions.IsStep(p.Type)) return Texts.T("chat.undo.step");
         if (p.Type == BookChatActions.WriteSection)
-            return "Writing a section only queued its chapters — undo each chapter's writing on its own card.";
-        if (p.Status != ChatProposalStatus.Applied) return "Only an applied change can be undone.";
+            return Texts.T("chat.undo.section");
+        if (p.Status != ChatProposalStatus.Applied) return Texts.T("chat.undo.notApplied");
         if (p.Type is BookChatActions.UpdatePremise or BookChatActions.UpdateStoryBible
             && await repo.GetByIdAsync(bookId) is { } book && BookContentService.IsBibleLocked(book))
-            return "The premise and Story Bible are locked. Unlock them in Book Settings first.";
+            return Texts.T("chat.undo.locked");
         var applied = await repo.GetProposalsByStatusAsync(bookId, ChatProposalStatus.Applied);
         var later = applied.FirstOrDefault(o => o.Id != p.Id && o.Target == p.Target && p.Target is not null && o.AppliedAt > p.AppliedAt);
-        if (later is not null) return $"\"{later.Label}\" changed the same thing later — undo it first.";
+        if (later is not null) return Texts.T("chat.undo.later", new { label = later.Label });
         var dependent = applied.FirstOrDefault(o => o.DependsOnProposalId == p.Id);
-        if (dependent is not null) return $"\"{dependent.Label}\" builds on this change — undo it first.";
+        if (dependent is not null) return Texts.T("chat.undo.dependent", new { label = dependent.Label });
         // Undoing an added chapter removes it: not while it holds prose (written in the chat or by hand).
         if (p.Type == BookChatActions.AddChapter && p.Target is { } t && t.StartsWith("chapter:")
             && int.TryParse(t[8..], out var chapterId)
             && await repo.GetChapterAsync(bookId, chapterId) is { IsArchived: false } chapter && chapter.Content.Trim().Length > 0)
-            return $"Chapter {chapter.Number} has been written — undo its writing first.";
+            return Texts.T("chat.undo.chapterWritten", new { n = chapter.Number });
         // Undoing an added section removes it with its chapters: not while one of them holds prose.
         if (p.Type == BookChatActions.AddSection && p.Target is { } st && st.StartsWith("section:")
             && int.TryParse(st[8..], out var sectionId)
             && (await repo.GetChaptersAsync(bookId)).FirstOrDefault(c => c.SectionId == sectionId && c.Content.Trim().Length > 0) is { } writtenChapter)
-            return $"Chapter {writtenChapter.Number} of this section has been written — undo its writing first.";
+            return Texts.T("chat.undo.sectionChapterWritten", new { n = writtenChapter.Number });
         return null;
     }
 
@@ -148,8 +148,8 @@ public class ProposalExecutor(
                 default:
                     q.Status = ChatProposalStatus.Pending;
                     q.ResultNote = before is null
-                        ? "Not started: what it waited for is gone. Apply it when you are ready."
-                        : $"Not started: \"{before.Label}\" did not go through. Apply it when you are ready.";
+                        ? Texts.T("chat.notStartedGone")
+                        : Texts.T("chat.notStartedFailed", new { label = before.Label });
                     await repo.UpdateProposalAsync(q);
                     await notifier.NotifyBookChatAsync(bookId, q.MessageId, CancellationToken.None);
                     continue;
@@ -189,7 +189,7 @@ public class ProposalExecutor(
             var q = cycles[i];
             q.Status = ChatProposalStatus.Queued;
             q.QueuedAfterProposalId = cycles[i - 1].Id;
-            q.ResultNote = $"Queued: starts after \"{cycles[i - 1].Label}\" is written and checked, and its follow-ups are applied or rejected.";
+            q.ResultNote = Texts.T("chat.queuedAfter", new { label = cycles[i - 1].Label });
             await repo.UpdateProposalAsync(q);
             await notifier.NotifyBookChatAsync(bookId, q.MessageId, ct);
         }
@@ -199,7 +199,7 @@ public class ProposalExecutor(
         if (prose.Any(p => p.Type == BookChatActions.WriteChapter)
             && await repo.GetByIdAsync(bookId) is { Mode: BookMode.Interactive, StoryBibleLockedAt: null }
             && await content.LockStoryBibleAsync(bookId))
-            await chat.AddEventAsync(bookId, "📌 The premise and Story Bible are now locked — writing has started.");
+            await chat.AddEventAsync(bookId, Texts.T("chat.locked"));
 
         // Chapter → whether it needs a continuity check (written or revised; a patch alone only needs a new summary).
         var changed = new Dictionary<int, bool>();
@@ -231,7 +231,7 @@ public class ProposalExecutor(
                           && (p.Type == BookChatActions.SummarizeChapter || (p.Type == BookChatActions.CheckChapter && checkedAlready));
             if (!covered) { await ApplyOneAsync(bookId, p, ct); continue; }
             p.AppliedAt = DateTime.UtcNow;
-            await FinishAsync(bookId, p, ChatProposalStatus.Applied, "Already done after the chapter changed — see its follow-up.");
+            await FinishAsync(bookId, p, ChatProposalStatus.Applied, Texts.T("chat.alreadyDone"));
         }
     }
 
@@ -251,28 +251,27 @@ public class ProposalExecutor(
             var a = ChatActionPayload.FromJson(p.PayloadJson);
             var section = a.SectionId is int sectionId && await repo.GetSectionAsync(bookId, sectionId) is { IsArchived: false } s
                 ? s
-                : throw new InvalidOperationException("The section no longer exists.");
+                : throw new InvalidOperationException(Texts.T("chat.sectionGone"));
             var inBatch = batch.Where(o => o.Type == BookChatActions.WriteChapter)
                 .Select(o => ChatActionPayload.FromJson(o.PayloadJson).ChapterId).OfType<int>().ToHashSet();
             var chapters = (await repo.GetChaptersAsync(bookId))
                 .Where(c => c.SectionId == section.Id && c.Content.Trim().Length == 0 && !inBatch.Contains(c.Id))
                 .ToList();
             if (chapters.Count == 0)
-                throw new InvalidOperationException($"Every chapter of Section {section.Number} is written (or being written in this batch).");
+                throw new InvalidOperationException(Texts.T("chat.sectionAllWritten", new { n = section.Number }));
 
-            var actions = chapters.Select(c => Raw(BookChatActions.WriteChapter, $"Write Chapter {c.Number}: {c.Title}",
+            var actions = chapters.Select(c => Raw(BookChatActions.WriteChapter, Texts.T("chat.writeChapter", new { n = c.Number, title = c.Title }),
                 chapter: c.Number, instructions: a.Instructions)).ToList();
             var message = await chat.ProposeAsync(bookId,
-                $"✍️ Writing Section {section.Number} \"{section.Title}\": {chapters.Count} chapter(s), one at a time — each starts " +
-                "once the one before it is written and checked, and its follow-ups are applied or rejected.",
+                Texts.T("chat.writingSection", new { n = section.Number, title = section.Title, count = chapters.Count }),
                 actions, maxActions: actions.Count);
             p.AppliedAt = DateTime.UtcNow;
-            await FinishAsync(bookId, p, ChatProposalStatus.Applied, $"Queued {chapters.Count} chapter(s) of Section {section.Number} — see the message below.");
+            await FinishAsync(bookId, p, ChatProposalStatus.Applied, Texts.T("chat.queuedSection", new { count = chapters.Count, n = section.Number }));
             return message.Proposals.OrderBy(o => o.Ordinal).ToList();
         }
         catch (OperationCanceledException) when (ct.IsCancellationRequested)
         {
-            await FinishAsync(bookId, p, ChatProposalStatus.Failed, "Stopped before it finished.");
+            await FinishAsync(bookId, p, ChatProposalStatus.Failed, Texts.T("chat.stopped"));
             throw;
         }
         catch (Exception ex)
@@ -325,9 +324,9 @@ public class ProposalExecutor(
             var own = allChapters.Where(c => c.SectionId == sectionId).ToList();
             if (own.Count == 1 && section.PlannedChapters > 1 && own[0].Content.Trim().Length == 0)
             {
-                actions.Add(Raw(BookChatActions.BreakDownSection, $"Break Section {section.Number} down into {section.PlannedChapters} chapters",
+                actions.Add(Raw(BookChatActions.BreakDownSection, Texts.T("chat.breakDownLabel", new { n = section.Number, count = section.PlannedChapters }),
                     section: section.Number));
-                lines.Add($"Section {section.Number} \"{section.Title}\" is planned for {section.PlannedChapters} chapters — break it down into them when you are ready.");
+                lines.Add(Texts.T("chat.breakDownLine", new { n = section.Number, title = section.Title, count = section.PlannedChapters }));
             }
             else if (own.Count > 0) outlined.Add((added, own[0].Id));
         }
@@ -350,24 +349,24 @@ public class ProposalExecutor(
         foreach (var sectionId in sectionCards)
         {
             if (OpenForSection(sectionId) || await repo.GetSectionAsync(bookId, sectionId) is not { IsArchived: false } section) continue;
-            actions.Add(Raw(BookChatActions.WriteSection, $"Write Section {section.Number}: {section.Title}", section: section.Number));
-            lines.Add($"The chapters of Section {section.Number} \"{section.Title}\" are planned — write them one after another when you are ready.");
+            actions.Add(Raw(BookChatActions.WriteSection, Texts.T("chat.writeSectionLabel", new { n = section.Number, title = section.Title }), section: section.Number));
+            lines.Add(Texts.T("chat.writeSectionLine", new { n = section.Number, title = section.Title }));
         }
 
         foreach (var (added, chapter) in candidates)
         {
-            var name = chapter.Title.Trim().Length > 0 ? $"Chapter {chapter.Number}: {chapter.Title}" : $"Chapter {chapter.Number}";
+            var name = chapter.Title.Trim().Length > 0 ? Texts.T("chat.chapterName", new { n = chapter.Number, title = chapter.Title }) : Texts.T("chat.chapterNameShort", new { n = chapter.Number });
             if (chapter.Content.Trim().Length == 0)
             {
                 if (chapter.SectionId is int sid && sectionCards.Contains(sid)) continue;
-                actions.Add(Raw(BookChatActions.WriteChapter, $"Write {name}", chapter: chapter.Number));
-                lines.Add($"The outline of {name} is ready — write it when you are.");
+                actions.Add(Raw(BookChatActions.WriteChapter, Texts.T("chat.writeLabel", new { name }), chapter: chapter.Number));
+                lines.Add(Texts.T("chat.outlineReady", new { name }));
             }
             else if (added.Type == BookChatActions.UpdateChapterOutline)
             {
-                actions.Add(Raw(BookChatActions.ReviseChapter, $"Revise {name} to follow its new outline", chapter: chapter.Number,
+                actions.Add(Raw(BookChatActions.ReviseChapter, Texts.T("chat.reviseToOutlineLabel", new { name }), chapter: chapter.Number,
                     instructions: Prompts.Current.BookChatReviseToOutline));
-                lines.Add($"{name} is already written — revise it to follow the new outline, or keep it as it is.");
+                lines.Add(Texts.T("chat.reviseToOutlineLine", new { name }));
             }
         }
         if (actions.Count > 0) await chat.ProposeAsync(bookId, "➡️ " + string.Join("\n\n", lines), actions);
@@ -386,7 +385,7 @@ public class ProposalExecutor(
                 if (other.MessageId == group.Key && other.OptionGroup is not null && !chosen.Contains(other.OptionGroup))
                 {
                     other.Status = ChatProposalStatus.Rejected;
-                    other.ResultNote = "Another alternative was chosen.";
+                    other.ResultNote = Texts.T("chat.otherAlternative");
                     await repo.UpdateProposalAsync(other);
                 }
         }
@@ -399,7 +398,7 @@ public class ProposalExecutor(
         if (p.DependsOnProposalId is int dependency
             && await repo.GetProposalAsync(bookId, dependency) is not { Status: ChatProposalStatus.Applied })
         {
-            await FinishAsync(bookId, p, ChatProposalStatus.Failed, "It needs the change it depends on applied first.");
+            await FinishAsync(bookId, p, ChatProposalStatus.Failed, Texts.T("chat.needsDependency"));
             return null;
         }
 
@@ -417,7 +416,7 @@ public class ProposalExecutor(
         }
         catch (OperationCanceledException) when (ct.IsCancellationRequested)
         {
-            await FinishAsync(bookId, p, ChatProposalStatus.Failed, "Stopped before it finished.");
+            await FinishAsync(bookId, p, ChatProposalStatus.Failed, Texts.T("chat.stopped"));
             throw;
         }
         catch (Exception ex)
@@ -459,7 +458,7 @@ public class ProposalExecutor(
                 outcome = await editor.PatchAsync(bookId, chapterId, issues, AgentCreatedBy.BookChat, ct);
                 if (outcome.Applied.Count == 0)
                     throw new InvalidOperationException(
-                        $"None of the texts to replace are in the chapter any more ({outcome.Skipped.FirstOrDefault().Reason ?? "not found"}).");
+                        Texts.T("chat.noTextsToReplace", new { reason = outcome.Skipped.FirstOrDefault().Reason ?? Texts.T("agents.editor.notFoundShort") }));
             }, "Edited");
 
             var (beforeVersion, afterVersion) = (group[0].BeforeVersionId, group[0].AfterVersionId);
@@ -477,20 +476,20 @@ public class ProposalExecutor(
                     p.AfterJson = change.After;
                     p.AppliedAt = appliedAt;
                     await FinishAsync(bookId, p, ChatProposalStatus.Applied,
-                        others > 0 ? $"{change.Note} One edit with {others} other fix(es) — undoing it undoes them all." : change.Note);
+                        others > 0 ? Texts.T("chat.oneEdit", new { note = change.Note, count = others }) : change.Note);
                 }
                 else
                 {
-                    var reason = outcome.Skipped.FirstOrDefault(s => ReferenceEquals(s.Issue, issues[i])).Reason ?? "not found";
+                    var reason = outcome.Skipped.FirstOrDefault(s => ReferenceEquals(s.Issue, issues[i])).Reason ?? Texts.T("agents.editor.notFoundShort");
                     p.BeforeVersionId = p.AfterVersionId = null;
-                    await FinishAsync(bookId, p, ChatProposalStatus.Failed, $"Not applied: {reason}.");
+                    await FinishAsync(bookId, p, ChatProposalStatus.Failed, Texts.T("chat.notApplied", new { reason }));
                 }
             }
             return chapterId;
         }
         catch (OperationCanceledException) when (ct.IsCancellationRequested)
         {
-            foreach (var p in group) await FinishAsync(bookId, p, ChatProposalStatus.Failed, "Stopped before it finished.");
+            foreach (var p in group) await FinishAsync(bookId, p, ChatProposalStatus.Failed, Texts.T("chat.stopped"));
             throw;
         }
         catch (Exception ex)
@@ -561,8 +560,8 @@ public class ProposalExecutor(
             {
                 var sections = (await repo.GetSectionsAsync(bookId)).ToList();
                 var index = sections.FindIndex(s => s.Id == a.SectionId);
-                if (index < 0) throw new InvalidOperationException("The section no longer exists.");
-                await EnsureNothingWrittenAsync(bookId, sections[index], "moved");
+                if (index < 0) throw new InvalidOperationException(Texts.T("chat.sectionGone"));
+                await EnsureNothingWrittenAsync(bookId, sections[index], "chat.sectionWrittenMoved");
                 // Where it was, for undo.
                 var previous = index > 0 ? sections[index - 1] : null;
                 p.PayloadJson = (a with { UndoAfterSectionId = previous?.Id, UndoAtStart = previous is null }).ToJson();
@@ -571,17 +570,17 @@ public class ProposalExecutor(
             case BookChatActions.ArchiveSection:
             {
                 var section = await repo.GetSectionAsync(bookId, a.SectionId!.Value)
-                    ?? throw new InvalidOperationException("The section no longer exists.");
-                await EnsureNothingWrittenAsync(bookId, section, "removed");
+                    ?? throw new InvalidOperationException(Texts.T("chat.sectionGone"));
+                await EnsureNothingWrittenAsync(bookId, section, "chat.sectionWrittenRemoved");
                 return (await content.ArchiveSectionAsync(bookId, section.Id), null);
             }
             case BookChatActions.MoveChapter:
             {
                 var chapters = (await repo.GetChaptersAsync(bookId)).ToList();
                 var index = chapters.FindIndex(c => c.Id == a.ChapterId);
-                if (index < 0) throw new InvalidOperationException("The chapter no longer exists.");
+                if (index < 0) throw new InvalidOperationException(Texts.T("chat.chapterGone"));
                 if (chapters[index].Content.Trim().Length > 0)
-                    throw new InvalidOperationException($"Chapter {chapters[index].Number} has been written — only chapters not written yet can be moved.");
+                    throw new InvalidOperationException(Texts.T("chat.chapterWrittenNoMove", new { n = chapters[index].Number }));
                 // Where it was, for undo.
                 var previous = index > 0 ? chapters[index - 1] : null;
                 p.PayloadJson = (a with { UndoAfterChapterId = previous?.Id, UndoAtStart = previous is null }).ToJson();
@@ -627,7 +626,7 @@ public class ProposalExecutor(
                         AgentCreatedBy.BookChat, ct);
                     if (outcome.Applied.Count == 0)
                         throw new InvalidOperationException(
-                            $"The text to replace is no longer in the chapter ({outcome.Skipped.FirstOrDefault().Reason ?? "not found"}).");
+                            Texts.T("chat.textGone", new { reason = outcome.Skipped.FirstOrDefault().Reason ?? Texts.T("agents.editor.notFoundShort") }));
                 }, "Edited"), a.ChapterId);
             case BookChatActions.CheckOutline:
                 return (await CheckOutlineStepAsync(bookId, a.ChapterId ?? await AddedChapterIdAsync(bookId, p), ct), null);
@@ -638,16 +637,16 @@ public class ProposalExecutor(
                 return (await BreakDownStepAsync(bookId, a.SectionId ?? await AddedSectionIdAsync(bookId, p),
                     BookContentRender.Number(a.Changes.GetValueOrDefault(BookContentRender.PlannedChaptersField)), ct), null);
             default:   // write_section is expanded by the batch, never run on its own
-                throw new InvalidOperationException($"Unknown action \"{a.Type}\".");
+                throw new InvalidOperationException(Texts.T("chat.unknownAction", new { type = a.Type }));
         }
     }
 
     /// <summary>Refuses to move or remove a section once one of its chapters holds prose: written chapters never move.</summary>
-    private async Task EnsureNothingWrittenAsync(int bookId, Section section, string verb)
+    private async Task EnsureNothingWrittenAsync(int bookId, Section section, string messageKey)
     {
         if ((await repo.GetChaptersAsync(bookId)).FirstOrDefault(c => c.SectionId == section.Id && c.Content.Trim().Length > 0) is { } written)
             throw new InvalidOperationException(
-                $"Chapter {written.Number} of Section {section.Number} has been written — only sections with nothing written can be {verb}.");
+                Texts.T(messageKey, new { n = written.Number, section = section.Number }));
     }
 
     /// <summary>
@@ -661,7 +660,7 @@ public class ProposalExecutor(
         if (added is not null && TargetIdOrZero(added, "section:") is var sectionId and > 0
             && (await repo.GetChaptersAsync(bookId)).FirstOrDefault(c => c.SectionId == sectionId) is { } first)
             return first.Id;
-        throw new InvalidOperationException("The chapter to write was not added.");
+        throw new InvalidOperationException(Texts.T("chat.chapterNotAdded"));
     }
 
     /// <summary>The section a breakdown needs, added by the proposal it depends on.</summary>
@@ -670,7 +669,7 @@ public class ProposalExecutor(
         var added = p.DependsOnProposalId is int id ? await repo.GetProposalAsync(bookId, id) : null;
         return added is not null && TargetIdOrZero(added, "section:") is var sectionId and > 0
             ? sectionId
-            : throw new InvalidOperationException("The section to break down was not added.");
+            : throw new InvalidOperationException(Texts.T("chat.sectionNotAdded"));
     }
 
     /// <summary>Runs a prose change, recording the versions before and after so it can be undone.</summary>
@@ -690,7 +689,7 @@ public class ProposalExecutor(
             await repo.UpdateChapterAsync(after);
             await notifier.NotifyChapterUpdatedAsync(bookId, chapterId);
         }
-        return new ContentChange($"{verb} Chapter {after.Number} ({WordCount(after.Content)} words).", beforeContent, after.Content, chapterId);
+        return new ContentChange(Texts.T($"chat.prose.{verb}", new { n = after.Number, count = WordCount(after.Content) }), beforeContent, after.Content, chapterId);
     }
 
     private static int WordCount(string text) => text.Split((char[]?)null, StringSplitOptions.RemoveEmptyEntries).Length;
@@ -712,7 +711,7 @@ public class ProposalExecutor(
         catch (Exception ex)
         {
             logger.LogWarning(ex, "[Book {BookId}] Summarizing chapter {ChapterId} failed.", bookId, chapterId);
-            lines.Add($"⚠️ The chapter summary could not be written: {ex.Message}");
+            lines.Add(Texts.T("chat.summaryFailed", new { detail = ex.Message }));
         }
 
         if (check)
@@ -722,14 +721,14 @@ public class ProposalExecutor(
             catch (Exception ex)
             {
                 logger.LogWarning(ex, "[Book {BookId}] Checking chapter {ChapterId} failed.", bookId, chapterId);
-                lines.Add($"⚠️ The continuity check failed: {ex.Message}");
+                lines.Add(Texts.T("chat.checkFailed", new { detail = ex.Message }));
             }
         }
 
         var header = $"✍️ Chapter {chapter.Number} \"{chapter.Title}\" is {(check ? "written" : "updated")} ({WordCount(chapter.Content)} words).";
-        if (actions.Count > 0) lines.Add("Proposed follow-ups are below — apply the ones you want.");
+        if (actions.Count > 0) lines.Add(Texts.T("chat.followUps"));
         if (actions.Count > 0 && (await repo.GetProposalsByStatusAsync(bookId, ChatProposalStatus.Queued)).FirstOrDefault() is { } next)
-            lines.Add($"⏭ Next: \"{next.Label}\" — it starts once every suggestion below is applied or rejected.");
+            lines.Add(Texts.T("chat.next", new { label = next.Label }));
         await chat.ProposeAsync(bookId, string.Join("\n\n", lines.Prepend(header)), actions);
 
         if (check && (await repo.GetByIdAsync(bookId))?.IllustrationsEnabled == true)
@@ -746,7 +745,7 @@ public class ProposalExecutor(
         state.UpdateRunRole(bookId, AgentRole.ChapterSummarizer, chapter.Id);
         if (await summarizer.SummarizeAsync(bookId, chapter.Id, ct) is not { } summary) return;
         foreach (var c in summary.NewCharacters)
-            actions.Add(Raw(BookChatActions.UpsertCharacter, $"Add {c.Name}, who appears in Chapter {chapter.Number}", name: c.Name,
+            actions.Add(Raw(BookChatActions.UpsertCharacter, Texts.T("chat.addCharacter", new { name = c.Name, n = chapter.Number }), name: c.Name,
                 changes: [new("role", c.Role.ToString()), new("notes", c.Description), new("firstAppearanceChapterNumber", chapter.Number.ToString())]));
         var statuses = (await repo.GetPlotThreadsAsync(bookId))
             .ToDictionary(t => t.Name, t => t.Status, StringComparer.OrdinalIgnoreCase);
@@ -771,11 +770,11 @@ public class ProposalExecutor(
             actions.Add(Raw(BookChatActions.PatchChapter, issue.Description, chapter: chapter.Number,
                 originalText: issue.OriginalText, replacementText: issue.ReplacementText));
         if (rewrites.Count > 0)
-            actions.Add(Raw(BookChatActions.ReviseChapter, $"Revise Chapter {chapter.Number} for {rewrites.Count} issue(s)",
+            actions.Add(Raw(BookChatActions.ReviseChapter, Texts.T("chat.reviseForIssues", new { n = chapter.Number, count = rewrites.Count }),
                 chapter: chapter.Number, instructions: Prompts.Current.RewriteInstructions(rewrites, null)));
         return patches.Length + rewrites.Count == 0
-            ? "The continuity check found no issues."
-            : $"The continuity check found {patches.Length + rewrites.Count} issue(s): {result.Summary}";
+            ? Texts.T("chat.checkNoIssues")
+            : Texts.T("chat.checkFound", new { count = patches.Length + rewrites.Count, summary = result.Summary });
     }
 
     /// <summary>
@@ -787,27 +786,27 @@ public class ProposalExecutor(
     {
         var chapter = AgentBase.EnsureNotArchived(await repo.GetChapterAsync(bookId, chapterId)
             ?? throw new InvalidOperationException($"Chapter {chapterId} not found."));
-        if (chapter.Content.Trim().Length == 0) throw new InvalidOperationException($"Chapter {chapter.Number} is not written yet.");
+        if (chapter.Content.Trim().Length == 0) throw new InvalidOperationException(Texts.T("chat.notWritten", new { n = chapter.Number }));
         // The checker reviews finished chapters only; any other status would turn it into a whole-book review.
         if (check && chapter.Status is not (ChapterStatus.Done or ChapterStatus.Review))
-            throw new InvalidOperationException($"Chapter {chapter.Number} is not finished (it is {chapter.Status}).");
+            throw new InvalidOperationException(Texts.T("chat.notFinished", new { n = chapter.Number, status = chapter.Status }));
 
         var actions = new List<RawChatAction>();
-        var name = $"Chapter {chapter.Number} \"{chapter.Title}\"";
+        var name = Texts.T("chat.chapterQuoted", new { n = chapter.Number, title = chapter.Title });
         string text, note;
         if (check)
         {
             var line = await CheckIntoAsync(bookId, chapter, actions, ct);
-            text = $"🔎 Continuity check of {name}: {line}";
-            note = actions.Count == 0 ? "No issues found." : $"Found {actions.Count} fix(es) — see the message below.";
+            text = Texts.T("chat.checkOf", new { name, line });
+            note = actions.Count == 0 ? Texts.T("chat.noIssues") : Texts.T("chat.foundFixes", new { count = actions.Count });
         }
         else
         {
             await SummarizeIntoAsync(bookId, chapter, actions, ct);
-            text = $"📝 {name} is summarized again." + (actions.Count == 0 ? " It introduces no new characters or plot-thread changes." : "");
-            note = actions.Count == 0 ? "Summary rewritten." : $"Summary rewritten; {actions.Count} update(s) proposed below.";
+            text = Texts.T("chat.summarizedAgain", new { name }) + (actions.Count == 0 ? Texts.T("chat.noNewThings") : "");
+            note = actions.Count == 0 ? Texts.T("chat.summaryRewritten") : Texts.T("chat.summaryRewrittenProposed", new { count = actions.Count });
         }
-        if (actions.Count > 0) text += "\n\nProposed follow-ups are below — apply the ones you want.";
+        if (actions.Count > 0) text += "\n\n" + Texts.T("chat.followUps");
         await chat.ProposeAsync(bookId, text, actions);
         return new ContentChange(note, "", "", chapterId);
     }
@@ -820,27 +819,25 @@ public class ProposalExecutor(
     {
         var chapter = AgentBase.EnsureNotArchived(await repo.GetChapterAsync(bookId, chapterId)
             ?? throw new InvalidOperationException($"Chapter {chapterId} not found."));
-        if (chapter.Outline.Trim().Length == 0) throw new InvalidOperationException($"Chapter {chapter.Number} has no outline to check.");
+        if (chapter.Outline.Trim().Length == 0) throw new InvalidOperationException(Texts.T("chat.noOutline", new { n = chapter.Number }));
 
         state.UpdateRunRole(bookId, AgentRole.ContinuityChecker, chapterId);
         var result = await checker.CheckOutlineAsync(bookId, chapterId, ct);
-        var name = $"Chapter {chapter.Number} \"{chapter.Title}\"";
+        var name = Texts.T("chat.chapterQuoted", new { n = chapter.Number, title = chapter.Title });
         if (result.Issues is null)
         {
-            await chat.ProposeAsync(bookId, $"🔎 The outline of {name} is consistent with the book — no contradictions found.", []);
-            return new ContentChange("No issues found.", "", "", chapterId);
+            await chat.ProposeAsync(bookId, Texts.T("chat.outlineConsistent", new { name }), []);
+            return new ContentChange(Texts.T("chat.noIssues"), "", "", chapterId);
         }
 
         List<RawChatAction> actions = result.FixedOutline is { } fixedOutline
-            ? [Raw(BookChatActions.UpdateChapterOutline, $"Fix the outline of Chapter {chapter.Number}", chapter: chapter.Number,
+            ? [Raw(BookChatActions.UpdateChapterOutline, Texts.T("chat.fixOutlineLabel", new { n = chapter.Number }), chapter: chapter.Number,
                 changes: [new("outline", fixedOutline)])]
             : [];
-        var text = $"🔎 The outline check of {name} found contradictions with the book:\n\n{result.Issues}" +
-                   (actions.Count > 0
-                       ? "\n\nA corrected outline is proposed below."
-                       : "\n\n⚠️ No corrected outline could be written — ask me to fix it, or edit the outline yourself.");
+        var text = Texts.T("chat.outlineContradictions", new { name, issues = result.Issues }) +
+                   (actions.Count > 0 ? Texts.T("chat.correctedProposed") : Texts.T("chat.noCorrection"));
         await chat.ProposeAsync(bookId, text, actions);
-        return new ContentChange(actions.Count > 0 ? "Found contradictions — a fix is proposed below." : "Found contradictions.",
+        return new ContentChange(actions.Count > 0 ? Texts.T("chat.foundContradictionsFix") : Texts.T("chat.foundContradictions"),
             "", "", chapterId);
     }
 
@@ -853,7 +850,7 @@ public class ProposalExecutor(
     /// </summary>
     private async Task<ContentChange> BreakDownStepAsync(int bookId, int sectionId, int? chapterCount, CancellationToken ct)
     {
-        var section = await repo.GetSectionAsync(bookId, sectionId) ?? throw new InvalidOperationException("The section no longer exists.");
+        var section = await repo.GetSectionAsync(bookId, sectionId) ?? throw new InvalidOperationException(Texts.T("chat.sectionGone"));
         if (section.IsArchived) throw new InvalidOperationException($"Section {section.Number} is archived.");
         var count = chapterCount ?? (section.PlannedChapters > 1 ? Math.Min(section.PlannedChapters, BookChatActions.MaxSectionChapters) : null);
 
@@ -862,31 +859,31 @@ public class ProposalExecutor(
         var parts = plan.Parts.Take(BookChatActions.MaxSectionChapters).ToList();
         var current = plan.Current;
         var n = plan.Section.Number;
-        var name = $"Section {n} \"{plan.Section.Title}\"";
+        var name = Texts.T("chat.sectionQuoted", new { n, title = plan.Section.Title });
         if (parts.Count < 2)
         {
             await chat.ProposeAsync(bookId,
-                $"⋔ The breakdown of {name} came back with {parts.Count} chapter(s) — nothing to propose. Run it again, or ask me to plan its chapters.", []);
-            return new ContentChange("The breakdown came back with fewer than two chapters.", "", "");
+                Texts.T("chat.breakdownTooFew", new { name, count = parts.Count }), []);
+            return new ContentChange(Texts.T("chat.breakdownTooFewNote"), "", "");
         }
 
         static List<KeyValuePair<string, string>> Plan(Chapter part) =>
             BookContentRender.Fields(part).Where(kv => kv.Key != "number").ToList();
         var actions = new List<RawChatAction>();
         for (var i = current.Count; i < parts.Count; i++)
-            actions.Add(Raw(BookChatActions.AddChapter, $"Add chapter {i + 1} of {parts.Count} to Section {n}: {parts[i].Title}",
+            actions.Add(Raw(BookChatActions.AddChapter, Texts.T("chat.addPartLabel", new { i = i + 1, count = parts.Count, n, title = parts[i].Title }),
                 section: n, changes: Plan(parts[i])));
         for (var i = 0; i < current.Count && i < parts.Count; i++)
-            actions.Add(Raw(BookChatActions.UpdateChapterOutline, $"Make Chapter {current[i].Number} chapter {i + 1} of {parts.Count}: {parts[i].Title}",
+            actions.Add(Raw(BookChatActions.UpdateChapterOutline, Texts.T("chat.makeChapterLabel", new { n = current[i].Number, i = i + 1, count = parts.Count, title = parts[i].Title }),
                 chapter: current[i].Number, changes: Plan(parts[i])));
         foreach (var extra in current.Skip(parts.Count))
-            actions.Add(Raw(BookChatActions.ArchiveChapter, $"Remove Chapter {extra.Number} \"{extra.Title}\" — the breakdown has no place for it",
+            actions.Add(Raw(BookChatActions.ArchiveChapter, Texts.T("chat.removeExtraLabel", new { n = extra.Number, title = extra.Title }),
                 chapter: extra.Number));
 
         var list = string.Join("\n", parts.Select((c, i) => $"{i + 1}. **{c.Title}** — {c.Outline}"));
         var message = await chat.ProposeAsync(bookId,
-            $"⋔ The planner divided {name} into {parts.Count} chapters:\n\n{list}\n\nApply them together (Apply all)" +
-            (current.Count == 1 ? " — the first chapter's new outline is applied after a chapter is added, so the section keeps its overall plan." : "."),
+            Texts.T("chat.divided", new { name, count = parts.Count, list }) +
+            (current.Count == 1 ? Texts.T("chat.dividedFirst") : "."),
             actions, maxActions: actions.Count);
 
         if (current.Count == 1
@@ -896,7 +893,7 @@ public class ProposalExecutor(
             firstOutline.DependsOnProposalId = firstAdd.Id;
             await repo.UpdateProposalAsync(firstOutline);
         }
-        return new ContentChange($"Divided into {parts.Count} chapters — apply them below.", "", "");
+        return new ContentChange(Texts.T("chat.dividedNote", new { count = parts.Count }), "", "");
     }
 
     private static RawChatAction Raw(string type, string label, int? chapter = null, string? name = null,
@@ -952,7 +949,7 @@ public class ProposalExecutor(
                     if (sibling.Id != p.Id && sibling.Type == BookChatActions.PatchChapter && sibling.AfterVersionId == afterVersion)
                     {
                         sibling.Status = ChatProposalStatus.Undone;
-                        sibling.ResultNote = $"Undone together with \"{p.Label}\" (they were one edit).";
+                        sibling.ResultNote = Texts.T("chat.undo.together", new { label = p.Label });
                         await repo.UpdateProposalAsync(sibling);
                         await notifier.NotifyBookChatAsync(bookId, sibling.MessageId, ct);
                     }
@@ -963,7 +960,7 @@ public class ProposalExecutor(
             logger.LogWarning(ex, "[Book {BookId}] Undoing proposal {ProposalId} failed.", bookId, p.Id);
             repo.DiscardPendingChanges();
             p = await repo.GetProposalAsync(bookId, proposalId) ?? p;
-            p.ResultNote = $"Undo failed: {ex.Message}";
+            p.ResultNote = Texts.T("chat.undo.failed", new { detail = ex.Message });
         }
         await repo.UpdateProposalAsync(p);
         await notifier.NotifyBookChatAsync(bookId, p.MessageId, ct);
@@ -972,5 +969,5 @@ public class ProposalExecutor(
     private static int TargetId(ChatProposal p, string prefix) =>
         p.Target is { } t && t.StartsWith(prefix) && int.TryParse(t[prefix.Length..], out var id)
             ? id
-            : throw new InvalidOperationException("The change has no recorded target to undo.");
+            : throw new InvalidOperationException(Texts.T("chat.undo.noTarget"));
 }

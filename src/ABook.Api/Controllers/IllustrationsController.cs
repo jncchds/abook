@@ -44,20 +44,20 @@ public class IllustrationsController : ControllerBase
         var denied = await this.RequireBookOwnershipAsync(bookId, _repo);
         if (denied is not null) return denied;
         if (req.Kind == IllustrationKind.Portrait)
-            return BadRequest(new { message = "Portraits are created by planning the characters' visuals." });
+            return BadRequest(new { message = Texts.T("api.illustrations.portraitsByPlanning") });
 
         var illustration = new Illustration { BookId = bookId, Kind = req.Kind };
         if (req.Kind == IllustrationKind.Scene)
         {
-            if (req.ChapterId is not int chapterId) return BadRequest(new { message = "A scene needs a chapter." });
+            if (req.ChapterId is not int chapterId) return BadRequest(new { message = Texts.T("api.illustrations.sceneNeedsChapter") });
             var chapter = await _repo.GetChapterAsync(bookId, chapterId);
-            if (chapter is null) return NotFound(new { message = $"Chapter {chapterId} not found." });
+            if (chapter is null) return NotFound(new { message = Texts.T("api.chapterIdNotFound", new { id = chapterId.ToString() }) });
             illustration.ChapterId = chapterId;
             PlaceAfter(illustration, ParagraphAnchors.Split(chapter.Content), req.ParagraphNumber ?? 1);
         }
         else if ((await _repo.GetIllustrationsAsync(bookId, kind: IllustrationKind.Cover)).Count > 0)
         {
-            return Conflict(new { message = "The book already has a cover — edit it instead." });
+            return Conflict(new { message = Texts.T("api.illustrations.coverExists") });
         }
 
         Apply(illustration, req);
@@ -139,9 +139,9 @@ public class IllustrationsController : ControllerBase
         var denied = await this.RequireBookOwnershipAsync(bookId, _repo);
         if (denied is not null) return denied;
         var name = req.Name?.Trim() ?? "";
-        if (name.Length == 0) return BadRequest(new { message = "An asset needs a name." });
+        if (name.Length == 0) return BadRequest(new { message = Texts.T("api.illustrations.assetNeedsName") });
         if (await AssetNameTakenAsync(bookId, name, null))
-            return Conflict(new { message = $"There is already an asset named \"{name}\"." });
+            return Conflict(new { message = Texts.T("api.illustrations.assetExists", new { name }) });
 
         var asset = await _repo.AddVisualAssetAsync(new VisualAsset
         {
@@ -170,7 +170,7 @@ public class IllustrationsController : ControllerBase
         if (!string.IsNullOrEmpty(name) && name != asset.Name)
         {
             if (await AssetNameTakenAsync(bookId, name, assetId))
-                return Conflict(new { message = $"There is already an asset named \"{name}\"." });
+                return Conflict(new { message = Texts.T("api.illustrations.assetExists", new { name }) });
             asset.Name = name;
         }
         if (req.Kind is { } kind) asset.Kind = kind;
@@ -227,10 +227,10 @@ public class IllustrationsController : ControllerBase
         if (req.Scope == IllustrationPlanScope.Chapter)
         {
             var chapter = req.TargetId is int cid ? await _repo.GetChapterAsync(bookId, cid) : null;
-            if (chapter is null) return NotFound(new { message = "Chapter not found." });
-            if (chapter.IsArchived) return BadRequest(new { message = "This chapter is archived. Restore it first." });
+            if (chapter is null) return NotFound(new { message = Texts.T("api.chapterNotFound") });
+            if (chapter.IsArchived) return BadRequest(new { message = Texts.T("api.chapterArchived") });
             if (string.IsNullOrWhiteSpace(chapter.Content))
-                return BadRequest(new { message = "This chapter has no text to illustrate yet." });
+                return BadRequest(new { message = Texts.T("api.illustrations.noText") });
         }
 
         var request = new IllustrationPlanRequest(req.Scope, req.TargetId);
@@ -247,9 +247,9 @@ public class IllustrationsController : ControllerBase
         if (denied is not null) return denied;
         var config = await _repo.GetLlmConfigAsync(bookId);
         if (config is null || !config.HasImageGeneration())
-            return BadRequest(new { message = "No image endpoint is configured. Set one in the book's LLM settings or apply a preset that has one." });
+            return BadRequest(new { message = Texts.T("api.illustrations.noImageEndpoint") });
         if (req.Scope is RenderScope.Chapter or RenderScope.Character or RenderScope.Single && req.TargetId is null)
-            return BadRequest(new { message = "This render scope needs a target id." });
+            return BadRequest(new { message = Texts.T("api.illustrations.needsTarget") });
 
         var request = new RenderRequest(req.Scope, req.TargetId, req.Reroll);
         var result = _runner.TryStart(bookId, AgentRole.Illustrator, null,

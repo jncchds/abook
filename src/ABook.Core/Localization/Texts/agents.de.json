@@ -1,0 +1,239 @@
+{
+  "agents": {
+    "rewinding": "Spule das Buch zurück auf {at} UTC…",
+    "rewound": {
+      "one": "⏪ Buch auf {at} UTC zurückgespult — {count} Änderung",
+      "other": "⏪ Buch auf {at} UTC zurückgespult — {count} Änderungen"
+    },
+    "rewoundHidden": {
+      "one": ", {count} Buch-Chat-Nachricht ausgeblendet",
+      "other": ", {count} Buch-Chat-Nachrichten ausgeblendet"
+    },
+    "rewoundHistory": ". Alles dazwischen bleibt im Verlauf jedes Teils erhalten.",
+    "changeKind": {
+      "Restore": "Wiederhergestellt",
+      "Archive": "Archiviert",
+      "Recreate": "Zurückgeholt"
+    },
+    "planningAllComplete": "Alle Planungsphasen sind bereits abgeschlossen. Mit „Wieder öffnen“ oder „Leeren“ setzt du eine Phase zurück.",
+    "continuingPlanning": "Setze die Planung fort...",
+    "notCheckable": "Kapitel {n} ist noch nicht geschrieben ({status}) — prüfen lassen sich nur geschriebene Kapitel (Review oder Done).",
+    "writingSection": "Schreibe Teil {n}: {title}…",
+    "chapterDoneSkipping": "Kapitel {n} ist schon fertig — überspringe es.",
+    "sectionNothingToCheck": "Dieser Teil hat keine geschriebenen Kapitel zum Prüfen.",
+    "startingWorkflow": "Starte den Workflow…",
+    "planningOutlined": {
+      "one": "Planung abgeschlossen — {count} Kapitel geplant.",
+      "other": "Planung abgeschlossen — {count} Kapitel geplant."
+    },
+    "finalCheck": "Abschließende Kontinuitätsprüfung…",
+    "noChaptersToContinue": "Keine Kapitel zum Fortsetzen. Starte zuerst den Planer.",
+    "continuingWorkflow": "Setze den Workflow fort…",
+    "runningCheck": "Prüfe die Kontinuität…",
+    "workflowStopped": "Workflow angehalten.",
+    "cancelledUnexpectedly": "Anfrage unerwartet abgebrochen — möglicherweise eine LLM-Zeitüberschreitung oder ein Verbindungsproblem. Details: {detail}",
+    "failedCancelled": "Workflow fehlgeschlagen (Anfrage abgebrochen).",
+    "roleFailed": "{role} fehlgeschlagen: {detail}",
+    "workflowFailed": "Workflow fehlgeschlagen.",
+    "done": {
+      "write": "Schreiben abgeschlossen.",
+      "writeSection": "Teil geschrieben.",
+      "edit": "Lektorat abgeschlossen.",
+      "continuity": "Kontinuitätsprüfung abgeschlossen.",
+      "plan": "Planung abgeschlossen.",
+      "illustratePlan": "Illustrationsplanung abgeschlossen.",
+      "illustrate": "Illustrieren abgeschlossen.",
+      "chat": "Antwort fertig.",
+      "chatApply": "Änderungen übernommen.",
+      "chatUndo": "Änderung rückgängig gemacht.",
+      "rewind": "Zurückspulen abgeschlossen.",
+      "other": "Workflow abgeschlossen!"
+    },
+    "preWriteReview": "Prüfung vor dem Schreiben von Kapitel {n}…",
+    "applyingFixes": {
+      "one": "Wende {count} mechanische Korrektur auf Kapitel {n} an…",
+      "other": "Wende {count} mechanische Korrekturen auf Kapitel {n} an…"
+    },
+    "checksPassed": "Prüfungen von Kapitel {n} bestanden.",
+    "creativeRewrite": "Kreative Überarbeitung von Kapitel {n}…",
+    "skipClarifications": "Planung: Überspringe Klarstellungen (als abgeschlossen markiert).",
+    "skipStoryBible": "Planung: Überspringe die Story-Bibel (als abgeschlossen markiert).",
+    "skipCharacters": "Planung: Überspringe Figuren (als abgeschlossen markiert).",
+    "skipPlotThreads": "Planung: Überspringe Handlungsstränge (als abgeschlossen markiert).",
+    "skipChapterOutlines": "Planung: Überspringe Kapitel-Exposés (als abgeschlossen markiert).",
+    "phaseStoryBible": "Planung: Phase 1/4 — Story-Bibel...",
+    "phaseCharacters": "Planung: Phase 2/4 — Figuren...",
+    "phasePlotThreads": "Planung: Phase 3/4 — Handlungsstränge...",
+    "phaseChapterOutlines": "Planung: Phase 4/4 — Kapitel-Exposés...",
+    "noImageEndpoint": "Kein Bildserver eingerichtet. Lege ihn in den Bildgenerierungs-Einstellungen des Buchs fest.",
+    "nothingToRender": "Nichts zu rendern — alle geplanten Illustrationen sind aktuell.",
+    "imageServerNotReady": "Der Bildserver {endpoint} ist nicht bereit (Status: {status}{detail}).",
+    "noImageModel": "Noch kein Bildmodell geladen: {detail}.",
+    "renderFailures": {
+      "one": "{count} Illustration konnte nicht gerendert werden — die Fehler stehen auf der Seite Illustrationen; danach erneut rendern.",
+      "other": "{count} Illustrationen konnten nicht gerendert werden — die Fehler stehen auf der Seite Illustrationen; danach erneut rendern."
+    },
+    "unloaded": "{model} aus Ollama entladen, um VRAM freizugeben.",
+    "unloadFailed": "Das LLM konnte nicht entladen werden ({detail}) — rendere trotzdem.",
+    "renderPortraitOf": "Porträt von {name}",
+    "aCharacter": "einer Figur",
+    "renderChapter": "Kapitel {n}",
+    "outlinesCutOff": "Die Antwort brach ab, bevor die Exposé-Liste geschlossen war (das Modell hat wohl sein Token-Limit erreicht).",
+    "threadsCutOff": "Die Antwort brach ab, bevor die Liste der Handlungsstränge geschlossen war (das Modell hat wohl sein Token-Limit erreicht).",
+    "charactersCutOff": "Die Antwort brach ab, bevor die Figurenliste geschlossen war (das Modell hat wohl sein Token-Limit erreicht).",
+    "sectionHasChapters": {
+      "one": "Teil {n} hat jetzt {count} Kapitel.",
+      "other": "Teil {n} hat jetzt {count} Kapitel."
+    },
+    "sectionArchived": "Teil {n} ist archiviert. Stelle ihn zuerst wieder her.",
+    "sectionWritten": "Teil {n} hat bereits geschriebene Kapitel. Teile stattdessen ein Kapitel oder leere zuerst ihren Text.",
+    "breakingDown": "Teile Teil {n} „{title}“ in Kapitel auf…",
+    "noOutlinesSaved": "Es konnte kein Kapitel-Exposé gespeichert werden: {detail} Versuche es erneut.",
+    "outlinesFailedNothing": "Die Kapitelplanung schlug fehl, bevor ein vollständiges Exposé ankam. Nichts wurde gespeichert — versuche es erneut.",
+    "outlinesInterrupted": {
+      "one": "Die Kapitelplanung wurde unterbrochen. {count} vor dem Fehler erhaltenes Exposé wurde behalten — starte sie erneut, um den Rest zu ergänzen.",
+      "other": "Die Kapitelplanung wurde unterbrochen. {count} vor dem Fehler erhaltene Exposés wurden behalten — starte sie erneut, um den Rest zu ergänzen."
+    },
+    "outlinesKeptProgress": {
+      "one": "Planung: {count} Kapitel-Exposé aus dem unterbrochenen Lauf behalten.",
+      "other": "Planung: {count} Kapitel-Exposés aus dem unterbrochenen Lauf behalten."
+    },
+    "noThreadsSaved": "Es konnte kein Handlungsstrang gespeichert werden: {detail} Versuche es erneut.",
+    "threadsFailedNothing": "Die Planung der Handlungsstränge schlug fehl, bevor ein vollständiger Strang ankam. Nichts wurde gespeichert — versuche es erneut.",
+    "threadsInterrupted": {
+      "one": "Die Planung der Handlungsstränge wurde unterbrochen. {count} vor dem Fehler erhaltener Strang wurde behalten — starte sie erneut, um die Übersicht zu ergänzen.",
+      "other": "Die Planung der Handlungsstränge wurde unterbrochen. {count} vor dem Fehler erhaltene Stränge wurden behalten — starte sie erneut, um die Übersicht zu ergänzen."
+    },
+    "threadsKeptProgress": {
+      "one": "Planung: {count} Handlungsstrang aus dem unterbrochenen Lauf behalten.",
+      "other": "Planung: {count} Handlungsstränge aus dem unterbrochenen Lauf behalten."
+    },
+    "threadsSaved": {
+      "one": "Planung: {count} Handlungsstrang gespeichert. (abgeschlossen)",
+      "other": "Planung: {count} Handlungsstränge gespeichert. (abgeschlossen)"
+    },
+    "noCharactersSaved": "Es konnte keine Figur gespeichert werden: {detail} Versuche es erneut.",
+    "charactersFailedNothing": "Die Figurenerstellung schlug fehl, bevor ein vollständiges Profil ankam. Nichts wurde gespeichert — versuche es erneut.",
+    "charactersInterrupted": {
+      "one": "Die Figurenerstellung wurde unterbrochen. {count} vor dem Fehler erhaltenes Profil wurde behalten — starte sie erneut, um den Rest zu ergänzen.",
+      "other": "Die Figurenerstellung wurde unterbrochen. {count} vor dem Fehler erhaltene Profile wurden behalten — starte sie erneut, um den Rest zu ergänzen."
+    },
+    "charactersKeptProgress": {
+      "one": "Planung: {count} Figur aus dem unterbrochenen Lauf behalten.",
+      "other": "Planung: {count} Figuren aus dem unterbrochenen Lauf behalten."
+    },
+    "bibleParseFailed": "Das JSON der Story-Bibel ließ sich nicht lesen. Versuche es erneut oder vereinfache die Prämisse. Grund: {detail}",
+    "bibleSaved": "Planung: Story-Bibel gespeichert. (abgeschlossen)",
+    "keptOutlines": {
+      "one": "{count} Teil-Exposé",
+      "other": "{count} Teil-Exposés"
+    },
+    "keptThreads": {
+      "one": "{count} Handlungsstrang",
+      "other": "{count} Handlungsstränge"
+    },
+    "keptCharacters": {
+      "one": "{count} Figur",
+      "other": "{count} Figuren"
+    },
+    "parse": {
+      "empty": "Das Modell gab eine leere Antwort zurück.",
+      "started": "Das Modell gab {length} Zeichen zurück, beginnend mit: \"{snippet}\"",
+      "emptyList": "Die Antwort enthielt eine leere Liste. {detail}",
+      "allRejected": "Alle {count} zurückgegebenen Einträge wurden verworfen:",
+      "kept": {
+        "one": "{kept} behalten; {count} Eintrag verworfen, den das Modell in unbrauchbarer Form zurückgab:",
+        "other": "{kept} behalten; {count} Einträge verworfen, die das Modell in unbrauchbarer Form zurückgab:"
+      }
+    },
+    "editor": {
+      "creativeResolved": {
+        "one": "✏️ Kreative Überarbeitung — {count} Unstimmigkeit behoben:",
+        "other": "✏️ Kreative Überarbeitung — {count} Unstimmigkeiten behoben:"
+      },
+      "creativeInstructions": "✏️ Kreative Überarbeitung — die Anweisungen des Autors umgesetzt:",
+      "authorNotes": "Anmerkungen des Autors: {notes}",
+      "notesHeader": {
+        "one": "✏️ Lektoratsnotizen — {count} Korrektur übernommen{skipped}",
+        "other": "✏️ Lektoratsnotizen — {count} Korrekturen übernommen{skipped}"
+      },
+      "skippedPart": ", {count} übersprungen",
+      "typeHeader": {
+        "one": "{type} ({count} Korrektur)",
+        "other": "{type} ({count} Korrekturen)"
+      },
+      "type": {
+        "continuity": "Kontinuität",
+        "grammar": "Grammatik",
+        "repetition": "Wiederholung",
+        "style": "Stil",
+        "rewrite": "Umschreiben"
+      },
+      "line": "Zeile {n}: ",
+      "original": "Vorher",
+      "couldNotApply": "⚠️ Nicht anwendbar:",
+      "onLine": " in Zeile {n}",
+      "noVerbatim": "kein wörtlicher Text angegeben",
+      "notFound": "Text im Kapitel nicht gefunden",
+      "overlaps": "überschneidet sich mit einer anderen, zugleich angewandten Korrektur",
+      "emptyOriginal": "Originaltext ist leer",
+      "notFoundShort": "nicht gefunden",
+      "ambiguous": "mehrdeutig — mehrere Treffer, und die Position hat keinen bestätigt"
+    },
+    "questions": {
+      "checking": "Planung: Prüfe, ob Klarstellungen nötig sind…",
+      "posted": {
+        "one": "Der Planer hat {count} Frage zum Plan — beantworte sie auf der Seite Klarstellungen. Die Planung geht weiter, sobald sie beantwortet ist.",
+        "other": "Der Planer hat {count} Fragen zum Plan — beantworte sie auf der Seite Klarstellungen. Die Planung geht weiter, sobald die letzte beantwortet ist."
+      }
+    },
+    "illustrations": {
+      "describing": {
+        "one": "Beschreibe, wie {count} Figur aussieht…",
+        "other": "Beschreibe, wie {count} Figuren aussehen…"
+      },
+      "noVisual": "Keine Aussehensbeschreibung erhalten für: {names}. Plane erneut, um es noch einmal zu versuchen.",
+      "artDirection": "Schreibe die Art Direction des Buchs…",
+      "noText": "Kapitel {n} hat noch keinen Text zum Illustrieren.",
+      "planningChapter": "Plane Illustrationen für Kapitel {n}…",
+      "interrupted": {
+        "one": "Die Illustrationsplanung für Kapitel {n} wurde unterbrochen — {count} zuvor geplante Illustration behalten.",
+        "other": "Die Illustrationsplanung für Kapitel {n} wurde unterbrochen — {count} zuvor geplante Illustrationen behalten."
+      },
+      "planningCover": "Plane das Cover…",
+      "coverPlanned": "Cover geplant."
+    },
+    "archivedChapter": "Kapitel {n} ist archiviert und kann nicht an der Generierung teilnehmen.",
+    "reason": " Grund: {detail}",
+    "rendering": "Rendere {i}/{total}: {what}…",
+    "renderCover": "Cover",
+    "rendered": {
+      "one": "{rendered} von {count} Illustration gerendert.",
+      "other": "{rendered} von {count} Illustrationen gerendert."
+    },
+    "outlineAutoCorrected": "ℹ️ Die Prüfung vor dem Schreiben hat das Exposé von Kapitel {n} automatisch korrigiert.\n\n**Gefundene Probleme:**\n{issues}\n\n**Ursprüngliches Exposé:**\n{outline}",
+    "noChaptersToReview": "Keine Kapitel zu prüfen.",
+    "checkerUnparsed": "(Die Antwort des Prüfers ließ sich nicht lesen — Rohantwort unten)\n\n{raw}",
+    "checker": {
+      "issuesFound": {
+        "one": "⚠️ Probleme gefunden — {count} insgesamt.",
+        "other": "⚠️ Probleme gefunden — {count} insgesamt."
+      },
+      "noIssues": "✅ Keine Probleme gefunden.",
+      "typeHeader": {
+        "one": "{type} ({count} Problem)",
+        "other": "{type} ({count} Probleme)"
+      },
+      "rewriteIn": " in {location}",
+      "rewrite": "Umschreiben",
+      "problem": "Problem",
+      "canonicalFact": "Kanonische Tatsache",
+      "onLine": " in Zeile {n}"
+    },
+    "charactersSaved": {
+      "one": "Planung: {count} Figur gespeichert. (abgeschlossen)",
+      "other": "Planung: {count} Figuren gespeichert. (abgeschlossen)"
+    },
+    "thinking": "Gedanken"
+  }
+}

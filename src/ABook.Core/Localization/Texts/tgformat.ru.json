@@ -1,0 +1,204 @@
+{
+  "tgfmt": {
+    "level": {
+      "Read": "читать: состояние, уведомления и файлы",
+      "Participate": "участвовать: также отвечать на вопросы, экспортировать, добавлять заметки, писать в чате книги и применять его предложения",
+      "Control": "управлять: также запускать, продолжать и останавливать запуски, делать откат и отключать"
+    },
+    "row": {
+      "book": "Книга",
+      "chapters": "Главы",
+      "status": "Состояние",
+      "step": "Шаг",
+      "written": "Написано",
+      "questions": "Вопросы",
+      "tokens": "Токены"
+    },
+    "interactive": "💬 Интерактивная",
+    "autonomous": "🤖 Автономная",
+    "chaptersDone": "готово {done}/{total} глав",
+    "idle": "⚪️ Ожидает",
+    "state": {
+      "Running": "Выполняется",
+      "WaitingForInput": "Ждёт ответов",
+      "Done": "Завершено",
+      "Failed": "Ошибка",
+      "Cancelled": "Остановлено"
+    },
+    "chapter": "Глава {n}",
+    "wordsSoFar": {
+      "one": "✍️ пока ~{count} слово",
+      "few": "✍️ пока ~{count} слова",
+      "many": "✍️ пока ~{count} слов",
+      "other": "✍️ пока ~{count} слова"
+    },
+    "toAnswer": "❓ ждёт ответа: {count} — отвечайте на сообщения с вопросами",
+    "tokensInOut": "{in} вход · {out} выход",
+    "updated": "🕒 Обновлено {time}",
+    "stop": "⏹ Остановить",
+    "startBook": "▶️ Начать книгу",
+    "planOnly": "🗂 Только спланировать",
+    "continue": "⏩ Продолжить",
+    "planRest": "▶️ Спланировать и написать остальное",
+    "lockBible": "🔒 Заблокировать библию и писать",
+    "writeChapter": "✍️ Написать главу {n}: {title}",
+    "refresh": "🔄 Обновить",
+    "export": "📦 Экспорт",
+    "role": {
+      "Planner": "Планировщик",
+      "Writer": "Писатель",
+      "Editor": "Редактор",
+      "StoryBibleAgent": "Библия истории",
+      "CharactersAgent": "Персонажи",
+      "PlotThreadsAgent": "Сюжетные линии",
+      "ChaptersAgent": "Планы глав",
+      "ContinuityChecker": "Проверяющий",
+      "IllustrationPlanner": "Планировщик иллюстраций",
+      "BookChat": "Чат книги",
+      "Embedder": "Индексатор",
+      "Illustrator": "Иллюстратор",
+      "ChapterSummarizer": "Сводки",
+      "Rewind": "Откат",
+      "SectionChat": "Чат части",
+      "WorkflowStep": "Процесс"
+    },
+    "rewindTitle": "⏪ Откатить книгу к {moment}?",
+    "hiddenMessages": {
+      "one": "скрыто {count} сообщение чата",
+      "few": "скрыто {count} сообщения чата",
+      "many": "скрыто {count} сообщений чата",
+      "other": "скрыто {count} сообщения чата"
+    },
+    "allChanges": "Все изменения ({count})",
+    "andMore": "… и ещё {count}",
+    "rewindFooter": "Каждая часть получает тогдашнее состояние как новую версию — всё, что между ними, остаётся в её истории. Более поздние сообщения чата книги скрываются навсегда.",
+    "kind": {
+      "Restore": "восстановлено",
+      "Archive": "заархивировано",
+      "Recreate": "возвращено"
+    },
+    "group": "{count} {what} — {kind}",
+    "types": {
+      "Book": {
+        "one": "поля книги",
+        "few": "поля книги",
+        "many": "поля книги",
+        "other": "поля книги"
+      },
+      "Chapter": {
+        "one": "глава",
+        "few": "главы",
+        "many": "глав",
+        "other": "главы"
+      },
+      "Section": {
+        "one": "часть",
+        "few": "части",
+        "many": "частей",
+        "other": "части"
+      },
+      "StoryBible": {
+        "one": "Библия истории",
+        "few": "Библия истории",
+        "many": "Библия истории",
+        "other": "Библия истории"
+      },
+      "CharacterCard": {
+        "one": "персонаж",
+        "few": "персонажа",
+        "many": "персонажей",
+        "other": "персонажа"
+      },
+      "PlotThread": {
+        "one": "сюжетная линия",
+        "few": "сюжетные линии",
+        "many": "сюжетных линий",
+        "other": "сюжетной линии"
+      },
+      "Clarification": {
+        "one": "уточнение",
+        "few": "уточнения",
+        "many": "уточнений",
+        "other": "уточнения"
+      },
+      "ChatProposal": {
+        "one": "предложение чата",
+        "few": "предложения чата",
+        "many": "предложений чата",
+        "other": "предложения чата"
+      }
+    },
+    "suggestedChanges": "🛠 Предложенные изменения",
+    "option": "вариант {g}",
+    "details": "детали",
+    "typeLabel": {
+      "update_premise": "Замысел",
+      "update_story_bible": "Библия истории",
+      "upsert_character": "Персонаж",
+      "archive_character": "Персонаж",
+      "upsert_plot_thread": "Сюжетная линия",
+      "archive_plot_thread": "Сюжетная линия",
+      "add_section": "Новая часть",
+      "update_section_plan": "План части",
+      "move_section": "Переместить часть",
+      "archive_section": "Убрать часть",
+      "add_chapter": "Новая глава",
+      "update_chapter_outline": "План",
+      "archive_chapter": "Убрать главу",
+      "move_chapter": "Переместить главу",
+      "write_chapter": "Написать",
+      "write_section": "Написать часть",
+      "revise_chapter": "Пересмотреть",
+      "patch_chapter": "Исправить отрывок",
+      "add_note": "Заметка",
+      "update_note": "Заметка",
+      "archive_note": "Убрать заметку",
+      "set_part_requests": "Настройка",
+      "check_outline": "Проверка плана",
+      "check_chapter": "Проверка согласованности",
+      "summarize_chapter": "Сводка",
+      "break_down_section": "Разделение"
+    },
+    "status": {
+      "Pending": "Ожидает",
+      "Applying": "Применяется",
+      "Applied": "Применено",
+      "Rejected": "Отклонено",
+      "Superseded": "Заменено",
+      "Failed": "Ошибка",
+      "Undone": "Отменено",
+      "Queued": "В очереди",
+      "Running": "Выполняется",
+      "Done": "Готово"
+    },
+    "nOfTotal": "{n} из {total}",
+    "locksBible": "Применение заблокирует замысел и Библию истории.",
+    "conflict": "⚠️ Противоречие с книгой",
+    "changes": "Изменения",
+    "noChanges": "Изменений нет.",
+    "result": "Результат:",
+    "open": "Открыть ↗",
+    "unchangedLines": {
+      "one": "{count} неизменённая строка",
+      "few": "{count} неизменённые строки",
+      "many": "{count} неизменённых строк",
+      "other": "{count} неизменённой строки"
+    },
+    "chooseOption": "Выбрать вариант {g}",
+    "apply": "✅ Применить",
+    "reject": "✖️ Отклонить",
+    "startNow": "▶ Начать сейчас",
+    "cancel": "✖️ Отменить",
+    "runAgain": "↻ Запустить снова",
+    "undo": "↩️ Отменить изменение",
+    "allChangesButton": "☰ Все изменения",
+    "undoN": "↩️ Отменить {n}. {label}",
+    "startN": "▶ Начать {n}. {label} сейчас",
+    "runAgainN": "↻ Снова {n}. {label}",
+    "applyTicked": "✅ Применить отмеченные ({count})",
+    "rejectTicked": "✖️ Отклонить отмеченные",
+    "clear": "Очистить",
+    "applyAll": "✅ Применить всё ({count})",
+    "rejectAll": "✖️ Отклонить всё"
+  }
+}

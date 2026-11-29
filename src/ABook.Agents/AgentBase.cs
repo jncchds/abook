@@ -552,7 +552,7 @@ public abstract class AgentBase
     protected internal static Chapter EnsureNotArchived(Chapter chapter) =>
         chapter.IsArchived
             ? throw new InvalidOperationException(
-                $"Chapter {chapter.Id} is archived and cannot take part in generation.")
+                Texts.T("agents.archivedChapter", new { n = chapter.Number }))
             : chapter;
 
     protected async Task<string> GetPreviousChapterEndingAsync(int bookId, int currentChapterNumber, int paragraphCount = 3)
@@ -658,7 +658,7 @@ public abstract class AgentBase
                 ChapterId = chapterId,
                 AgentRole = role,
                 MessageType = MessageType.SystemNote,
-                Content = $"💭 Thinking\n\n{thinking.Trim()}",
+                Content = $"💭 {Texts.T("agents.thinking")}\n\n{thinking.Trim()}",
                 IsResolved = true
             });
             await Notifier.NotifyMessagesUpdatedAsync(bookId, CancellationToken.None);

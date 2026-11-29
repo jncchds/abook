@@ -32,7 +32,7 @@ public class UsersController : ControllerBase
     public async Task<IActionResult> Create([FromBody] CreateUserRequest req, [FromServices] UserProvisioningService provisioning)
     {
         if (await _users.GetByUsernameAsync(req.Username) is not null)
-            return Conflict(new { message = "Username already taken." });
+            return Conflict(new { message = Texts.T("api.auth.usernameTaken") });
 
         var user = new AppUser { Username = req.Username, IsAdmin = req.IsAdmin };
         user.PasswordHash = _hasher.HashPassword(user, req.Password);

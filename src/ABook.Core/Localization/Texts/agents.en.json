@@ -1,0 +1,239 @@
+{
+  "agents": {
+    "rewinding": "Rewinding to {at} UTC…",
+    "rewound": {
+      "one": "⏪ Rewound the book to {at} UTC — {count} change",
+      "other": "⏪ Rewound the book to {at} UTC — {count} changes"
+    },
+    "rewoundHidden": {
+      "one": ", {count} book-chat message hidden",
+      "other": ", {count} book-chat messages hidden"
+    },
+    "rewoundHistory": ". Everything in between stays in each part's history.",
+    "changeKind": {
+      "Restore": "Restored",
+      "Archive": "Archived",
+      "Recreate": "Brought back"
+    },
+    "planningAllComplete": "All planning phases are already complete. Use Reopen or Clear to reset a phase.",
+    "continuingPlanning": "Continuing planning...",
+    "notCheckable": "Chapter {n} is not written yet ({status}) — only written chapters (Review or Done) can be checked.",
+    "writingSection": "Writing section {n}: {title}…",
+    "chapterDoneSkipping": "Chapter {n} already done — skipping.",
+    "sectionNothingToCheck": "This section has no written chapters to check.",
+    "startingWorkflow": "Starting workflow…",
+    "planningOutlined": {
+      "one": "Planning complete — {count} chapter outlined.",
+      "other": "Planning complete — {count} chapters outlined."
+    },
+    "finalCheck": "Running final continuity check…",
+    "noChaptersToContinue": "No chapters to continue. Run the planner first.",
+    "continuingWorkflow": "Continuing workflow…",
+    "runningCheck": "Running continuity check…",
+    "workflowStopped": "Workflow stopped.",
+    "cancelledUnexpectedly": "Request cancelled unexpectedly — possible LLM timeout or connection issue. Detail: {detail}",
+    "failedCancelled": "Workflow failed (request cancelled).",
+    "roleFailed": "{role} failed: {detail}",
+    "workflowFailed": "Workflow failed.",
+    "done": {
+      "write": "Writing complete.",
+      "writeSection": "Section written.",
+      "edit": "Editing complete.",
+      "continuity": "Continuity check complete.",
+      "plan": "Planning complete.",
+      "illustratePlan": "Illustration planning complete.",
+      "illustrate": "Illustrating complete.",
+      "chat": "Reply ready.",
+      "chatApply": "Changes applied.",
+      "chatUndo": "Change undone.",
+      "rewind": "Rewind complete.",
+      "other": "Workflow complete!"
+    },
+    "preWriteReview": "Pre-write review for Chapter {n}…",
+    "applyingFixes": {
+      "one": "Applying {count} mechanical fix to Chapter {n}…",
+      "other": "Applying {count} mechanical fixes to Chapter {n}…"
+    },
+    "checksPassed": "Chapter {n} checks passed.",
+    "creativeRewrite": "Creative rewrite for Chapter {n}…",
+    "skipClarifications": "Planning: Skipping clarifications (marked complete).",
+    "skipStoryBible": "Planning: Skipping Story Bible (marked complete).",
+    "skipCharacters": "Planning: Skipping Characters (marked complete).",
+    "skipPlotThreads": "Planning: Skipping Plot Threads (marked complete).",
+    "skipChapterOutlines": "Planning: Skipping Chapter Outlines (marked complete).",
+    "phaseStoryBible": "Planning: Phase 1/4 - Story Bible...",
+    "phaseCharacters": "Planning: Phase 2/4 - Characters...",
+    "phasePlotThreads": "Planning: Phase 3/4 - Plot Threads...",
+    "phaseChapterOutlines": "Planning: Phase 4/4 - Chapter Outlines...",
+    "noImageEndpoint": "No image endpoint is configured. Set one in the book's image generation settings.",
+    "nothingToRender": "Nothing to render — every planned illustration is up to date.",
+    "imageServerNotReady": "The image server at {endpoint} is not ready (status: {status}{detail}).",
+    "noImageModel": "No image model is loaded yet: {detail}.",
+    "renderFailures": {
+      "one": "{count} illustration failed to render — see the Illustrations page for the errors, then render again.",
+      "other": "{count} illustrations failed to render — see the Illustrations page for the errors, then render again."
+    },
+    "unloaded": "Unloaded {model} from Ollama to free VRAM.",
+    "unloadFailed": "Could not unload the LLM ({detail}) — rendering anyway.",
+    "renderPortraitOf": "portrait of {name}",
+    "aCharacter": "a character",
+    "renderChapter": "Chapter {n}",
+    "outlinesCutOff": "The response was cut off before the outline list was closed (the model likely hit its token limit).",
+    "threadsCutOff": "The response was cut off before the thread list was closed (the model likely hit its token limit).",
+    "charactersCutOff": "The response was cut off before the character list was closed (the model likely hit its token limit).",
+    "sectionHasChapters": {
+      "one": "Section {n} now has {count} chapter.",
+      "other": "Section {n} now has {count} chapters."
+    },
+    "sectionArchived": "Section {n} is archived. Restore it first.",
+    "sectionWritten": "Section {n} already has written chapters. Split a chapter instead, or clear their text first.",
+    "breakingDown": "Breaking down Section {n} \"{title}\" into chapters…",
+    "noOutlinesSaved": "No chapter outlines could be saved: {detail} Try again.",
+    "outlinesFailedNothing": "The Chapter Outlines run failed before any complete outline arrived. Nothing was saved — try again.",
+    "outlinesInterrupted": {
+      "one": "The Chapter Outlines run was interrupted. Kept the {count} outline received before the failure — run it again to complete the set.",
+      "other": "The Chapter Outlines run was interrupted. Kept the {count} outlines received before the failure — run it again to complete the set."
+    },
+    "outlinesKeptProgress": {
+      "one": "Planning: kept {count} chapter outline from the interrupted run.",
+      "other": "Planning: kept {count} chapter outlines from the interrupted run."
+    },
+    "noThreadsSaved": "No plot threads could be saved: {detail} Try again.",
+    "threadsFailedNothing": "The Plot Threads run failed before any complete thread arrived. Nothing was saved — try again.",
+    "threadsInterrupted": {
+      "one": "The Plot Threads run was interrupted. Kept the {count} thread received before the failure — run it again to complete the map.",
+      "other": "The Plot Threads run was interrupted. Kept the {count} threads received before the failure — run it again to complete the map."
+    },
+    "threadsKeptProgress": {
+      "one": "Planning: kept {count} plot thread from the interrupted run.",
+      "other": "Planning: kept {count} plot threads from the interrupted run."
+    },
+    "threadsSaved": {
+      "one": "Planning: {count} plot thread saved. (complete)",
+      "other": "Planning: {count} plot threads saved. (complete)"
+    },
+    "noCharactersSaved": "No characters could be saved: {detail} Try again.",
+    "charactersFailedNothing": "The Characters run failed before any complete profile arrived. Nothing was saved — try again.",
+    "charactersInterrupted": {
+      "one": "The Characters run was interrupted. Kept the {count} profile received before the failure — run it again to complete the set.",
+      "other": "The Characters run was interrupted. Kept the {count} profiles received before the failure — run it again to complete the set."
+    },
+    "charactersKeptProgress": {
+      "one": "Planning: kept {count} character from the interrupted run.",
+      "other": "Planning: kept {count} characters from the interrupted run."
+    },
+    "bibleParseFailed": "Story Bible JSON could not be parsed. Try again or simplify the premise. Reason: {detail}",
+    "bibleSaved": "Planning: Story Bible saved. (complete)",
+    "keptOutlines": {
+      "one": "{count} section outline",
+      "other": "{count} section outlines"
+    },
+    "keptThreads": {
+      "one": "{count} plot thread",
+      "other": "{count} plot threads"
+    },
+    "keptCharacters": {
+      "one": "{count} character",
+      "other": "{count} characters"
+    },
+    "parse": {
+      "empty": "The model returned an empty response.",
+      "started": "The model returned {length} characters starting: \"{snippet}\"",
+      "emptyList": "The response held an empty list. {detail}",
+      "allRejected": "All {count} returned entries were rejected:",
+      "kept": {
+        "one": "Kept {kept}; dropped {count} entry the model returned in an unusable shape:",
+        "other": "Kept {kept}; dropped {count} entries the model returned in an unusable shape:"
+      }
+    },
+    "editor": {
+      "creativeResolved": {
+        "one": "✏️ Creative edit — resolved {count} inconsistency issue:",
+        "other": "✏️ Creative edit — resolved {count} inconsistency issues:"
+      },
+      "creativeInstructions": "✏️ Creative edit — applied the author's instructions:",
+      "authorNotes": "Author notes: {notes}",
+      "notesHeader": {
+        "one": "✏️ Editorial Notes — {count} patch applied{skipped}",
+        "other": "✏️ Editorial Notes — {count} patches applied{skipped}"
+      },
+      "skippedPart": ", {count} skipped",
+      "typeHeader": {
+        "one": "{type} ({count} fix)",
+        "other": "{type} ({count} fixes)"
+      },
+      "type": {
+        "continuity": "Continuity",
+        "grammar": "Grammar",
+        "repetition": "Repetition",
+        "style": "Style",
+        "rewrite": "Rewrite"
+      },
+      "line": "Line {n}: ",
+      "original": "Original",
+      "couldNotApply": "⚠️ Could not apply:",
+      "onLine": " on line {n}",
+      "noVerbatim": "no verbatim text provided",
+      "notFound": "text not found in chapter",
+      "overlaps": "overlaps another fix applied with it",
+      "emptyOriginal": "original text is empty",
+      "notFoundShort": "not found",
+      "ambiguous": "ambiguous — multiple matches and position did not confirm"
+    },
+    "questions": {
+      "checking": "Planning: Checking if clarification is needed…",
+      "posted": {
+        "one": "The planner has {count} question to clarify the plan — answer it on the Clarifications page. Planning continues once it is answered.",
+        "other": "The planner has {count} questions to clarify the plan — answer them on the Clarifications page. Planning continues once the last one is answered."
+      }
+    },
+    "illustrations": {
+      "describing": {
+        "one": "Describing how {count} character looks…",
+        "other": "Describing how {count} characters look…"
+      },
+      "noVisual": "No visual description came back for: {names}. Plan again to retry.",
+      "artDirection": "Writing the book's art direction…",
+      "noText": "Chapter {n} has no text to illustrate yet.",
+      "planningChapter": "Planning illustrations for Chapter {n}…",
+      "interrupted": {
+        "one": "Planning Chapter {n}'s illustrations was interrupted — kept the {count} illustration planned before it stopped.",
+        "other": "Planning Chapter {n}'s illustrations was interrupted — kept the {count} illustrations planned before it stopped."
+      },
+      "planningCover": "Planning the cover…",
+      "coverPlanned": "Cover planned."
+    },
+    "archivedChapter": "Chapter {n} is archived and cannot take part in generation.",
+    "reason": " Reason: {detail}",
+    "rendering": "Rendering {i}/{total}: {what}…",
+    "renderCover": "cover",
+    "rendered": {
+      "one": "Rendered {rendered} of {count} illustration.",
+      "other": "Rendered {rendered} of {count} illustrations."
+    },
+    "outlineAutoCorrected": "ℹ️ Pre-write review auto-corrected the outline for Chapter {n}.\n\n**Issues found:**\n{issues}\n\n**Original outline:**\n{outline}",
+    "noChaptersToReview": "No chapters to review.",
+    "checkerUnparsed": "(Could not parse checker output — raw response below)\n\n{raw}",
+    "checker": {
+      "issuesFound": {
+        "one": "⚠️ Issues found — {count} total.",
+        "other": "⚠️ Issues found — {count} total."
+      },
+      "noIssues": "✅ No issues found.",
+      "typeHeader": {
+        "one": "{type} ({count} issue)",
+        "other": "{type} ({count} issues)"
+      },
+      "rewriteIn": " in {location}",
+      "rewrite": "Rewrite",
+      "problem": "Problem",
+      "canonicalFact": "Canonical fact",
+      "onLine": " on line {n}"
+    },
+    "charactersSaved": {
+      "one": "Planning: {count} character saved. (complete)",
+      "other": "Planning: {count} characters saved. (complete)"
+    },
+    "thinking": "Thinking"
+  }
+}

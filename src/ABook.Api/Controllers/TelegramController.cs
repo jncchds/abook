@@ -50,8 +50,8 @@ public class TelegramController(
     {
         var denied = await this.RequireBookOwnershipAsync(bookId, repo);
         if (denied is not null) return denied;
-        if (!options.Enabled) return Conflict(new { message = "The Telegram bot is off: set TELEGRAM_BOT_TOKEN." });
-        if (!bot.IsReady) return Conflict(new { message = bot.Problem ?? "The Telegram bot is still starting. Try again in a moment." });
+        if (!options.Enabled) return Conflict(new { message = Texts.T("api.telegram.off") });
+        if (!bot.IsReady) return Conflict(new { message = bot.Problem ?? Texts.T("api.telegram.starting") });
 
         var code = await bindings.CreateCodeAsync(bookId, req.Level ?? TelegramAccessLevel.Participate, CurrentUserId);
         return Ok(new
@@ -74,7 +74,7 @@ public class TelegramController(
         if (req.FileFormat is { } format)
         {
             format = format.ToLowerInvariant();
-            if (!Formats.Contains(format)) return BadRequest(new { message = "The file format must be epub, fb2 or html." });
+            if (!Formats.Contains(format)) return BadRequest(new { message = Texts.T("api.telegram.fileFormat") });
             binding!.FileFormat = format;
         }
         if (req.LiveDrafts is { } drafts) binding!.LiveDrafts = drafts;
@@ -88,7 +88,7 @@ public class TelegramController(
     {
         var (denied, binding) = await LoadAsync(bookId, bindingId);
         if (denied is not null) return denied;
-        await bindings.RevokeAsync(binding!, "disconnected by the book's owner", tellChat: true, origin: null);
+        await bindings.RevokeAsync(binding!, Texts.T("tgbind.ownerDisconnected"), tellChat: true, origin: null);
         return NoContent();
     }
 

@@ -1,0 +1,32 @@
+{
+  "tgbind": {
+    "codeInvalid": "❌ This code isn't valid. The book's owner can make a new one in abook: Book Settings → Telegram.",
+    "codeUsed": "❌ This code was already used. Ask the book's owner for a new one.",
+    "codeExpired": "❌ This code has expired. Ask the book's owner for a new one.",
+    "bookGone": "❌ The book no longer exists.",
+    "justBound": "❌ This chat was connected to a book a moment ago. Send /unbind first.",
+    "connectedNote": "🔗 Connected to Telegram: {chat} ({level}).",
+    "privateChat": "Private chat with {who}",
+    "topic": " · topic",
+    "alreadyChat": "ℹ️ This chat already follows this book.",
+    "alreadyTopic": "ℹ️ This topic already follows this book.",
+    "anotherBook": "another book",
+    "otherChat": "❌ This chat already follows “{title}”. Send /unbind here first, or use a group (or one of its topics) for the other book.",
+    "otherTopic": "❌ This topic already follows “{title}”. Send /unbind here first, or use another topic.",
+    "theBook": "the book",
+    "disconnectedChat": "🔌 This chat is no longer connected to <b>{title}</b>: {reason}",
+    "disconnectedTopic": "🔌 This topic is no longer connected to <b>{title}</b>: {reason}",
+    "disconnectedNote": "🔌 Disconnected from Telegram: {chat} — {reason}",
+    "bookDeleted": "🗑 The book connected here was deleted in abook. This chat is no longer connected.",
+    "linkPrivate": "🔒 Link your account in a private chat with the bot, not here.",
+    "linkInvalid": "❌ This link isn't valid. Make a new one in abook: Settings → Telegram.",
+    "linkUsed": "❌ This link was already used. Make a new one in abook: Settings → Telegram.",
+    "linkExpired": "❌ This link has expired. Make a new one in abook: Settings → Telegram.",
+    "accountGone": "❌ That abook account no longer exists.",
+    "alreadyLinked": "❌ This Telegram account is already linked to the abook account <b>{name}</b>. Send /unlink first.",
+    "linkUsedShort": "❌ This link was already used.",
+    "linked": "✅ Linked to the abook account <b>{name}</b>.\n\nHere you can manage your books: /newbook to start one, /books to open one, /book in a book's topic for its settings and content. In any chat connected to one of your books you now have full rights. /unlink to undo.",
+    "ownerDisconnected": "disconnected by the book's owner",
+    "cardDisconnected": "disconnected by {who} from the book card"
+  }
+}

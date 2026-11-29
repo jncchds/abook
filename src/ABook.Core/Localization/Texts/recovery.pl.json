@@ -1,0 +1,11 @@
+{
+  "recovery": {
+    "chat": "Czat książki przerwał restart serwera. Ponów wiadomość albo zastosuj zmianę jeszcze raz.",
+    "run": "Uruchomienie agenta przerwał restart serwera.",
+    "clarifications": "Serwer zrestartował się, gdy planista czekał na twoje doprecyzowania. Twoje odpowiedzi są zachowane — odpowiedz na otwarte pytania na stronie Doprecyzowania.",
+    "question": "Serwer zrestartował się, gdy agent czekał na twoją odpowiedź, więc na to pytanie nie można już odpowiedzieć.",
+    "rewindHint": "Nic nie zmieniono; zacznij cofanie od nowa.",
+    "resumeHint": "„Zaplanuj książkę” i „Napisz książkę” wznowią od miejsca zatrzymania (Telegram: /plan, /continue); uruchomienie rozdziału lub części można po prostu zacząć od nowa.",
+    "run_id": "(uruchomienie {id})"
+  }
+}
