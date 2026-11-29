@@ -16,14 +16,24 @@ public class AgentMcpTools : McpToolBase
     private readonly AgentRunStateService _runState;
     private readonly AgentRunnerService _runner;
     private readonly IBookRepository _repo;
+    private readonly ChapterWriteService _write;
 
-    public AgentMcpTools(IServiceScopeFactory scopeFactory, AgentRunStateService runState, AgentRunnerService runner, IBookRepository repo, IHttpContextAccessor http)
+    public AgentMcpTools(IServiceScopeFactory scopeFactory, AgentRunStateService runState, AgentRunnerService runner, IBookRepository repo,
+        ChapterWriteService write, IHttpContextAccessor http)
         : base(http)
     {
         _scopeFactory = scopeFactory;
         _runState = runState;
         _runner = runner;
         _repo = repo;
+        _write = write;
+    }
+
+    /// <summary>Throws the reason a <see cref="ChapterWriteService"/> write did not start.</summary>
+    private static void ThrowUnlessStarted(BookChatOutcome outcome)
+    {
+        if (outcome.Result is not (BookChatResult.Started or BookChatResult.Done))
+            throw new McpException(outcome.Message ?? "The write could not start.");
     }
 
     /// <summary>
@@ -105,12 +115,14 @@ public class AgentMcpTools : McpToolBase
     // ── Per-chapter operations ────────────────────────────────────────────────
 
     [McpServerTool(Name = "write_chapter")]
-    [Description("Write a specific chapter using the Writer agent. Uses the chapter's outline plus RAG context from previous chapters. The chapter must already exist with an outline. Progress is streamed via SignalR; use get_chapter when complete to read the result.")]
+    [Description("Write (or rewrite from its outline) one chapter, the same as the ✍️ Write button. Autonomous books: the chapter goes through Write Book's cycle — pre-write check, Writer, continuity check, fixes. Interactive books: it is written in the book chat (a Write suggestion applied at once), then summarized and checked, the fixes posted as suggestions. Runs in the background; use get_chapter when complete.")]
     public async Task<string> WriteChapter(
         [Description("The book ID.")] int bookId,
-        [Description("The chapter ID to write.")] int chapterId)
+        [Description("The chapter ID to write.")] int chapterId,
+        [Description("Optional instructions for the writer (Interactive books).")] string? instructions = null)
     {
-        await StartAsync(bookId, AgentRole.Writer, chapterId, (o, c) => o.StartWritingAsync(bookId, chapterId, c));
+        await GetOwnedBookAsync(bookId, _repo);
+        ThrowUnlessStarted(await _write.WriteChapterAsync(bookId, chapterId, instructions));
         return JsonSerializer.Serialize(new { started = true, bookId, chapterId, phase = "writing" }, JsonOptions);
     }
 
@@ -164,13 +176,13 @@ public class AgentMcpTools : McpToolBase
     }
 
     [McpServerTool(Name = "write_section")]
-    [Description("Autonomous books: write one section (see list_sections) the way start_workflow writes the book — a section the planner expects to need several chapters is broken down first, then every chapter of it that is not Done goes through pre-write check → Writer → check → fixes, in order. Done chapters are skipped, so it also resumes. Runs in the background; use list_chapters / get_chapter when it completes.")]
+    [Description("Write one section (see list_sections), the same as the ✍️ Write section button. Autonomous books: the way start_workflow writes the book — a section the planner expects to need several chapters is broken down first, then every chapter of it that is not Done goes through pre-write check → Writer → check → fixes, in order (Done chapters are skipped, so it also resumes). Interactive books: its unwritten chapters are written in the book chat one after another, each checked before the next. Runs in the background; use list_chapters / get_chapter when it completes.")]
     public async Task<string> WriteSection(
         [Description("The book ID.")] int bookId,
         [Description("The section ID.")] int sectionId)
     {
         await GetActiveSectionAsync(bookId, sectionId);
-        await StartAsync(bookId, AgentRole.Writer, null, (o, c) => o.StartSectionWritingAsync(bookId, sectionId, c));
+        ThrowUnlessStarted(await _write.WriteSectionAsync(bookId, sectionId));
         return JsonSerializer.Serialize(new { started = true, bookId, sectionId, phase = "writing_section" }, JsonOptions);
     }
 

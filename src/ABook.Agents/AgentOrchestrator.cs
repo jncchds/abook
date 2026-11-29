@@ -149,9 +149,17 @@ public class AgentOrchestrator : IAgentOrchestrator
         }
     }
 
+    /// <summary>
+    /// One chapter of an Autonomous book, written (or rewritten from its outline) the way Write Book writes it:
+    /// pre-check → write → check → fixes → Done. The same cycle as a section write, for this chapter only.
+    /// </summary>
     public Task StartWritingAsync(int bookId, int chapterId, CancellationToken ct = default) =>
-        ExecuteAgentRunAsync(bookId, AgentRole.Writer, chapterId, ct,
-            c => _writer.WriteAsync(bookId, chapterId, c));
+        ExecuteAgentRunAsync(bookId, AgentRole.Writer, chapterId, ct, async c =>
+        {
+            var chapter = await _repo.GetChapterAsync(bookId, chapterId)
+                ?? throw new InvalidOperationException($"Chapter {chapterId} not found.");
+            await ProcessChapterAsync(bookId, chapter, c);
+        });
 
     public Task StartEditingAsync(int bookId, int chapterId, CancellationToken ct = default) =>
         ExecuteAgentRunAsync(bookId, AgentRole.Editor, chapterId, ct,

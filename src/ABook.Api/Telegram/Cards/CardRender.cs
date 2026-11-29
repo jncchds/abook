@@ -541,11 +541,12 @@ public sealed partial class TelegramCardService
         if (!archived)
         {
             rows.Add([B(ctx, "➕ Chapter in this section", "addin")]);
-            // The section as Write Book writes it (Interactive books: through the book chat), and a check of each
-            // written chapter (Autonomous books).
+            // ✍️ Write section (ChapterWriteService: the book chat or Write Book's cycle) — only for a section of several
+            // chapters, a one-chapter section is written from its chapter's card — and a check of each written chapter
+            // (Autonomous books).
             var runs = new List<TgButton>();
             var interactive = ctx.Book!.Mode == BookMode.Interactive;
-            if (interactive ? active.Any(c => string.IsNullOrWhiteSpace(c.Content)) : active.Any(c => c.Status != ChapterStatus.Done))
+            if (active.Count > 1 && (interactive ? active.Any(c => string.IsNullOrWhiteSpace(c.Content)) : active.Any(c => c.Status != ChapterStatus.Done)))
                 runs.Add(s.ConfirmWrite ? B(ctx, "✍️ Write section anyway", "wsec!", style: "danger") : B(ctx, "✍️ Write section", "wsec"));
             if (ctx.CanControl && !interactive && active.Any(c => c.Status is ChapterStatus.Done or ChapterStatus.Review))
                 runs.Add(B(ctx, "🔍 Check section", "csec"));

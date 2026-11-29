@@ -73,16 +73,6 @@ public class BookChatController(IBookRepository repo, BookChatService chat, Agen
     public async Task<IActionResult> LockBible(int bookId) =>
         await RunAsync(bookId, () => chat.LockBibleAsync(bookId));
 
-    /// <summary>✍️ Write (or rewrite from its outline) one chapter through the book chat: a Write suggestion applied at once.</summary>
-    [HttpPost("write-chapter/{chapterId:int}")]
-    public async Task<IActionResult> WriteChapter(int bookId, int chapterId, [FromBody] BookChatSendRequest? req) =>
-        await RunAsync(bookId, () => chat.WriteChapterAsync(bookId, chapterId, req?.Message));
-
-    /// <summary>✍️ Write every chapter of a section not written yet, one after another, through the book chat.</summary>
-    [HttpPost("write-section/{sectionId:int}")]
-    public async Task<IActionResult> WriteSection(int bookId, int sectionId) =>
-        await RunAsync(bookId, () => chat.WriteSectionAsync(bookId, sectionId));
-
     /// <summary>Author only — the LLM never proposes it and MCP does not offer it.</summary>
     [HttpPost("unlock-bible")]
     public async Task<IActionResult> UnlockBible(int bookId) =>

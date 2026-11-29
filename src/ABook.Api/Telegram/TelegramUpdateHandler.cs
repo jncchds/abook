@@ -24,6 +24,7 @@ public sealed class TelegramUpdateHandler(
     AgentRunnerService runner,
     AgentRunStateService runState,
     BookChatService chat,
+    ChapterWriteService writes,
     RewindService rewinds,
     IServiceScopeFactory scopes,
     ILogger<TelegramUpdateHandler> logger)
@@ -50,7 +51,7 @@ public sealed class TelegramUpdateHandler(
         ("note", "Add a note the agents follow: /note text"),
         ("questions", "Show the planner's open question"),
         ("lock", "Lock the premise and Story Bible and start writing (Interactive books)"),
-        ("write", "Write the next chapter, or /write N (Interactive books)"),
+        ("write", "Write the next chapter, or /write N"),
         ("rewind", "Rewind the book to an earlier moment (reply to a message, or pick one)"),
         ("unbind", "Disconnect this chat from the book"),
         ("newbook", "Start a new book (private chat, linked account)"),
@@ -395,17 +396,14 @@ public sealed class TelegramUpdateHandler(
     }
 
     /// <summary>
-    /// /write [N]: writes Chapter N through the book chat (rewrites it from its outline when it is written), or the next
-    /// chapter not written yet. Interactive books; Autonomous books write with /run and /continue. Writing a chapter
-    /// while chapters before it are unwritten asks first, with a ✍️ Write anyway button.
+    /// /write [N]: the chapter's ✍️ Write (<see cref="ChapterWriteService"/> — rewrites it from its outline when it is
+    /// written) for Chapter N, or the next chapter not written yet. Writing a chapter while chapters before it are
+    /// unwritten asks first, with a ✍️ Write anyway button.
     /// </summary>
     private async Task<(string Text, IReadOnlyList<IReadOnlyList<TgButton>>? Keyboard)> WriteCommandAsync(
         IServiceProvider sp, TelegramBinding binding, string args)
     {
         var repo = sp.GetRequiredService<IBookRepository>();
-        var book = await repo.GetByIdAsync(binding.BookId);
-        if (book?.Mode != BookMode.Interactive)
-            return ("🤖 This is an Autonomous book: /continue writes its next chapters (or a chapter's card in /book).", null);
         var chapters = (await repo.GetChaptersAsync(binding.BookId)).Where(c => !c.IsArchived).ToList();
         var words = args.Trim().Split(' ', 2, StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries);
         Chapter? chapter;
@@ -427,10 +425,11 @@ public sealed class TelegramUpdateHandler(
                     (instructions is null ? "" : "\n<i>The button writes it without your instructions — to keep them, write the chapters before it first.</i>"),
                 [[new TgButton($"✍️ Write Chapter {chapter.Number} anyway", Callback(binding.Id, "wrch", chapter.Id), Style: "danger"),
                   new TgButton($"✍️ Write Chapter {skipped[0].Number} instead", Callback(binding.Id, "wrch", skipped[0].Id))]]);
-        var outcome = await chat.WriteChapterAsync(binding.BookId, chapter.Id, instructions);
+        var outcome = await writes.WriteChapterAsync(binding.BookId, chapter.Id, instructions);
         dispatcher.Worker(binding.Id)?.SyncChatSoon();
+        dispatcher.Worker(binding.Id)?.RefreshStatus();
         return (outcome.Result == BookChatResult.Started
-            ? $"✍️ {(chapter.Content.Trim().Length > 0 ? "Rewriting" : "Writing")} Chapter {chapter.Number}: {H(chapter.Title)} — the book chat follows it here."
+            ? $"✍️ {(chapter.Content.Trim().Length > 0 ? "Rewriting" : "Writing")} Chapter {chapter.Number}: {H(chapter.Title)} — follow it here."
             : "⚠️ " + H(outcome.Message ?? "Not possible right now."), null);
     }
 
@@ -455,11 +454,9 @@ public sealed class TelegramUpdateHandler(
             commands.Add(("/export [epub|fb2|html|metadata]", "the book as it stands"));
             commands.Add(("/note text", "a note the agents follow from now on"));
             commands.Add(("/questions", "the planner's open question"));
-            if (interactive)
-            {
-                commands.Add(("/lock", "lock the premise and Story Bible and start writing"));
-                commands.Add(("/write [N] [instructions]", "write the next chapter (or Chapter N; a written one is rewritten from its outline)"));
-            }
+            if (interactive) commands.Add(("/lock", "lock the premise and Story Bible and start writing"));
+            commands.Add((interactive ? "/write [N] [instructions]" : "/write [N]",
+                "write the next chapter (or Chapter N; a written one is rewritten from its outline)"));
             commands.Add(("/book", binding.Level == TelegramAccessLevel.Control
                 ? "the book's card: settings, content, downloads"
                 : "the book's card: content and downloads (settings, archiving and runs need Control)"));
@@ -812,7 +809,7 @@ public sealed class TelegramUpdateHandler(
             case "lock":
                 return (Plain(await LockBibleAsync(binding)), false);
             case "wrch":
-                return await ChatOutcomeAsync(binding, message, await chat.WriteChapterAsync(binding.BookId, arg), null, arg);
+                return await ChatOutcomeAsync(binding, message, await writes.WriteChapterAsync(binding.BookId, arg), null, arg);
             default:
                 return ("This button is no longer valid.", false);
         }

@@ -5,6 +5,7 @@ namespace ABook.Core.Interfaces;
 public interface IAgentOrchestrator
 {
     Task StartPlanningAsync(int bookId, CancellationToken ct = default);
+    /// <summary>Autonomous books: one chapter through pre-check → write → check → fixes (rewritten when it has prose).</summary>
     Task StartWritingAsync(int bookId, int chapterId, CancellationToken ct = default);
     /// <summary>Divides a section into chapters; <paramref name="chapterCount"/> null lets the model decide (2-4).</summary>
     Task StartSectionBreakdownAsync(int bookId, int sectionId, int? chapterCount, CancellationToken ct = default);

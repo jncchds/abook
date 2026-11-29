@@ -111,6 +111,7 @@ builder.Services.AddScoped<ABook.Agents.BookContentService>();
 builder.Services.AddScoped<ABook.Agents.BookChatAgent>();
 builder.Services.AddScoped<ABook.Agents.ProposalExecutor>();
 builder.Services.AddSingleton<ABook.Api.Services.BookChatService>();
+builder.Services.AddSingleton<ABook.Api.Services.ChapterWriteService>();
 builder.Services.AddSingleton<IImageGeneratorFactory, ABook.Infrastructure.Imaging.ImageGeneratorFactory>();
 builder.Services.AddSingleton<ILlmModelUnloader, ABook.Infrastructure.Imaging.LlmModelUnloader>();
 builder.Services.AddScoped<IAgentOrchestrator, ABook.Agents.AgentOrchestrator>();

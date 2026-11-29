@@ -34,6 +34,7 @@ public sealed partial class TelegramCardService(
     AgentRunnerService runner,
     AgentRunStateService runState,
     BookChatService chat,
+    ChapterWriteService writes,
     ClarificationService clarifications,
     BookExportService exporter,
     IChapterIndexQueue indexQueue,
@@ -750,49 +751,38 @@ public sealed partial class TelegramCardService(
     {
         if (ctx.State.ItemId is not int chapterId) return null;
         var bookId = ctx.Book!.Id;
-        // Interactive books write in the book chat: a Write suggestion applied at once, with the chat's follow-ups.
-        if (what == "write" && ctx.Book.Mode == BookMode.Interactive)
+        if (what == "write")
         {
-            var outcome = await chat.WriteChapterAsync(bookId, chapterId);
-            ctx.State.Note = outcome.Result == BookChatResult.Started
-                ? "✍️ Writing the chapter in the book chat — follow it in the book's topic."
-                : "⚠️ " + outcome.Message;
+            ctx.State.Note = WriteNote(await writes.WriteChapterAsync(bookId, chapterId), "the chapter");
             return null;
         }
-        var result = what == "write"
-            ? runner.TryStart(bookId, AgentRole.Writer, chapterId, (o, c) => o.StartWritingAsync(bookId, chapterId, c))
-            : runner.TryStart(bookId, AgentRole.ContinuityChecker, chapterId, (o, c) => o.StartContinuityCheckAsync(bookId, chapterId, c));
+        var result = runner.TryStart(bookId, AgentRole.ContinuityChecker, chapterId, (o, c) => o.StartContinuityCheckAsync(bookId, chapterId, c));
         ctx.State.Note = result == RunStartResult.Success
-            ? (what == "write" ? "✍️ Writing the chapter — follow it on the status card." : "🔍 Checking the chapter — findings arrive in the book's messages.")
+            ? "🔍 Checking the chapter — findings arrive in the book's messages."
             : "⏳ " + result.ToMessage();
         return null;
     }
 
-    /// <summary>
-    /// The section card's runs: write it as Write Book does (broken down first when planned; Interactive books: the
-    /// book chat's write_section), or check each written chapter of it.
-    /// </summary>
+    /// <summary>The section card's ✍️ Write section (see <see cref="ChapterWriteService"/>), or a check of each written chapter.</summary>
     private async Task<string?> StartSectionRunAsync(Ctx ctx, bool write)
     {
         if (ctx.State.Kind != "section" || ctx.State.ItemId is not int sectionId) return null;
-        var book = ctx.Book!;
-        if (write && book.Mode == BookMode.Interactive)
+        var bookId = ctx.Book!.Id;
+        if (write)
         {
-            var outcome = await chat.WriteSectionAsync(book.Id, sectionId);
-            ctx.State.Note = outcome.Result == BookChatResult.Started
-                ? "✍️ Writing the section in the book chat, one chapter after another — follow it in the book's topic."
-                : "⚠️ " + outcome.Message;
+            ctx.State.Note = WriteNote(await writes.WriteSectionAsync(bookId, sectionId), "the section");
             return null;
         }
-        var bookId = book.Id;
-        var result = write
-            ? runner.TryStart(bookId, AgentRole.Writer, null, (o, c) => o.StartSectionWritingAsync(bookId, sectionId, c))
-            : runner.TryStart(bookId, AgentRole.ContinuityChecker, null, (o, c) => o.StartSectionCheckAsync(bookId, sectionId, c));
+        var result = runner.TryStart(bookId, AgentRole.ContinuityChecker, null, (o, c) => o.StartSectionCheckAsync(bookId, sectionId, c));
         ctx.State.Note = result == RunStartResult.Success
-            ? (write ? "✍️ Writing the section — follow it on the status card." : "🔍 Checking the section's chapters — findings arrive in the book's messages.")
+            ? "🔍 Checking the section's chapters — findings arrive in the book's messages."
             : "⏳ " + result.ToMessage();
         return null;
     }
+
+    private static string WriteNote(BookChatOutcome outcome, string what) => outcome.Result == BookChatResult.Started
+        ? $"✍️ Writing {what} — follow it in the book's chat or on its status card."
+        : "⚠️ " + outcome.Message;
 
     private async Task<string?> SendChapterFileAsync(Ctx ctx)
     {

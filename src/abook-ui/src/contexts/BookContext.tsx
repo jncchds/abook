@@ -6,7 +6,6 @@ import {
   getBook, getMessages, postAnswer, getAgentStatus,
   startPlanning, completePlanningPhase, reopenPlanningPhase, clearPlanningPhase,
   startWorkflow, stopWorkflow, startWriting, startEditing, startContinuityCheck, startSectionWriting,
-  writeChapterInChat, writeSectionInChat,
   getTokenUsage, clearMessages, clearTokenUsage,
   getStoryBible, getCharacters, getPlotThreads, getChapters, getChapter, getSections,
   getIllustrations, planIllustrations, renderIllustrations, getClarifications,
@@ -128,6 +127,9 @@ interface BookContextValue {
 }
 
 const BookContext = createContext<BookContextValue | null>(null)
+
+/** The role a ✍️ Write runs as: the book chat for Interactive books, the Writer (Write Book's cycle) otherwise. */
+const writeRoleOf = (book: Book | null) => book?.mode === 'Interactive' ? 'BookChat' : 'Writer'
 
 interface LiveToken { agentRole: string; chapterId: number | null; token: string }
 
@@ -619,13 +621,11 @@ export function BookContextProvider({ bookId, children }: { bookId: number; chil
     return confirm(`${list} not written yet. Write Chapter ${firstNumber} first anyway?`)
   }, [])
 
-  // Interactive books write in the book chat (a Write suggestion applied at once); Autonomous books run the Writer.
+  // One Write for both modes: the server writes in the book chat (Interactive) or through Write Book's cycle.
   const handleChapterRun = useCallback((kind: 'write' | 'edit' | 'check', chapterId: number) => {
     if (kind === 'write') {
       if (!confirmSkipping(bookRef.current?.chapters?.find(c => c.id === chapterId)?.number)) return Promise.resolve()
-      return bookRef.current?.mode === 'Interactive'
-        ? startReportedRun(() => writeChapterInChat(bookId, chapterId), 'BookChat')
-        : startReportedRun(() => startWriting(bookId, chapterId), 'Writer')
+      return startReportedRun(() => startWriting(bookId, chapterId), writeRoleOf(bookRef.current))
     }
     return kind === 'edit' ? startReportedRun(() => startEditing(bookId, chapterId), 'Editor')
       : startReportedRun(() => startContinuityCheck(bookId, { chapterId }), 'ContinuityChecker')
@@ -636,9 +636,7 @@ export function BookContextProvider({ bookId, children }: { bookId: number; chil
       const first = (bookRef.current?.chapters ?? []).filter(c => c.sectionId === sectionId && !c.isArchived)
         .sort((a, b) => a.number - b.number)[0]
       if (!confirmSkipping(first?.number)) return Promise.resolve()
-      return bookRef.current?.mode === 'Interactive'
-        ? startReportedRun(() => writeSectionInChat(bookId, sectionId), 'BookChat')
-        : startReportedRun(() => startSectionWriting(bookId, sectionId), 'Writer')
+      return startReportedRun(() => startSectionWriting(bookId, sectionId), writeRoleOf(bookRef.current))
     }
     return startReportedRun(() => startContinuityCheck(bookId, { sectionId }), 'ContinuityChecker')
   }, [startReportedRun, confirmSkipping, bookId])

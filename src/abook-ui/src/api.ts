@@ -501,12 +501,6 @@ export const rejectProposals = (bookId: number, ids: number[]) =>
   api.post(`/books/${bookId}/book-chat/proposals/reject`, { ids })
 export const undoProposal = (bookId: number, proposalId: number, force = false) =>
   api.post(`/books/${bookId}/book-chat/proposals/${proposalId}/undo`, { force })
-/** ✍️ Write (or rewrite from its outline) a chapter through the book chat: a Write suggestion applied at once. */
-export const writeChapterInChat = (bookId: number, chapterId: number, instructions?: string) =>
-  api.post(`/books/${bookId}/book-chat/write-chapter/${chapterId}`, { message: instructions ?? null })
-/** ✍️ Write every unwritten chapter of a section, one after another, through the book chat. */
-export const writeSectionInChat = (bookId: number, sectionId: number) =>
-  api.post(`/books/${bookId}/book-chat/write-section/${sectionId}`)
 export const lockStoryBible = (bookId: number) => api.post(`/books/${bookId}/book-chat/lock-bible`)
 export const unlockStoryBible = (bookId: number) => api.post(`/books/${bookId}/book-chat/unlock-bible`)
 
@@ -520,6 +514,10 @@ export const reopenPlanningPhase = (bookId: number, phase: string) =>
   api.post(`/books/${bookId}/planning-phases/${phase}/reopen`)
 export const clearPlanningPhase = (bookId: number, phase: string) =>
   api.delete(`/books/${bookId}/planning-phases/${phase}`)
+/**
+ * ✍️ Write (or rewrite from its outline) one chapter — the server picks how by the book's mode: Interactive books in
+ * the book chat, Autonomous books through Write Book's cycle (pre-check, write, check, fixes).
+ */
 export const startWriting = (bookId: number, chapterId: number) =>
   api.post(`/books/${bookId}/agent/write/${chapterId}`)
 /** Divides a section into chapters (a run); `chapters` omitted = the planner decides (2-4). */

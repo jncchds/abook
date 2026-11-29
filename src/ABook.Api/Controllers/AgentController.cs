@@ -15,12 +15,29 @@ public class AgentController : ControllerBase
     private readonly AgentRunnerService _runner;
     private readonly AgentRunStateService _runState;
     private readonly IBookRepository _repo;
+    private readonly ChapterWriteService _write;
 
-    public AgentController(AgentRunnerService runner, AgentRunStateService runState, IBookRepository repo)
+    public AgentController(AgentRunnerService runner, AgentRunStateService runState, IBookRepository repo, ChapterWriteService write)
     {
         _runner = runner;
         _runState = runState;
         _repo = repo;
+        _write = write;
+    }
+
+    /// <summary>A <see cref="ChapterWriteService"/> outcome as a response: 202 when the write started.</summary>
+    private async Task<IActionResult> WriteAsync(int bookId, Func<Task<BookChatOutcome>> write)
+    {
+        var denied = await this.RequireBookOwnershipAsync(bookId, _repo);
+        if (denied is not null) return denied;
+        var outcome = await write();
+        return outcome.Result switch
+        {
+            BookChatResult.Started or BookChatResult.Done => Accepted(new { outcome.MessageId }),
+            BookChatResult.NotFound => NotFound(new { message = outcome.Message }),
+            BookChatResult.Invalid => BadRequest(new { message = outcome.Message }),
+            _ => Conflict(new { message = outcome.Message }),
+        };
     }
 
     /// <summary>
@@ -62,9 +79,13 @@ public class AgentController : ControllerBase
     public Task<IActionResult> ContinuePlanning(int bookId) =>
         StartAutonomousAsync(bookId, AgentRole.Planner, (o, c) => o.ContinuePlanningAsync(bookId, c));
 
+    /// <summary>
+    /// ✍️ Write (or rewrite) one chapter — Interactive books in the book chat, Autonomous books through Write Book's
+    /// cycle (see <see cref="ChapterWriteService"/>). Optional <c>{message}</c> = instructions for the writer (Interactive).
+    /// </summary>
     [HttpPost("write/{chapterId:int}")]
-    public Task<IActionResult> Write(int bookId, int chapterId) =>
-        StartAsync(bookId, AgentRole.Writer, chapterId, (o, c) => o.StartWritingAsync(bookId, chapterId, c));
+    public Task<IActionResult> Write(int bookId, int chapterId, [FromBody] BookChatSendRequest? req) =>
+        WriteAsync(bookId, () => _write.WriteChapterAsync(bookId, chapterId, req?.Message));
 
     /// <summary>Divides a section into chapters (optional <c>chapters</c> = how many; else the model decides 2-4).</summary>
     [HttpPost("breakdown/{sectionId:int}")]
@@ -102,13 +123,10 @@ public class AgentController : ControllerBase
         return await StartAsync(bookId, AgentRole.ContinuityChecker, chapterId, (o, c) => o.StartContinuityCheckAsync(bookId, chapterId, c));
     }
 
-    /// <summary>Autonomous books: writes a section's chapters the way Write Book does (breaking it down first when planned).</summary>
+    /// <summary>✍️ Writes a section's unwritten chapters one after another (see <see cref="ChapterWriteService"/>).</summary>
     [HttpPost("write-section/{sectionId:int}")]
-    public async Task<IActionResult> WriteSection(int bookId, int sectionId)
-    {
-        if (await CheckSectionAsync(bookId, sectionId) is { } bad) return bad;
-        return await StartAutonomousAsync(bookId, AgentRole.Writer, (o, c) => o.StartSectionWritingAsync(bookId, sectionId, c));
-    }
+    public Task<IActionResult> WriteSection(int bookId, int sectionId) =>
+        WriteAsync(bookId, () => _write.WriteSectionAsync(bookId, sectionId));
 
     private async Task<IActionResult?> CheckSectionAsync(int bookId, int sectionId)
     {
