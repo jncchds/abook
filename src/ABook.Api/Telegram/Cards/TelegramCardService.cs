@@ -31,10 +31,9 @@ public sealed partial class TelegramCardService(
     TelegramBindingService bindings,
     TelegramBotState bot,
     TelegramDispatcher dispatcher,
-    AgentRunnerService runner,
     AgentRunStateService runState,
     BookChatService chat,
-    ChapterWriteService writes,
+    ChapterRunService runs,
     ClarificationService clarifications,
     BookExportService exporter,
     IChapterIndexQueue indexQueue,
@@ -328,7 +327,8 @@ public sealed partial class TelegramCardService(
             case "write":
                 return await StartRunAsync(ctx, "write");
             case "check":
-                return await StartRunAsync(ctx, "check");
+            case "edit":   // 🖋 Edit prose
+                return await StartRunAsync(ctx, op);
             case "wsec":   // ✍️ the section as Write Book writes it (Interactive books: through the book chat)
             case "csec":   // 🔍 each written chapter of the section
                 return await StartSectionRunAsync(ctx, write: op == "wsec");
@@ -381,7 +381,7 @@ public sealed partial class TelegramCardService(
     /// like writing in the book chat and applying what it suggests.
     /// </summary>
     public static bool NeedsControlFor(string kind, string op) =>
-        op is "restore" or "arch" or "unarch" or "check" or "mv" or "brk" or "csec"
+        op is "restore" or "arch" or "unarch" or "check" or "edit" or "mv" or "brk" or "csec"
         || (kind == "book" && op is "ed" or "set" or "save" or "save!" or "undo");
 
     // ── Saving ────────────────────────────────────────────────────────────────
@@ -575,21 +575,14 @@ public sealed partial class TelegramCardService(
         return null;
     }
 
-    /// <summary>Starts the run that divides the card's section into chapters (none of them written yet).</summary>
+    /// <summary>⋔ Divides the card's section into chapters (none of them written yet) — see <see cref="ChapterRunService"/>.</summary>
     private async Task<string?> StartBreakdownAsync(Ctx ctx, int? count)
     {
         if (ctx.State.Kind != "section" || ctx.State.ItemId is not int sectionId) return null;
-        var bookId = ctx.Book!.Id;
-        if ((await repo.GetChaptersAsync(bookId)).Any(c => c.SectionId == sectionId && !string.IsNullOrWhiteSpace(c.Content)))
-        {
-            ctx.State.Note = "⚠️ This section already has written chapters — split a chapter in abook instead.";
-            return null;
-        }
-        var result = runner.TryStart(bookId, AgentRole.ChaptersAgent, null,
-            (o, c) => o.StartSectionBreakdownAsync(bookId, sectionId, count, c));
-        ctx.State.Note = result == RunStartResult.Success
-            ? "⋔ Breaking the section down into chapters — they appear here when it is done."
-            : "⏳ " + result.ToMessage();
+        ctx.State.Note = RunNote(await runs.BreakDownSectionAsync(ctx.Book!.Id, sectionId, count),
+            ctx.Book.Mode == BookMode.Interactive
+                ? "⋔ Breaking the section down — its chapters come as suggestions in the book chat."
+                : "⋔ Breaking the section down into chapters — they appear here when it is done.");
         return null;
     }
 
@@ -751,38 +744,38 @@ public sealed partial class TelegramCardService(
     {
         if (ctx.State.ItemId is not int chapterId) return null;
         var bookId = ctx.Book!.Id;
-        if (what == "write")
+        ctx.State.Note = what switch
         {
-            ctx.State.Note = WriteNote(await writes.WriteChapterAsync(bookId, chapterId), "the chapter");
-            return null;
-        }
-        var result = runner.TryStart(bookId, AgentRole.ContinuityChecker, chapterId, (o, c) => o.StartContinuityCheckAsync(bookId, chapterId, c));
-        ctx.State.Note = result == RunStartResult.Success
-            ? "🔍 Checking the chapter — findings arrive in the book's messages."
-            : "⏳ " + result.ToMessage();
+            "write" => WriteNote(await runs.WriteChapterAsync(bookId, chapterId), "the chapter"),
+            "edit" => RunNote(await runs.EditChapterAsync(bookId, chapterId), ctx.Book.Mode == BookMode.Interactive
+                ? "🖋 Editing the prose in the book chat — it is checked afterwards, and can be undone there."
+                : "🖋 The Editor is polishing the prose — its notes arrive in the book's messages."),
+            _ => RunNote(await runs.CheckChapterAsync(bookId, chapterId), CheckNote(ctx.Book, "the chapter")),
+        };
         return null;
     }
 
-    /// <summary>The section card's ✍️ Write section (see <see cref="ChapterWriteService"/>), or a check of each written chapter.</summary>
+    /// <summary>The section card's ✍️ Write section (see <see cref="ChapterRunService"/>), or a check of each written chapter.</summary>
     private async Task<string?> StartSectionRunAsync(Ctx ctx, bool write)
     {
         if (ctx.State.Kind != "section" || ctx.State.ItemId is not int sectionId) return null;
         var bookId = ctx.Book!.Id;
-        if (write)
-        {
-            ctx.State.Note = WriteNote(await writes.WriteSectionAsync(bookId, sectionId), "the section");
-            return null;
-        }
-        var result = runner.TryStart(bookId, AgentRole.ContinuityChecker, null, (o, c) => o.StartSectionCheckAsync(bookId, sectionId, c));
-        ctx.State.Note = result == RunStartResult.Success
-            ? "🔍 Checking the section's chapters — findings arrive in the book's messages."
-            : "⏳ " + result.ToMessage();
+        ctx.State.Note = write
+            ? WriteNote(await runs.WriteSectionAsync(bookId, sectionId), "the section")
+            : RunNote(await runs.CheckSectionAsync(bookId, sectionId), CheckNote(ctx.Book, "the section's chapters"));
         return null;
     }
 
-    private static string WriteNote(BookChatOutcome outcome, string what) => outcome.Result == BookChatResult.Started
-        ? $"✍️ Writing {what} — follow it in the book's chat or on its status card."
-        : "⚠️ " + outcome.Message;
+    private static string CheckNote(Book book, string what) => book.Mode == BookMode.Interactive
+        ? $"🔍 Checking {what} — the fixes come as suggestions in the book chat."
+        : $"🔍 Checking {what} — findings arrive in the book's messages.";
+
+    private static string WriteNote(BookChatOutcome outcome, string what) =>
+        RunNote(outcome, $"✍️ Writing {what} — follow it in the book's chat or on its status card.");
+
+    private static string RunNote(BookChatOutcome outcome, string started) => outcome.Result == BookChatResult.Started
+        ? started
+        : (outcome.Result is BookChatResult.Busy or BookChatResult.AtCapacity ? "⏳ " : "⚠️ ") + outcome.Message;
 
     private async Task<string?> SendChapterFileAsync(Ctx ctx)
     {

@@ -5,7 +5,7 @@ import type { Book, AgentMessage, AgentRunStatus, StoryBible, CharacterCard, Plo
 import {
   getBook, getMessages, postAnswer, getAgentStatus,
   startPlanning, completePlanningPhase, reopenPlanningPhase, clearPlanningPhase,
-  startWorkflow, stopWorkflow, startWriting, startEditing, startContinuityCheck, startSectionWriting,
+  startWorkflow, stopWorkflow, startWriting, startEditing, startContinuityCheck, startSectionWriting, breakDownSection,
   getTokenUsage, clearMessages, clearTokenUsage,
   getStoryBible, getCharacters, getPlotThreads, getChapters, getChapter, getSections,
   getIllustrations, planIllustrations, renderIllustrations, getClarifications,
@@ -113,9 +113,10 @@ interface BookContextValue {
   handleWriteBook: () => Promise<void>
   handlePlanBook: () => Promise<void>
   /** Single-chapter runs: the Writer, the Editor, or a continuity check of that chapter. */
+  /** Chapter runs, the same in both modes (the server runs them in the book chat for Interactive books). */
   handleChapterRun: (kind: 'write' | 'edit' | 'check', chapterId: number) => Promise<void>
-  /** Section runs: write its chapters as Write Book does (Autonomous books), or check each written one. */
-  handleSectionRun: (kind: 'write' | 'check', sectionId: number) => Promise<void>
+  /** Section runs: write its unwritten chapters, check each written one, or break it down (`chapters`: how many). */
+  handleSectionRun: (kind: 'write' | 'check' | 'breakdown', sectionId: number, chapters?: number) => Promise<void>
   handleStop: () => Promise<void>
   handleCompletePhase: (phase: string) => Promise<void>
   handleReopenPhase: (phase: string) => Promise<void>
@@ -128,8 +129,11 @@ interface BookContextValue {
 
 const BookContext = createContext<BookContextValue | null>(null)
 
-/** The role a ✍️ Write runs as: the book chat for Interactive books, the Writer (Write Book's cycle) otherwise. */
-const writeRoleOf = (book: Book | null) => book?.mode === 'Interactive' ? 'BookChat' : 'Writer'
+/**
+ * The role a chapter or section run runs as: the book chat for Interactive books (every run goes through it there),
+ * otherwise the pipeline's agent for it.
+ */
+const runRoleOf = (book: Book | null, autonomousRole: string) => book?.mode === 'Interactive' ? 'BookChat' : autonomousRole
 
 interface LiveToken { agentRole: string; chapterId: number | null; token: string }
 
@@ -623,24 +627,28 @@ export function BookContextProvider({ bookId, children }: { bookId: number; chil
     return confirm(`${list} not written yet. Write Chapter ${firstNumber} first anyway?`)
   }, [])
 
-  // One Write for both modes: the server writes in the book chat (Interactive) or through Write Book's cycle.
+  // One button per run for both modes: the server runs it in the book chat (Interactive) or with the pipeline's agents.
   const handleChapterRun = useCallback((kind: 'write' | 'edit' | 'check', chapterId: number) => {
+    const book = bookRef.current
     if (kind === 'write') {
-      if (!confirmSkipping(bookRef.current?.chapters?.find(c => c.id === chapterId)?.number)) return Promise.resolve()
-      return startReportedRun(() => startWriting(bookId, chapterId), writeRoleOf(bookRef.current))
+      if (!confirmSkipping(book?.chapters?.find(c => c.id === chapterId)?.number)) return Promise.resolve()
+      return startReportedRun(() => startWriting(bookId, chapterId), runRoleOf(book, 'Writer'))
     }
-    return kind === 'edit' ? startReportedRun(() => startEditing(bookId, chapterId), 'Editor')
-      : startReportedRun(() => startContinuityCheck(bookId, { chapterId }), 'ContinuityChecker')
+    return kind === 'edit' ? startReportedRun(() => startEditing(bookId, chapterId), runRoleOf(book, 'Editor'))
+      : startReportedRun(() => startContinuityCheck(bookId, { chapterId }), runRoleOf(book, 'ContinuityChecker'))
   }, [startReportedRun, confirmSkipping, bookId])
 
-  const handleSectionRun = useCallback((kind: 'write' | 'check', sectionId: number) => {
+  const handleSectionRun = useCallback((kind: 'write' | 'check' | 'breakdown', sectionId: number, chapters?: number) => {
+    const book = bookRef.current
     if (kind === 'write') {
-      const first = (bookRef.current?.chapters ?? []).filter(c => c.sectionId === sectionId && !c.isArchived)
+      const first = (book?.chapters ?? []).filter(c => c.sectionId === sectionId && !c.isArchived)
         .sort((a, b) => a.number - b.number)[0]
       if (!confirmSkipping(first?.number)) return Promise.resolve()
-      return startReportedRun(() => startSectionWriting(bookId, sectionId), writeRoleOf(bookRef.current))
+      return startReportedRun(() => startSectionWriting(bookId, sectionId), runRoleOf(book, 'Writer'))
     }
-    return startReportedRun(() => startContinuityCheck(bookId, { sectionId }), 'ContinuityChecker')
+    if (kind === 'breakdown')
+      return startReportedRun(() => breakDownSection(bookId, sectionId, chapters), runRoleOf(book, 'ChaptersAgent'))
+    return startReportedRun(() => startContinuityCheck(bookId, { sectionId }), runRoleOf(book, 'ContinuityChecker'))
   }, [startReportedRun, confirmSkipping, bookId])
 
   const handleStop = async () => {

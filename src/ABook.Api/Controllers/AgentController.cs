@@ -15,22 +15,22 @@ public class AgentController : ControllerBase
     private readonly AgentRunnerService _runner;
     private readonly AgentRunStateService _runState;
     private readonly IBookRepository _repo;
-    private readonly ChapterWriteService _write;
+    private readonly ChapterRunService _runs;
 
-    public AgentController(AgentRunnerService runner, AgentRunStateService runState, IBookRepository repo, ChapterWriteService write)
+    public AgentController(AgentRunnerService runner, AgentRunStateService runState, IBookRepository repo, ChapterRunService runs)
     {
         _runner = runner;
         _runState = runState;
         _repo = repo;
-        _write = write;
+        _runs = runs;
     }
 
-    /// <summary>A <see cref="ChapterWriteService"/> outcome as a response: 202 when the write started.</summary>
-    private async Task<IActionResult> WriteAsync(int bookId, Func<Task<BookChatOutcome>> write)
+    /// <summary>A <see cref="ChapterRunService"/> outcome as a response: 202 when the run started.</summary>
+    private async Task<IActionResult> RunAsync(int bookId, Func<Task<BookChatOutcome>> run)
     {
         var denied = await this.RequireBookOwnershipAsync(bookId, _repo);
         if (denied is not null) return denied;
-        var outcome = await write();
+        var outcome = await run();
         return outcome.Result switch
         {
             BookChatResult.Started or BookChatResult.Done => Accepted(new { outcome.MessageId }),
@@ -41,34 +41,18 @@ public class AgentController : ControllerBase
     }
 
     /// <summary>
-    /// Checks ownership (and, for chapter runs, that the chapter exists and is not archived — archived
-    /// chapters are display-only), then claims the book and starts the run in the background.
+    /// The planning pipeline, the workflow and the whole-manuscript check belong to Autonomous books (Interactive books
+    /// grow in the chat): checks ownership, then claims the book and starts the run in the background.
     /// </summary>
-    private async Task<IActionResult> StartAsync(
-        int bookId, AgentRole role, int? chapterId, Func<IAgentOrchestrator, CancellationToken, Task> action)
-    {
-        var denied = await this.RequireBookOwnershipAsync(bookId, _repo);
-        if (denied is not null) return denied;
-
-        if (chapterId is int id)
-        {
-            var chapter = await _repo.GetChapterAsync(bookId, id);
-            if (chapter is null) return NotFound(new { message = $"Chapter {id} not found." });
-            if (chapter.IsArchived)
-                return BadRequest(new { message = "This chapter is archived. Restore it before running an agent on it." });
-        }
-
-        var result = _runner.TryStart(bookId, role, chapterId, action);
-        return result == RunStartResult.Success ? Accepted() : Conflict(new { message = result.ToMessage() });
-    }
-
-    /// <summary>The planning pipeline and the workflow belong to Autonomous books; Interactive books grow in the chat.</summary>
     private async Task<IActionResult> StartAutonomousAsync(
         int bookId, AgentRole role, Func<IAgentOrchestrator, CancellationToken, Task> action)
     {
+        var denied = await this.RequireBookOwnershipAsync(bookId, _repo);
+        if (denied is not null) return denied;
         if (await _repo.GetByIdAsync(bookId) is { Mode: BookMode.Interactive })
             return Conflict(new { message = "This is an Interactive book: it is planned and written in the book chat. Switch its mode in Book Settings to use the automatic pipeline." });
-        return await StartAsync(bookId, role, null, action);
+        var result = _runner.TryStart(bookId, role, null, action);
+        return result == RunStartResult.Success ? Accepted() : Conflict(new { message = result.ToMessage() });
     }
 
     [HttpPost("plan")]
@@ -81,60 +65,40 @@ public class AgentController : ControllerBase
 
     /// <summary>
     /// ✍️ Write (or rewrite) one chapter — Interactive books in the book chat, Autonomous books through Write Book's
-    /// cycle (see <see cref="ChapterWriteService"/>). Optional <c>{message}</c> = instructions for the writer (Interactive).
+    /// cycle (see <see cref="ChapterRunService"/>). Optional <c>{message}</c> = instructions for the writer (Interactive).
     /// </summary>
     [HttpPost("write/{chapterId:int}")]
     public Task<IActionResult> Write(int bookId, int chapterId, [FromBody] BookChatSendRequest? req) =>
-        WriteAsync(bookId, () => _write.WriteChapterAsync(bookId, chapterId, req?.Message));
+        RunAsync(bookId, () => _runs.WriteChapterAsync(bookId, chapterId, req?.Message));
 
-    /// <summary>Divides a section into chapters (optional <c>chapters</c> = how many; else the model decides 2-4).</summary>
+    /// <summary>⋔ Divides a section into chapters (optional <c>chapters</c> = how many; else the model decides 2-4).</summary>
     [HttpPost("breakdown/{sectionId:int}")]
-    public async Task<IActionResult> BreakDown(int bookId, int sectionId, [FromQuery] int? chapters = null)
-    {
-        var section = await _repo.GetSectionAsync(bookId, sectionId);
-        if (section is null) return NotFound(new { message = $"Section {sectionId} not found." });
-        if (section.IsArchived) return BadRequest(new { message = "This section is archived. Restore it first." });
-        if ((await _repo.GetChaptersAsync(bookId)).Any(c => c.SectionId == sectionId && !string.IsNullOrWhiteSpace(c.Content)))
-            return BadRequest(new { message = "This section already has written chapters. Split a chapter instead, or clear their text first." });
-        if (chapters is < 1 or > 10) return BadRequest(new { message = "chapters must be 1-10." });
-        return await StartAsync(bookId, AgentRole.ChaptersAgent, null,
-            (o, c) => o.StartSectionBreakdownAsync(bookId, sectionId, chapters, c));
-    }
+    public Task<IActionResult> BreakDown(int bookId, int sectionId, [FromQuery] int? chapters = null) =>
+        RunAsync(bookId, () => _runs.BreakDownSectionAsync(bookId, sectionId, chapters));
 
+    /// <summary>🖋 Edit prose of a written chapter. Optional <c>{message}</c> = what to change (Interactive; else a polish).</summary>
     [HttpPost("edit/{chapterId:int}")]
-    public Task<IActionResult> Edit(int bookId, int chapterId) =>
-        StartAsync(bookId, AgentRole.Editor, chapterId, (o, c) => o.StartEditingAsync(bookId, chapterId, c));
+    public Task<IActionResult> Edit(int bookId, int chapterId, [FromBody] BookChatSendRequest? req) =>
+        RunAsync(bookId, () => _runs.EditChapterAsync(bookId, chapterId, req?.Message));
 
     /// <summary>
-    /// The whole manuscript, one chapter (<c>chapterId</c>) or each written chapter of one section (<c>sectionId</c>).
+    /// 🔍 One chapter (<c>chapterId</c>), each written chapter of one section (<c>sectionId</c>) — both modes, see
+    /// <see cref="ChapterRunService"/> — or, with neither, the whole manuscript (Autonomous books).
     /// </summary>
     [HttpPost("continuity")]
-    public async Task<IActionResult> Continuity(int bookId, [FromQuery] int? chapterId = null, [FromQuery] int? sectionId = null)
+    public Task<IActionResult> Continuity(int bookId, [FromQuery] int? chapterId = null, [FromQuery] int? sectionId = null)
     {
         if (chapterId is not null && sectionId is not null)
-            return BadRequest(new { message = "Pass chapterId or sectionId, not both." });
-        if (sectionId is int sid)
-        {
-            if (await CheckSectionAsync(bookId, sid) is { } bad) return bad;
-            if (!(await _repo.GetChaptersAsync(bookId)).Any(c => c.SectionId == sid && c.Status is ChapterStatus.Done or ChapterStatus.Review))
-                return BadRequest(new { message = "This section has no written chapters to check." });
-            return await StartAsync(bookId, AgentRole.ContinuityChecker, null, (o, c) => o.StartSectionCheckAsync(bookId, sid, c));
-        }
-        return await StartAsync(bookId, AgentRole.ContinuityChecker, chapterId, (o, c) => o.StartContinuityCheckAsync(bookId, chapterId, c));
+            return Task.FromResult<IActionResult>(BadRequest(new { message = "Pass chapterId or sectionId, not both." }));
+        if (chapterId is int cid) return RunAsync(bookId, () => _runs.CheckChapterAsync(bookId, cid));
+        if (sectionId is int sid) return RunAsync(bookId, () => _runs.CheckSectionAsync(bookId, sid));
+        return StartAutonomousAsync(bookId, AgentRole.ContinuityChecker, (o, c) => o.StartContinuityCheckAsync(bookId, null, c));
     }
 
-    /// <summary>✍️ Writes a section's unwritten chapters one after another (see <see cref="ChapterWriteService"/>).</summary>
+    /// <summary>✍️ Writes a section's unwritten chapters one after another (see <see cref="ChapterRunService"/>).</summary>
     [HttpPost("write-section/{sectionId:int}")]
     public Task<IActionResult> WriteSection(int bookId, int sectionId) =>
-        WriteAsync(bookId, () => _write.WriteSectionAsync(bookId, sectionId));
-
-    private async Task<IActionResult?> CheckSectionAsync(int bookId, int sectionId)
-    {
-        var section = await _repo.GetSectionAsync(bookId, sectionId);
-        if (section is null) return NotFound(new { message = $"Section {sectionId} not found." });
-        if (section.IsArchived) return BadRequest(new { message = "This section is archived. Restore it first." });
-        return null;
-    }
+        RunAsync(bookId, () => _runs.WriteSectionAsync(bookId, sectionId));
 
     [HttpPost("workflow/start")]
     public Task<IActionResult> StartWorkflow(int bookId) =>

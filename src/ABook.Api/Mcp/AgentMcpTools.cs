@@ -16,48 +16,36 @@ public class AgentMcpTools : McpToolBase
     private readonly AgentRunStateService _runState;
     private readonly AgentRunnerService _runner;
     private readonly IBookRepository _repo;
-    private readonly ChapterWriteService _write;
+    private readonly ChapterRunService _runs;
 
     public AgentMcpTools(IServiceScopeFactory scopeFactory, AgentRunStateService runState, AgentRunnerService runner, IBookRepository repo,
-        ChapterWriteService write, IHttpContextAccessor http)
+        ChapterRunService runs, IHttpContextAccessor http)
         : base(http)
     {
         _scopeFactory = scopeFactory;
         _runState = runState;
         _runner = runner;
         _repo = repo;
-        _write = write;
+        _runs = runs;
     }
 
-    /// <summary>Throws the reason a <see cref="ChapterWriteService"/> write did not start.</summary>
+    /// <summary>Throws the reason a <see cref="ChapterRunService"/> run did not start.</summary>
     private static void ThrowUnlessStarted(BookChatOutcome outcome)
     {
         if (outcome.Result is not (BookChatResult.Started or BookChatResult.Done))
-            throw new McpException(outcome.Message ?? "The write could not start.");
+            throw new McpException(outcome.Message ?? "The run could not start.");
     }
 
     /// <summary>
-    /// Checks ownership (and, for chapter runs, that the chapter exists and is not archived — archived
-    /// chapters are display-only history), then claims the book and starts the run in the background.
+    /// The planning pipeline, the workflow and the whole-manuscript check, which belong to Autonomous books: checks
+    /// ownership and the mode, then claims the book and starts the run in the background.
     /// </summary>
-    private async Task StartAsync(
-        int bookId, AgentRole role, int? chapterId, Func<IAgentOrchestrator, CancellationToken, Task> action)
+    private async Task StartAutonomousAsync(int bookId, AgentRole role, Func<IAgentOrchestrator, CancellationToken, Task> action)
     {
         var book = await GetOwnedBookAsync(bookId, _repo);
-
-        // Planning and the workflow (Planner, or Writer without a chapter) belong to Autonomous books.
-        if (book.Mode == BookMode.Interactive && chapterId is null && role is AgentRole.Planner or AgentRole.Writer)
+        if (book.Mode == BookMode.Interactive)
             throw new McpException("This is an Interactive book: it is planned and written in the book chat (send_book_chat_message). Switch its mode with update_book to use the automatic pipeline.");
-
-        if (chapterId is int id)
-        {
-            var chapter = await _repo.GetChapterAsync(bookId, id)
-                ?? throw new McpException($"Chapter {id} not found in book {bookId}.");
-            if (chapter.IsArchived)
-                throw new McpException($"Chapter {id} is archived and cannot take part in generation. Restore it first.");
-        }
-
-        var result = _runner.TryStart(bookId, role, chapterId, action);
+        var result = _runner.TryStart(bookId, role, null, action);
         if (result != RunStartResult.Success)
             throw new McpException(result.ToMessage());
     }
@@ -69,7 +57,7 @@ public class AgentMcpTools : McpToolBase
     public async Task<string> StartPlanning(
         [Description("The book ID to plan.")] int bookId)
     {
-        await StartAsync(bookId, AgentRole.Planner, null, (o, c) => o.StartPlanningAsync(bookId, c));
+        await StartAutonomousAsync(bookId, AgentRole.Planner, (o, c) => o.StartPlanningAsync(bookId, c));
         return JsonSerializer.Serialize(new { started = true, bookId, phase = "planning" }, JsonOptions);
     }
 
@@ -78,7 +66,7 @@ public class AgentMcpTools : McpToolBase
     public async Task<string> ContinuePlanning(
         [Description("The book ID.")] int bookId)
     {
-        await StartAsync(bookId, AgentRole.Planner, null, (o, c) => o.ContinuePlanningAsync(bookId, c));
+        await StartAutonomousAsync(bookId, AgentRole.Planner, (o, c) => o.ContinuePlanningAsync(bookId, c));
         return JsonSerializer.Serialize(new { started = true, bookId, phase = "continue_planning" }, JsonOptions);
     }
 
@@ -89,7 +77,7 @@ public class AgentMcpTools : McpToolBase
     public async Task<string> StartWorkflow(
         [Description("The book ID to run the full workflow for.")] int bookId)
     {
-        await StartAsync(bookId, AgentRole.Planner, null, (o, c) => o.StartWorkflowAsync(bookId, c));
+        await StartAutonomousAsync(bookId, AgentRole.Planner, (o, c) => o.StartWorkflowAsync(bookId, c));
         return JsonSerializer.Serialize(new { started = true, bookId, phase = "full_workflow" }, JsonOptions);
     }
 
@@ -98,7 +86,7 @@ public class AgentMcpTools : McpToolBase
     public async Task<string> ContinueWorkflow(
         [Description("The book ID.")] int bookId)
     {
-        await StartAsync(bookId, AgentRole.Writer, null, (o, c) => o.ContinueWorkflowAsync(bookId, c));
+        await StartAutonomousAsync(bookId, AgentRole.Writer, (o, c) => o.ContinueWorkflowAsync(bookId, c));
         return JsonSerializer.Serialize(new { started = true, bookId, phase = "continue_workflow" }, JsonOptions);
     }
 
@@ -122,57 +110,47 @@ public class AgentMcpTools : McpToolBase
         [Description("Optional instructions for the writer (Interactive books).")] string? instructions = null)
     {
         await GetOwnedBookAsync(bookId, _repo);
-        ThrowUnlessStarted(await _write.WriteChapterAsync(bookId, chapterId, instructions));
+        ThrowUnlessStarted(await _runs.WriteChapterAsync(bookId, chapterId, instructions));
         return JsonSerializer.Serialize(new { started = true, bookId, chapterId, phase = "writing" }, JsonOptions);
     }
 
     [McpServerTool(Name = "break_down_section")]
-    [Description("Divide a section (see list_sections) into chapters with the planner: the section keeps its overall plan and gets one chapter per part, each with its own outline. Only for a section none of whose chapters is written yet (for a written chapter use split_chapter). Runs in the background; use list_sections when it completes.")]
+    [Description("Divide a section (see list_sections) into chapters with the planner: the section keeps its overall plan and gets one chapter per part, each with its own outline. Only for a section none of whose chapters is written yet (for a written chapter use split_chapter). Autonomous books get the chapters at once; Interactive books get them as book-chat suggestions to apply together. Runs in the background; use list_sections (Autonomous) or get_book_chat (Interactive) when it completes.")]
     public async Task<string> BreakDownSection(
         [Description("The book ID.")] int bookId,
         [Description("The section ID.")] int sectionId,
         [Description("How many chapters to make (optional; default: the planner decides, 2-4).")] int? chapters = null)
     {
         await GetOwnedBookAsync(bookId, _repo);
-        var section = await _repo.GetSectionAsync(bookId, sectionId)
-            ?? throw new McpException($"Section {sectionId} not found in book {bookId}.");
-        if (section.IsArchived) throw new McpException($"Section {sectionId} is archived. Restore it first.");
-        if ((await _repo.GetChaptersAsync(bookId)).Any(c => c.SectionId == sectionId && !string.IsNullOrWhiteSpace(c.Content)))
-            throw new McpException("This section already has written chapters. Use split_chapter instead, or clear their text first.");
-        if (chapters is < 1 or > 10) throw new McpException("chapters must be 1-10.");
-        await StartAsync(bookId, AgentRole.ChaptersAgent, null, (o, c) => o.StartSectionBreakdownAsync(bookId, sectionId, chapters, c));
+        ThrowUnlessStarted(await _runs.BreakDownSectionAsync(bookId, sectionId, chapters));
         return JsonSerializer.Serialize(new { started = true, bookId, sectionId, phase = "breakdown" }, JsonOptions);
     }
 
     [McpServerTool(Name = "edit_chapter")]
-    [Description("Edit a specific chapter using the Editor agent. The chapter must already have content written. The editor will improve prose and return editorial notes.")]
+    [Description("Edit the prose of a written chapter, the same as the 🖋 Edit prose button. Autonomous books: the Editor polishes it and posts its notes. Interactive books: it is revised in the book chat (following instructions, or a polish when there are none), then checked, with undo. Runs in the background.")]
     public async Task<string> EditChapter(
         [Description("The book ID.")] int bookId,
-        [Description("The chapter ID to edit.")] int chapterId)
+        [Description("The chapter ID to edit.")] int chapterId,
+        [Description("Optional: what to change (Interactive books; default: polish the prose).")] string? instructions = null)
     {
-        await StartAsync(bookId, AgentRole.Editor, chapterId, (o, c) => o.StartEditingAsync(bookId, chapterId, c));
+        await GetOwnedBookAsync(bookId, _repo);
+        ThrowUnlessStarted(await _runs.EditChapterAsync(bookId, chapterId, instructions));
         return JsonSerializer.Serialize(new { started = true, bookId, chapterId, phase = "editing" }, JsonOptions);
     }
 
     [McpServerTool(Name = "run_continuity_check")]
-    [Description("Run the Continuity Checker agent. With chapterId: checks that chapter against established facts. With sectionId: checks each written chapter of that section, one at a time. With neither: a full cross-manuscript review of all chapters. Only written chapters (Review or Done) are checked; findings arrive in the agent messages.")]
+    [Description("Run the continuity check, the same as the 🔍 Check button. With chapterId: that written chapter against the Story Bible, characters and the chapters before it. With sectionId: each written chapter of the section, one at a time. With neither: a full cross-manuscript review (Autonomous books). Autonomous books apply the fixes and post the findings to the agent messages; Interactive books get the fixes as book-chat suggestions.")]
     public async Task<string> RunContinuityCheck(
         [Description("The book ID.")] int bookId,
         [Description("Optional chapter ID for a focused per-chapter check.")] int? chapterId = null,
         [Description("Optional section ID: check each written chapter of the section (not with chapterId).")] int? sectionId = null)
     {
         if (chapterId is not null && sectionId is not null) throw new McpException("Pass chapterId or sectionId, not both.");
-        if (sectionId is int sid)
-        {
-            await GetActiveSectionAsync(bookId, sid);
-            if (!(await _repo.GetChaptersAsync(bookId)).Any(c => c.SectionId == sid && c.Status is ChapterStatus.Done or ChapterStatus.Review))
-                throw new McpException("This section has no written chapters to check.");
-            await StartAsync(bookId, AgentRole.ContinuityChecker, null, (o, c) => o.StartSectionCheckAsync(bookId, sid, c));
-            return JsonSerializer.Serialize(new { started = true, bookId, sectionId, phase = "continuity_check" }, JsonOptions);
-        }
-        await StartAsync(bookId, AgentRole.ContinuityChecker, chapterId,
-            (o, c) => o.StartContinuityCheckAsync(bookId, chapterId, c));
-        return JsonSerializer.Serialize(new { started = true, bookId, chapterId, phase = "continuity_check" }, JsonOptions);
+        await GetOwnedBookAsync(bookId, _repo);
+        if (chapterId is int cid) ThrowUnlessStarted(await _runs.CheckChapterAsync(bookId, cid));
+        else if (sectionId is int sid) ThrowUnlessStarted(await _runs.CheckSectionAsync(bookId, sid));
+        else await StartAutonomousAsync(bookId, AgentRole.ContinuityChecker, (o, c) => o.StartContinuityCheckAsync(bookId, null, c));
+        return JsonSerializer.Serialize(new { started = true, bookId, chapterId, sectionId, phase = "continuity_check" }, JsonOptions);
     }
 
     [McpServerTool(Name = "write_section")]
@@ -181,23 +159,15 @@ public class AgentMcpTools : McpToolBase
         [Description("The book ID.")] int bookId,
         [Description("The section ID.")] int sectionId)
     {
-        await GetActiveSectionAsync(bookId, sectionId);
-        ThrowUnlessStarted(await _write.WriteSectionAsync(bookId, sectionId));
-        return JsonSerializer.Serialize(new { started = true, bookId, sectionId, phase = "writing_section" }, JsonOptions);
-    }
-
-    private async Task GetActiveSectionAsync(int bookId, int sectionId)
-    {
         await GetOwnedBookAsync(bookId, _repo);
-        var section = await _repo.GetSectionAsync(bookId, sectionId)
-            ?? throw new McpException($"Section {sectionId} not found in book {bookId}.");
-        if (section.IsArchived) throw new McpException($"Section {sectionId} is archived. Restore it first.");
+        ThrowUnlessStarted(await _runs.WriteSectionAsync(bookId, sectionId));
+        return JsonSerializer.Serialize(new { started = true, bookId, sectionId, phase = "writing_section" }, JsonOptions);
     }
 
     // ── Human-in-the-loop ─────────────────────────────────────────────────────
 
     [McpServerTool(Name = "answer_agent_question")]
-    [Description("Answer a question posed by a paused agent (human-assisted pauses). Use get_agent_status to detect WaitingForInput state, then get_agent_messages to find the unanswered Question message and its ID. Submitting the answer unblocks the agent and it resumes generation. Human-assisted review pauses (after a planning phase, before a chapter is written, before a chapter's creative rewrite) are better handled with the section chat tools (get_section_chat, send_section_chat_message, complete_section_review); answered here, the answer text is ignored except before a creative rewrite, where it is passed to the rewrite as author instructions. The planner's clarifying questions are not messages — answer those with list_clarifications / update_clarification.")]
+    [Description("Answer a question posed by a paused agent (human-assisted pauses). Use get_agent_status to detect WaitingForInput state, then get_agent_messages to find the unanswered Question message and its ID. Submitting the answer unblocks the agent and it resumes generation. At a human-assisted review pause (after a planning phase, before a chapter is written, before a creative rewrite) the answer resumes the run; before a creative rewrite its text is passed to the rewrite as author instructions. The planner's clarifying questions are not messages — answer those with list_clarifications / update_clarification.")]
     public async Task<string> AnswerAgentQuestion(
         [Description("The ID of the AgentMessage with MessageType=Question that you are answering (from get_agent_messages).")] int messageId,
         [Description("Your answer to the agent's question.")] string answer)

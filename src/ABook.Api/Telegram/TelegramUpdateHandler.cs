@@ -24,7 +24,7 @@ public sealed class TelegramUpdateHandler(
     AgentRunnerService runner,
     AgentRunStateService runState,
     BookChatService chat,
-    ChapterWriteService writes,
+    ChapterRunService runs,
     RewindService rewinds,
     IServiceScopeFactory scopes,
     ILogger<TelegramUpdateHandler> logger)
@@ -396,7 +396,7 @@ public sealed class TelegramUpdateHandler(
     }
 
     /// <summary>
-    /// /write [N]: the chapter's ✍️ Write (<see cref="ChapterWriteService"/> — rewrites it from its outline when it is
+    /// /write [N]: the chapter's ✍️ Write (<see cref="ChapterRunService"/> — rewrites it from its outline when it is
     /// written) for Chapter N, or the next chapter not written yet. Writing a chapter while chapters before it are
     /// unwritten asks first, with a ✍️ Write anyway button.
     /// </summary>
@@ -425,7 +425,7 @@ public sealed class TelegramUpdateHandler(
                     (instructions is null ? "" : "\n<i>The button writes it without your instructions — to keep them, write the chapters before it first.</i>"),
                 [[new TgButton($"✍️ Write Chapter {chapter.Number} anyway", Callback(binding.Id, "wrch", chapter.Id), Style: "danger"),
                   new TgButton($"✍️ Write Chapter {skipped[0].Number} instead", Callback(binding.Id, "wrch", skipped[0].Id))]]);
-        var outcome = await writes.WriteChapterAsync(binding.BookId, chapter.Id, instructions);
+        var outcome = await runs.WriteChapterAsync(binding.BookId, chapter.Id, instructions);
         dispatcher.Worker(binding.Id)?.SyncChatSoon();
         dispatcher.Worker(binding.Id)?.RefreshStatus();
         return (outcome.Result == BookChatResult.Started
@@ -809,7 +809,7 @@ public sealed class TelegramUpdateHandler(
             case "lock":
                 return (Plain(await LockBibleAsync(binding)), false);
             case "wrch":
-                return await ChatOutcomeAsync(binding, message, await writes.WriteChapterAsync(binding.BookId, arg), null, arg);
+                return await ChatOutcomeAsync(binding, message, await runs.WriteChapterAsync(binding.BookId, arg), null, arg);
             default:
                 return ("This button is no longer valid.", false);
         }

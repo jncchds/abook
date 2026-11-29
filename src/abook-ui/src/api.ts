@@ -523,12 +523,13 @@ export const startWriting = (bookId: number, chapterId: number) =>
 /** Divides a section into chapters (a run); `chapters` omitted = the planner decides (2-4). */
 export const breakDownSection = (bookId: number, sectionId: number, chapters?: number) =>
   api.post(`/books/${bookId}/agent/breakdown/${sectionId}`, null, { params: chapters ? { chapters } : {} })
+/** 🖋 Edit prose of a written chapter — the Editor (Autonomous) or a revision in the book chat (Interactive). */
 export const startEditing = (bookId: number, chapterId: number) =>
   api.post(`/books/${bookId}/agent/edit/${chapterId}`)
 /** The whole manuscript, one chapter, or each written chapter of one section. */
 export const startContinuityCheck = (bookId: number, target?: { chapterId?: number; sectionId?: number }) =>
   api.post(`/books/${bookId}/agent/continuity`, null, { params: target ?? {} })
-/** Autonomous books: writes a section's chapters as Write Book does (breaking it down first when planned). */
+/** ✍️ Writes a section's unwritten chapters, one after another — the book chat (Interactive) or Write Book's cycle. */
 export const startSectionWriting = (bookId: number, sectionId: number) =>
   api.post(`/books/${bookId}/agent/write-section/${sectionId}`)
 export const startWorkflow = (bookId: number) => api.post(`/books/${bookId}/agent/workflow/start`)

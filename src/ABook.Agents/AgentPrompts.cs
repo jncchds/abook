@@ -1293,6 +1293,15 @@ public static class PromptTemplates
         fields), and ask me up to three questions about anything the premise leaves open that would change the book.
         """;
 
+    /// <summary>
+    /// The Editor's instructions for 🖋 Edit prose of an Interactive book when the author gives none — the same polish
+    /// as an Autonomous book's stand-alone Editor pass.
+    /// </summary>
+    public const string BookChatEditProse =
+        "Polish the prose of this chapter: tighten wordy passages, cut repeated words, phrases and descriptions, fix " +
+        "awkward phrasing, grammar and tense slips, and smooth the rhythm. Keep every event, fact, character beat and " +
+        "line of dialogue's meaning, and the chapter's length roughly as it is.";
+
     /// <summary>The Editor's instructions for the next-step revision offered after a written chapter's outline changed.</summary>
     public const string BookChatReviseToOutline =
         "The chapter outline was updated after this chapter was written. Revise the chapter so it follows the updated " +

@@ -447,8 +447,10 @@ public sealed partial class TelegramCardService
             actions.Add(s.ConfirmWrite
                 ? B(ctx, "✍️ Write anyway", "write!", style: "danger")
                 : B(ctx, string.IsNullOrWhiteSpace(chapter.Content) ? "✍️ Write" : "✍️ Rewrite", "write"));
-            if (ctx.CanControl && !string.IsNullOrWhiteSpace(chapter.Content)) actions.Add(B(ctx, "🔍 Check", "check"));
             rows.Add(actions);
+            // The same runs as the web UI's chapter menu (ChapterRunService) — for written chapters, with Control.
+            if (ctx.CanControl && !string.IsNullOrWhiteSpace(chapter.Content))
+                rows.Add([B(ctx, "🖋 Edit prose", "edit"), B(ctx, "🔍 Check", "check")]);
             rows.Add([B(ctx, "➕ Insert before", "ins", "before"), B(ctx, "➕ Insert after", "ins", "after")]);
             if (ctx.CanControl)
                 rows.Add([B(ctx, "⬆️ Move up", "mv", "up"), B(ctx, "⬇️ Move down", "mv", "down")]);
@@ -541,14 +543,13 @@ public sealed partial class TelegramCardService
         if (!archived)
         {
             rows.Add([B(ctx, "➕ Chapter in this section", "addin")]);
-            // ✍️ Write section (ChapterWriteService: the book chat or Write Book's cycle) — only for a section of several
-            // chapters, a one-chapter section is written from its chapter's card — and a check of each written chapter
-            // (Autonomous books).
+            // ✍️ Write section (ChapterRunService: the book chat or Write Book's cycle) — only for a section of several
+            // chapters, a one-chapter section is written from its chapter's card — and a check of each written chapter.
             var runs = new List<TgButton>();
             var interactive = ctx.Book!.Mode == BookMode.Interactive;
             if (active.Count > 1 && (interactive ? active.Any(c => string.IsNullOrWhiteSpace(c.Content)) : active.Any(c => c.Status != ChapterStatus.Done)))
                 runs.Add(s.ConfirmWrite ? B(ctx, "✍️ Write section anyway", "wsec!", style: "danger") : B(ctx, "✍️ Write section", "wsec"));
-            if (ctx.CanControl && !interactive && active.Any(c => c.Status is ChapterStatus.Done or ChapterStatus.Review))
+            if (ctx.CanControl && active.Count > 1 && active.Any(c => ABook.Api.Services.ChapterRunService.IsCheckable(ctx.Book, c)))
                 runs.Add(B(ctx, "🔍 Check section", "csec"));
             if (runs.Count > 0) rows.Add(runs);
             if (ctx.CanControl)
