@@ -7,11 +7,14 @@ import { useNotifications } from '../hooks/useNotifications'
 import CopyBlock from '../components/CopyBlock'
 import TelegramAccountCard from '../components/TelegramAccountCard'
 import { useAuth } from '../hooks/useAuth'
+import LanguagePicker from '../components/LanguagePicker'
+import { useT } from '../i18n'
 
 export default function GlobalSettings() {
   // The address this browser reaches abook at — what an MCP client on the same network uses.
   const mcpUrl = `${window.location.origin}/mcp`
   const { user, setUser } = useAuth()
+  const t = useT()
   const { supported: notifSupported, permission, enabled: notifEnabled, setEnabled: setNotifEnabled } = useNotifications()
   const [pullModel, setPullModel] = useState('')
   const [pullStatus, setPullStatus] = useState('')
@@ -55,7 +58,7 @@ export default function GlobalSettings() {
       setDefaultSaved(true)
       setTimeout(() => setDefaultSaved(false), 2000)
     } catch {
-      setDefaultError('Failed to set the default preset. Please try again.')
+      setDefaultError(t('settings.defaultFailed'))
     }
   }
 
@@ -69,7 +72,7 @@ export default function GlobalSettings() {
   const handlePull = async () => {
     if (!pullModel.trim()) return
     abortRef.current = new AbortController()
-    setPullStatus('Connecting to Ollama…')
+    setPullStatus(t('settings.pullConnecting'))
     try {
       const resp = await authFetch('/api/ollama/pull', {
         method: 'POST',
@@ -77,7 +80,7 @@ export default function GlobalSettings() {
         body: JSON.stringify({ model: pullModel.trim() }),
         signal: abortRef.current.signal,
       })
-      if (!resp.body) { setPullStatus('No response stream.'); return }
+      if (!resp.body) { setPullStatus(t('settings.pullNoStream')); return }
       const reader = resp.body.getReader()
       const dec = new TextDecoder()
       let buf = ''
@@ -97,9 +100,9 @@ export default function GlobalSettings() {
           } catch { /* skip malformed */ }
         }
       }
-      setPullStatus('Done!')
+      setPullStatus(t('settings.pullDone'))
     } catch (err) {
-      if ((err as Error).name !== 'AbortError') setPullStatus('Error: ' + (err as Error).message)
+      if ((err as Error).name !== 'AbortError') setPullStatus(t('settings.pullError', { message: (err as Error).message }))
     }
   }
 
@@ -112,31 +115,36 @@ export default function GlobalSettings() {
       setProfileSaved(true)
       setTimeout(() => setProfileSaved(false), 2000)
     } catch {
-      setProfileError('Failed to save profile. Please try again.')
+      setProfileError(t('settings.profileFailed'))
     }
   }
 
   return (
     <>
-      <div className="page-header"><h2>Settings</h2></div>
+      <div className="page-header"><h2>{t('nav.settings')}</h2></div>
+
+      <section className="settings-section">
+        <h2>{t('language.label')}</h2>
+        <div className="card settings-form"><LanguagePicker /></div>
+      </section>
 
       {/* Profile */}
       <section className="settings-section">
-        <h2>Profile</h2>
+        <h2>{t('settings.profile')}</h2>
         <form className="card settings-form" onSubmit={handleSaveProfile}>
           <label>
-            Display name
+            {t('settings.displayName')}
             <input
               value={displayName}
               onChange={e => setDisplayName(e.target.value)}
               maxLength={100}
               placeholder={user?.username ?? ''}
             />
-            <span className="hint">Shown publicly as author name. Leave blank to use your login.</span>
+            <span className="hint">{t('settings.displayNameHint')}</span>
           </label>
           <div className="actions">
-            <button type="submit">Save Profile</button>
-            {profileSaved && <span style={{ color: 'var(--success)', fontSize: '0.85rem' }}>Saved!</span>}
+            <button type="submit">{t('settings.saveProfile')}</button>
+            {profileSaved && <span style={{ color: 'var(--success)', fontSize: '0.85rem' }}>{t('common.saved')}</span>}
             {profileError && <span style={{ color: 'var(--danger)', fontSize: '0.85rem' }}>{profileError}</span>}
           </div>
         </form>
@@ -144,20 +152,20 @@ export default function GlobalSettings() {
 
       {/* MCP Access */}
       <section className="settings-section">
-        <h2>MCP Access</h2>
+        <h2>{t('settings.mcp')}</h2>
         <div className="card settings-form">
           <p style={{ margin: '0 0 0.75rem', color: 'var(--text-secondary)' }}>
-            Use this API token to connect an MCP client (Claude Desktop, VS Code Copilot, etc.) to ABook.
+            {t('settings.mcpIntro')}
           </p>
           {!mcpToken ? (
             <div>
-              <p style={{ color: 'var(--text-secondary)' }}>No token generated yet.</p>
-              <button type="button" className="btn" onClick={handleRegenMcpToken}>Generate Token</button>
+              <p style={{ color: 'var(--text-secondary)' }}>{t('settings.noToken')}</p>
+              <button type="button" className="btn" onClick={handleRegenMcpToken}>{t('settings.generateToken')}</button>
             </div>
           ) : (
             <>
               <label>
-                API Token
+                {t('settings.apiToken')}
                 <div className="endpoint-row">
                   <input
                     type={mcpTokenVisible ? 'text' : 'password'}
@@ -166,39 +174,39 @@ export default function GlobalSettings() {
                     style={{ fontFamily: 'monospace' }}
                   />
                   <button type="button" className="btn btn-sm" onClick={() => setMcpTokenVisible(v => !v)}>
-                    {mcpTokenVisible ? 'Hide' : 'Show'}
+                    {mcpTokenVisible ? t('common.hide') : t('common.show')}
                   </button>
                   <button type="button" className="btn btn-sm" onClick={() => {
                     navigator.clipboard.writeText(mcpToken)
                     setMcpTokenCopied(true)
                     setTimeout(() => setMcpTokenCopied(false), 2000)
                   }}>
-                    {mcpTokenCopied ? 'Copied!' : 'Copy'}
+                    {mcpTokenCopied ? t('common.copied') : t('common.copy')}
                   </button>
                 </div>
               </label>
               {!mcpTokenRegenConfirm ? (
                 <button type="button" className="btn btn-secondary" onClick={() => setMcpTokenRegenConfirm(true)}>
-                  Regenerate Token…
+                  {t('settings.regenerate')}
                 </button>
               ) : (
                 <div style={{ display: 'flex', gap: '0.5rem', alignItems: 'center' }}>
-                  <span style={{ color: 'var(--danger)' }}>Old token will stop working immediately.</span>
-                  <button type="button" className="btn btn-danger" onClick={handleRegenMcpToken}>Confirm Regenerate</button>
-                  <button type="button" className="btn btn-secondary" onClick={() => setMcpTokenRegenConfirm(false)}>Cancel</button>
+                  <span style={{ color: 'var(--danger)' }}>{t('settings.regenerateWarning')}</span>
+                  <button type="button" className="btn btn-danger" onClick={handleRegenMcpToken}>{t('settings.confirmRegenerate')}</button>
+                  <button type="button" className="btn btn-secondary" onClick={() => setMcpTokenRegenConfirm(false)}>{t('common.cancel')}</button>
                 </div>
               )}
             </>
           )}
           <details style={{ marginTop: '1rem' }}>
-            <summary style={{ cursor: 'pointer', fontWeight: 600 }}>How to connect MCP clients</summary>
+            <summary style={{ cursor: 'pointer', fontWeight: 600 }}>{t('settings.howToConnect')}</summary>
             <div style={{ marginTop: '0.75rem', display: 'flex', flexDirection: 'column', gap: '0.75rem' }}>
               <div>
-                <strong>MCP endpoint URL:</strong>
+                <strong>{t('settings.mcpUrl')}</strong>
                 <CopyBlock inline text={mcpUrl} />
               </div>
               <div>
-                <strong>Claude Desktop</strong> — add to <code>claude_desktop_config.json</code>:
+                <strong>Claude Desktop</strong> — {t('settings.addTo')} <code>claude_desktop_config.json</code>:
                 <CopyBlock text={`{
   "mcpServers": {
     "abook": {
@@ -212,7 +220,7 @@ export default function GlobalSettings() {
 }`} />
               </div>
               <div>
-                <strong>VS Code / GitHub Copilot</strong> — add to <code>.vscode/mcp.json</code>:
+                <strong>VS Code / GitHub Copilot</strong> — {t('settings.addTo')} <code>.vscode/mcp.json</code>:
                 <CopyBlock text={`{
   "servers": {
     "abook": {
@@ -237,21 +245,20 @@ export default function GlobalSettings() {
 
       {/* Default preset */}
       <section className="settings-section">
-        <h2>Default LLM Preset</h2>
+        <h2>{t('settings.defaultPreset')}</h2>
         <div className="card settings-form">
           <p style={{ margin: '0 0 0.75rem', color: 'var(--text-secondary)' }}>
-            Every new book gets a copy of this preset's settings. Changing the default (or editing the preset) does not
-            affect existing books — change those on each book's Settings page.
+            {t('settings.defaultPresetIntro')}
           </p>
           {presets.length === 0 ? (
-            <p className="hint">You have no presets yet. <Link to="/presets">Create one →</Link></p>
+            <p className="hint">{t('settings.noPresets')} <Link to="/presets">{t('settings.createPreset')} →</Link></p>
           ) : (
             <label>
-              Default preset
+              {t('settings.defaultPresetLabel')}
               <select value={defaultPresetId ?? ''} onChange={e => handleDefaultChange(Number(e.target.value))}>
-                {defaultPresetId === null && <option value="" disabled>— none: new books get no LLM settings —</option>}
+                {defaultPresetId === null && <option value="" disabled>— {t('settings.noDefault')} —</option>}
                 {presets.map(p => (
-                  <option key={p.id} value={p.id}>{p.name}{p.userId == null ? ' (shared)' : ''}</option>
+                  <option key={p.id} value={p.id}>{p.name}{p.userId == null ? ` (${t('presets.shared')})` : ''}</option>
                 ))}
               </select>
               {defaultPreset && (
@@ -263,11 +270,11 @@ export default function GlobalSettings() {
             </label>
           )}
           <div className="actions">
-            {defaultSaved && <span className="saved-msg">✓ Saved</span>}
+            {defaultSaved && <span className="saved-msg">✓ {t('common.saved')}</span>}
             {defaultError && <span style={{ color: 'var(--danger, red)', fontSize: '0.85em' }}>{defaultError}</span>}
           </div>
           <p style={{ marginTop: '0.5rem' }} className="hint">
-            <Link to="/presets">Manage presets →</Link>
+            <Link to="/presets">{t('settings.managePresets')} →</Link>
           </p>
         </div>
       </section>
@@ -275,15 +282,15 @@ export default function GlobalSettings() {
       {/* Ollama model pull */}
       {defaultPreset?.provider === 'Ollama' && (
         <section className="settings-section">
-          <h2>Pull Ollama Model</h2>
+          <h2>{t('settings.pullModel')}</h2>
           <div className="card pull-section">
             <div className="pull-row">
               <input
-                placeholder="Model name (e.g. llama3.2:3b)"
+                placeholder={t('settings.pullPlaceholder')}
                 value={pullModel}
                 onChange={e => setPullModel(e.target.value)}
               />
-              <button type="button" onClick={handlePull} disabled={!pullModel.trim()}>Pull</button>
+              <button type="button" onClick={handlePull} disabled={!pullModel.trim()}>{t('settings.pull')}</button>
             </div>
             {pullStatus && <p className="pull-status">{pullStatus}</p>}
           </div>
@@ -292,14 +299,14 @@ export default function GlobalSettings() {
 
       {/* Browser Notifications */}
       <section className="settings-section">
-        <h2>Browser Notifications</h2>
+        <h2>{t('settings.notifications')}</h2>
         <div className="card">
           {!notifSupported ? (
-            <p className="muted">Browser notifications are not supported in this browser.</p>
+            <p className="muted">{t('settings.notificationsUnsupported')}</p>
           ) : (
             <>
               <label className="toggle-row">
-                <span>Notify when agent needs input or workflow completes</span>
+                <span>{t('settings.notifyWhen')}</span>
                 <input
                   type="checkbox"
                   checked={notifEnabled}
@@ -307,9 +314,9 @@ export default function GlobalSettings() {
                 />
               </label>
               <p className="muted" style={{ marginTop: '0.5rem' }}>
-                {permission === 'granted' && 'Permission granted. Notifications fire only when the tab is in the background.'}
-                {permission === 'denied' && 'Permission denied. Enable notifications for this site in your browser settings.'}
-                {permission === 'default' && 'Enabling will prompt for permission.'}
+                {permission === 'granted' && t('settings.permissionGranted')}
+                {permission === 'denied' && t('settings.permissionDenied')}
+                {permission === 'default' && t('settings.permissionPrompt')}
               </p>
             </>
           )}

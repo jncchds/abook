@@ -1,11 +1,14 @@
 import { useEffect, useState } from 'react'
 import { useNavigate } from 'react-router-dom'
 import { authLogin, authRegister, authSetup } from '../api'
+import { useT } from '../i18n'
+import LanguagePicker from '../components/LanguagePicker'
 
 /** Set after the first sign-in since the switch to token sign-in (v0.3.0), which signed everyone out once. */
 const JWT_NOTICE_KEY = 'abook:jwt-signin-notice'
 
 export default function Login() {
+  const t = useT()
   const [username, setUsername] = useState('')
   const [password, setPassword] = useState('')
   const [error, setError] = useState('')
@@ -29,7 +32,7 @@ export default function Login() {
       navigate('/')
     } catch (err: unknown) {
       const msg = (err as { response?: { data?: { message?: string } } })?.response?.data?.message
-      setError(msg ?? 'Login failed')
+      setError(msg ?? t('login.failed'))
     }
   }
 
@@ -37,25 +40,22 @@ export default function Login() {
     <div className="login-page">
       <div className="login-card card">
         <h1>ABook</h1>
-        <h2>{isSetup ? 'Create Admin Account' : 'Sign In'}</h2>
-        {isSetup && <p className="setup-hint">No users yet. The first account becomes admin.</p>}
-        {!isSetup && showJwtNotice && (
-          <p className="setup-hint">
-            ABook 0.3 changed how sign-in works, so everyone needs to sign in once more. Your books and settings are unchanged.
-          </p>
-        )}
+        <h2>{isSetup ? t('login.createAdmin') : t('login.signIn')}</h2>
+        {isSetup && <p className="setup-hint">{t('login.noUsers')}</p>}
+        {!isSetup && showJwtNotice && <p className="setup-hint">{t('login.jwtNotice')}</p>}
         <form onSubmit={handleSubmit}>
           <label>
-            Username
+            {t('login.username')}
             <input value={username} onChange={e => setUsername(e.target.value)} required autoFocus />
           </label>
           <label>
-            Password
+            {t('login.password')}
             <input type="password" value={password} onChange={e => setPassword(e.target.value)} required />
           </label>
           {error && <p className="error-msg">{error}</p>}
-          <button type="submit">{isSetup ? 'Create Account' : 'Sign In'}</button>
+          <button type="submit">{isSetup ? t('login.createAccount') : t('login.signIn')}</button>
         </form>
+        <LanguagePicker compact />
       </div>
     </div>
   )

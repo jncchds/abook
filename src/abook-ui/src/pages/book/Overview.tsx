@@ -2,9 +2,11 @@ import { useState } from 'react'
 import { useBookContext } from '../../contexts/BookContext'
 import axios from 'axios'
 import { updateBook } from '../../api'
+import { formatDateTime, useT } from '../../i18n'
 
 export default function Overview() {
   const { book, setBook, canEdit } = useBookContext()
+  const t = useT()
 
   const [editingBook, setEditingBook] = useState(false)
   const [bookEditTitle, setBookEditTitle] = useState('')
@@ -40,21 +42,21 @@ export default function Overview() {
     <div>
       {editingBook ? (
         <div className="book-edit-form">
-          <label>Title<input value={bookEditTitle} onChange={e => setBookEditTitle(e.target.value)} /></label>
-          <label>Genre<input value={bookEditGenre} onChange={e => setBookEditGenre(e.target.value)} placeholder="Fantasy, Adventure" />
-            <span className="hint">Comma-separated list of genres</span>
+          <label>{t('book.title')}<input value={bookEditTitle} onChange={e => setBookEditTitle(e.target.value)} /></label>
+          <label>{t('book.genre')}<input value={bookEditGenre} onChange={e => setBookEditGenre(e.target.value)} placeholder={t('book.genrePlaceholder')} />
+            <span className="hint">{t('book.genreHint')}</span>
           </label>
           {!interactive && (
-            <label>Target sections<input type="number" min={1} value={bookEditTargetChapters} onChange={e => setBookEditTargetChapters(+e.target.value)} /></label>
+            <label>{t('book.targetSections')}<input type="number" min={1} value={bookEditTargetChapters} onChange={e => setBookEditTargetChapters(+e.target.value)} /></label>
           )}
-          <label>Premise / Plot
+          <label>{t('book.premisePlot')}
             <textarea rows={6} value={bookEditPremise} onChange={e => setBookEditPremise(e.target.value)} disabled={premiseLocked} />
-            {premiseLocked && <span className="hint">🔒 Locked while writing — unlock the Story Bible in Book Settings to change it.</span>}
+            {premiseLocked && <span className="hint">🔒 {t('book.premiseLocked')}</span>}
           </label>
           {error && <p className="error-msg" role="alert">{error}</p>}
           <div className="book-edit-actions">
-            <button onClick={handleSaveBookEdit}>Save</button>
-            <button className="btn-ghost" onClick={() => setEditingBook(false)}>Cancel</button>
+            <button onClick={handleSaveBookEdit}>{t('common.save')}</button>
+            <button className="btn-ghost" onClick={() => setEditingBook(false)}>{t('common.cancel')}</button>
           </div>
         </div>
       ) : (
@@ -62,19 +64,19 @@ export default function Overview() {
           <div className="page-header">
             <h2>{book.title}</h2>
             {canEdit && (
-              <button className="btn-edit-book" onClick={() => { setBookEditTitle(book.title); setBookEditPremise(book.premise); setBookEditGenre(book.genre); setBookEditTargetChapters(book.targetChapterCount); setError(null); setEditingBook(true) }} title="Edit book details">✎ Edit</button>
+              <button className="btn-edit-book" onClick={() => { setBookEditTitle(book.title); setBookEditPremise(book.premise); setBookEditGenre(book.genre); setBookEditTargetChapters(book.targetChapterCount); setError(null); setEditingBook(true) }} title={t('book.editDetails')}>✎ {t('common.edit')}</button>
             )}
           </div>
           {book.baseBookId && (
             <p className="book-lineage-note">
-              ↪ Based on book #{book.baseBookId}
-              {book.settingsCopiedAt ? ` · settings copied ${new Date(book.settingsCopiedAt).toLocaleString()}` : ''}
+              ↪ {t('book.basedOnNumber', { id: book.baseBookId })}
+              {book.settingsCopiedAt ? ` · ${t('book.settingsCopied', { date: formatDateTime(book.settingsCopiedAt) })}` : ''}
             </p>
           )}
-          <p><strong>Premise:</strong> {book.premise}</p>
-          <p><strong>Genre:</strong> {book.genre} · <strong>Language:</strong> {book.language} · {interactive
-            ? <><strong>Mode:</strong> ✍ Interactive{book.storyBibleLockedAt ? ' · 🔒 writing' : ' · 🌱 foundation'}</>
-            : <><strong>Target sections:</strong> {book.targetChapterCount}</>}</p>
+          <p><strong>{t('book.premise')}:</strong> {book.premise}</p>
+          <p><strong>{t('book.genre')}:</strong> {book.genre} · <strong>{t('language.label')}:</strong> {book.language} · {interactive
+            ? <><strong>{t('book.mode')}:</strong> ✍ {t('mode.interactive')}{book.storyBibleLockedAt ? ` · 🔒 ${t('book.stageWriting')}` : ` · 🌱 ${t('book.stageFoundation')}`}</>
+            : <><strong>{t('book.targetSections')}:</strong> {book.targetChapterCount}</>}</p>
 
 
         </>

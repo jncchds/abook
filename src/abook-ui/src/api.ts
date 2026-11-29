@@ -1,5 +1,6 @@
 import axios from 'axios'
 import { clearChatCaches } from './utils/chatCache'
+import { translateNow } from './i18n'
 
 const api = axios.create({ baseURL: '/api' })
 
@@ -342,6 +343,8 @@ export interface AppUser {
   displayName?: string
   isAdmin: boolean
   createdAt?: string
+  /** UI language code; null/absent = follow the browser. */
+  language?: string | null
 }
 
 // Auth
@@ -353,6 +356,17 @@ export const authRegister = (username: string, password: string) =>
 /** Revokes this browser's refresh cookie; the in-memory access token is dropped either way. */
 export const authLogout = () => api.post('/auth/logout').finally(() => { clearChatCaches(); applySession(null) })
 export const authMe = () => api.get<AppUser>('/auth/me')
+export const updateLanguage = (language: string | null) => api.put<{ language: string | null }>('/auth/language', { language })
+
+/** A language abook supports (UI and prompts), with its name in every supported language. */
+export interface SupportedLanguage {
+  code: string
+  englishName: string
+  nativeName: string
+  names: Record<string, string>
+  aliases: string[]
+}
+export const getLanguages = () => api.get<SupportedLanguage[]>('/languages')
 export const getApiToken = () => api.get<{ token: string | null }>('/auth/api-token')
 export const regenerateApiToken = () => api.post<{ token: string }>('/auth/api-token/regenerate')
 
@@ -374,6 +388,8 @@ export const updateBook = (id: number, data: Partial<Book>) => api.put<Book>(`/b
 export const deleteBook = (id: number) => api.delete(`/books/${id}`)
 
 export interface DefaultPrompts {
+  /** The language the default prompts are written in (a UI language code). */
+  promptLanguage?: string
   storyBibleSystemPrompt: string
   charactersSystemPrompt: string
   plotThreadsSystemPrompt: string
@@ -581,7 +597,7 @@ export const getModels = (endpoint?: string | null, provider?: string | null, ap
   })
 /** The server's explanation of a failed model list request, for showing next to the model picker. */
 export const modelsErrorMessage = (err: unknown) =>
-  (axios.isAxiosError(err) && err.response?.data?.message) || 'Could not load the model list.'
+  (axios.isAxiosError(err) && err.response?.data?.message) || translateNow('llm.modelsFailed')
 
 // Story Bible
 export interface StoryBible {

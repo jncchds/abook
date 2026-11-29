@@ -8,10 +8,13 @@ import { PROVIDERS, PROVIDER_LABELS, DEFAULT_ENDPOINTS, MODEL_LIST_PROVIDERS, AP
 import ImageGenSettingsFields from '../../components/ImageGenSettingsFields'
 import ToggleField from '../../components/ToggleField'
 import TelegramCard from '../../components/TelegramCard'
+import BookLanguageField from '../../components/BookLanguageField'
+import { Rich, UI_LANGUAGES, formatDateTime, useT } from '../../i18n'
 
 export default function BookSettings() {
   const { bookId } = useParams<{ bookId: string }>()
   const id = Number(bookId)
+  const t = useT()
 
   const [config, setConfig] = useState<LlmConfig>({ ...INITIAL_LLM_CONFIG, temperature: undefined as number | undefined, timeoutMs: undefined as number | undefined, reasoningEffort: undefined as string | undefined, maxTokens: undefined as number | undefined })
   const [book, setBook] = useState<Book | null>(null)
@@ -91,7 +94,7 @@ export default function BookSettings() {
       setSaved(true)
       setTimeout(() => setSaved(false), 2000)
     } catch (err) {
-      setSaveError('Failed to save LLM config. Please try again.')
+      setSaveError(t('bookSettings.llmSaveFailed'))
       console.error('Failed to save LLM config', err)
     }
   }
@@ -101,11 +104,11 @@ export default function BookSettings() {
     if (!book) return
     setBookSaveError('')
     if (bookForm.mode === 'Autonomous' && bookForm.targetChapterCount < 1) {
-      setBookSaveError('An Autonomous book needs a target section count.')
+      setBookSaveError(t('bookSettings.needsTarget'))
       return
     }
     if (bookForm.mode !== book.mode && bookForm.mode === 'Autonomous'
-      && !confirm('Switch to Autonomous? The automatic pipeline plans and writes the remaining chapters on its own; the book chat is no longer used.')) return
+      && !confirm(t('bookSettings.switchAutonomousConfirm'))) return
     try {
       const r = await updateBook(book.id, {
         ...book,
@@ -125,11 +128,13 @@ export default function BookSettings() {
         illustratorSystemPrompt: bookForm.illustratorSystemPrompt || undefined,
       })
       setBook(r.data)
+      // The default prompts follow the book's language.
+      if (r.data.language !== book.language) getDefaultPrompts(id).then(p => setDefaultPrompts(p.data)).catch(() => {})
       setBookSaved(true)
       setTimeout(() => setBookSaved(false), 2000)
     } catch (err) {
       const message = axios.isAxiosError(err) ? err.response?.data?.message : null
-      setBookSaveError(message ?? 'Failed to save book settings. Please try again.')
+      setBookSaveError(message ?? t('bookSettings.bookSaveFailed'))
       console.error('Failed to save book settings', err)
     }
   }
@@ -137,7 +142,7 @@ export default function BookSettings() {
   const [unlockError, setUnlockError] = useState('')
   const handleUnlock = async () => {
     if (!book) return
-    if (!confirm('Unlock the premise and Story Bible? The chat can change them again — chapters already written may then contradict them. Writing the next chapter, or "Lock bible & start writing", locks them again.')) return
+    if (!confirm(t('bookSettings.unlockConfirm'))) return
     setUnlockError('')
     try {
       await unlockStoryBible(book.id)
@@ -165,7 +170,7 @@ export default function BookSettings() {
     }
     const existing = presets.find(p => p.userId !== null && p.name.toLowerCase() === name.toLowerCase())
     if (existing) {
-      if (!confirm(`A preset named "${name}" already exists. Overwrite it?`)) return
+      if (!confirm(t('bookSettings.presetExists', { name }))) return
       const updated = await updatePreset(existing.id, data)
       setPresets(ps => ps.map(p => p.id === existing.id ? updated.data : p))
     } else {
@@ -200,33 +205,33 @@ export default function BookSettings() {
 
   return (
     <>
-      <h1>Book Settings</h1>
+      <h1>{t('bookSettings.title')}</h1>
 
       {/* LLM Config (book-scoped) */}
       <section className="settings-section">
-        <h2>LLM Configuration</h2>
+        <h2>{t('bookSettings.llm')}</h2>
         <p className="hint" style={{ marginBottom: '0.75rem' }}>
-          These settings override the global LLM configuration for this book only.
+          {t('bookSettings.llmIntro')}
         </p>
         <form className="card settings-form" onSubmit={handleSave}>
           {presets.length > 0 && (
             <label>
-              Apply Preset
+              {t('bookSettings.applyPreset')}
               <div className="endpoint-row">
                 <select defaultValue="" onChange={e => {
                   const p = presets.find(x => x.id === Number(e.target.value))
                   if (p) applyPreset(p)
                   e.target.value = ''
                 }}>
-                  <option value="" disabled>— select a preset —</option>
+                  <option value="" disabled>— {t('bookSettings.selectPreset')} —</option>
                   {presets.map(p => <option key={p.id} value={p.id}>{p.name}</option>)}
                 </select>
               </div>
-              <span className="hint">Selecting a preset pre-fills the fields below; save to persist.</span>
+              <span className="hint">{t('bookSettings.applyPresetHint')}</span>
             </label>
           )}
           <label>
-            Provider
+            {t('llm.provider')}
             <select value={config.provider} onChange={e => {
               const prov = e.target.value
               const defaultEndpoint = DEFAULT_ENDPOINTS[prov] ?? ''
@@ -241,120 +246,120 @@ export default function BookSettings() {
             </select>
           </label>
           <label>
-            Model
+            {t('tokens.model')}
             <div className="model-selector">
               <input
                 list="models-list"
                 value={config.modelName}
                 onChange={e => setConfig(c => ({ ...c, modelName: e.target.value }))}
-                placeholder="e.g. llama3"
+                placeholder={t('imageGen.example', { value: 'llama3' })}
                 required
               />
               <datalist id="models-list">
                 {fetchedModelNames.map(m => <option key={m} value={m} />)}
               </datalist>
-              {modelsLoading && <span className="hint">Loading…</span>}
+              {modelsLoading && <span className="hint">{t('common.loading')}</span>}
             </div>
           </label>
           <label>
-            Endpoint
+            {t('llm.endpoint')}
             <div className="endpoint-row">
               <input value={config.endpoint} onChange={e => setConfig(c => ({ ...c, endpoint: e.target.value }))} required />
               <button
                 type="button"
                 className="btn-secondary btn-sm"
-                title="Refresh model list from this endpoint"
+                title={t('bookSettings.refreshModels')}
                 onClick={() => fetchModels(config.endpoint, config.provider, config.apiKey)}
                 disabled={modelsLoading}
-              >{modelsLoading ? '…' : '↺ Refresh'}</button>
+              >{modelsLoading ? '…' : `↺ ${t('telegram.refresh')}`}</button>
             </div>
             {modelsError && <span className="error-msg" role="alert">{modelsError}</span>}
 
             {API_KEY_REQUIRED_PROVIDERS.has(config.provider) && (
               <span className="hint">
-                Enter your API key below, then click ↺ Refresh to load the model list.{' '}
+                {t('llm.apiKeyFirst')}{' '}
                 {config.provider === 'GoogleAIStudio' && (
-                  <a href="https://aistudio.google.com/apikey" target="_blank" rel="noreferrer">Get a key at Google AI Studio →</a>
+                  <a href="https://aistudio.google.com/apikey" target="_blank" rel="noreferrer">{t('bookSettings.getGoogleKey')} →</a>
                 )}
               </span>
             )}
           </label>
           <label>
-            Embedding Model
+            {t('bookSettings.embeddingModel')}
             <div className="model-selector">
               <input
                 list="embedding-list"
                 value={config.embeddingModelName ?? ''}
                 onChange={e => setConfig(c => ({ ...c, embeddingModelName: e.target.value }))}
-                placeholder={config.provider === 'GoogleAIStudio' ? 'e.g. text-embedding-004' : 'e.g. nomic-embed-text'}
+                placeholder={t('imageGen.example', { value: config.provider === 'GoogleAIStudio' ? 'text-embedding-004' : 'nomic-embed-text' })}
               />
               <datalist id="embedding-list">
                 {fetchedModelNames.map(m => <option key={m} value={m} />)}
               </datalist>
-              {modelsLoading && <span className="hint">Loading…</span>}
+              {modelsLoading && <span className="hint">{t('common.loading')}</span>}
             </div>
           </label>
           <label>
-            API Key (optional)
+            {t('llm.apiKey')}
             <input type="password" value={config.apiKey ?? ''} onChange={e => setConfig(c => ({ ...c, apiKey: e.target.value }))} />
           </label>
           <details style={{ marginTop: '0.75rem' }}>
-            <summary style={{ cursor: 'pointer', fontWeight: 600, userSelect: 'none' }}>⚙ Advanced LLM Parameters</summary>
+            <summary style={{ cursor: 'pointer', fontWeight: 600, userSelect: 'none' }}>⚙ {t('llm.advanced')}</summary>
             <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: '0.75rem', marginTop: '0.75rem' }}>
               <label>
-                Temperature (0–1)
+                {t('llm.temperature')}
                 <input
                   type="text"
                   inputMode="decimal"
-                  placeholder="default (0.8)"
+                  placeholder={t('llm.defaultValue', { value: '0.8' })}
                   value={config.temperature ?? ''}
                   onChange={e => setConfig(c => ({ ...c, temperature: e.target.value === '' ? undefined : parseFloat(e.target.value) }))}
                 />
-                <span className="hint">Higher = more creative. Leave blank for default.</span>
+                <span className="hint">{t('llm.temperatureHint')}</span>
               </label>
               <label>
-                Timeout (ms)
+                {t('imageGen.timeout')}
                 <input
                   type="text"
                   inputMode="numeric"
                   pattern="[0-9]+"
-                  placeholder="default (no timeout)"
+                  placeholder={t('llm.defaultValue', { value: t('llm.noTimeout') })}
                   value={config.timeoutMs ?? ''}
                   onChange={e => setConfig(c => ({ ...c, timeoutMs: e.target.value === '' ? undefined : parseInt(e.target.value, 10) }))}
                 />
-                <span className="hint">Request timeout. Leave blank for no override.</span>
+                <span className="hint">{t('llm.timeoutHint')}</span>
               </label>
               {config.provider !== 'OpenAICompatible' && (
               <label>
-                Reasoning effort
+                {t('llm.reasoning')}
                 <select value={config.reasoningEffort ?? ''} onChange={e => setConfig(c => ({ ...c, reasoningEffort: e.target.value || undefined }))}>
-                  <option value="">Default</option>
-                  <option value="none">Disabled</option>
-                  <option value="low">Low</option>
-                  <option value="medium">Medium</option>
-                  <option value="high">High</option>
+                  <option value="">{t('llm.reasoningDefault')}</option>
+                  <option value="none">{t('llm.reasoningNone')}</option>
+                  <option value="low">{t('llm.reasoningLow')}</option>
+                  <option value="medium">{t('llm.reasoningMedium')}</option>
+                  <option value="high">{t('llm.reasoningHigh')}</option>
                 </select>
-                <span className="hint">For reasoning models (DeepSeek-R1, Qwen3, Gemini 2.5+ — sets its thinking budget). Leave blank for model default.</span>
+                <span className="hint">{t('llm.reasoningHint')}</span>
               </label>
               )}
               <label>
-                Max tokens
+                {t('llm.maxTokens')}
                 <input
                   type="text"
                   inputMode="numeric"
                   pattern="[0-9]+"
-                  placeholder="default (provider default)"
+                  placeholder={t('llm.defaultValue', { value: t('llm.providerDefault') })}
                   value={config.maxTokens ?? ''}
                   onChange={e => setConfig(c => ({ ...c, maxTokens: e.target.value === '' ? undefined : parseInt(e.target.value, 10) }))}
                 />
-                <span className="hint">Maximum output tokens. Leave blank for provider default.</span>
+                <span className="hint">{t('llm.maxTokensHint')}</span>
               </label>
             </div>
           </details>
           <ImageGenSettingsFields value={config} llmProvider={config.provider} onChange={patch => setConfig(c => ({ ...c, ...patch }))} />
           <div style={{ display: 'flex', gap: '0.5rem', alignItems: 'center', flexWrap: 'wrap', marginTop: '0.25rem' }}>
-            <button type="submit">Save LLM Config</button>
-            {saved && <span className="saved-msg">✓ Saved</span>}
+            <button type="submit">{t('bookSettings.saveLlm')}</button>
+            {saved && <span className="saved-msg">✓ {t('common.saved')}</span>}
             {saveError && <span style={{ color: 'var(--danger, red)', fontSize: '0.85em' }}>{saveError}</span>}
             {!showSaveAsPreset && (
               <button
@@ -366,7 +371,7 @@ export default function BookSettings() {
                   setPresetSaved(false)
                 }}
               >
-                Save as Preset…
+                {t('bookSettings.saveAsPreset')}
               </button>
             )}
           </div>
@@ -374,35 +379,34 @@ export default function BookSettings() {
             <div style={{ display: 'flex', gap: '0.5rem', alignItems: 'center', flexWrap: 'wrap', marginTop: '0.5rem' }}>
               <input
                 style={{ flex: 1, minWidth: '180px' }}
-                placeholder="Preset name"
+                placeholder={t('presets.name')}
                 value={saveAsPresetName}
                 onChange={e => setSaveAsPresetName(e.target.value)}
                 onKeyDown={e => { if (e.key === 'Enter') { e.preventDefault(); handleSaveAsPreset() } }}
                 autoFocus
               />
-              <button type="button" onClick={handleSaveAsPreset} disabled={!saveAsPresetName.trim()}>Save Preset</button>
-              <button type="button" className="btn-secondary" onClick={() => setShowSaveAsPreset(false)}>Cancel</button>
-              {presetSaved && <span className="saved-msg">✓ Preset saved</span>}
+              <button type="button" onClick={handleSaveAsPreset} disabled={!saveAsPresetName.trim()}>{t('presets.save')}</button>
+              <button type="button" className="btn-secondary" onClick={() => setShowSaveAsPreset(false)}>{t('common.cancel')}</button>
+              {presetSaved && <span className="saved-msg">✓ {t('bookSettings.presetSaved')}</span>}
             </div>
           )}
         </form>
         <p style={{ marginTop: '0.5rem' }} className="hint">
-          <Link to="/presets">Manage credential presets →</Link>
+          <Link to="/presets">{t('bookSettings.managePresets')} →</Link>
         </p>
       </section>
 
       {/* The author-only escape hatch: the chat never proposes it and MCP does not offer it. */}
       {book?.mode === 'Interactive' && book.storyBibleLockedAt && (
         <section className="settings-section">
-          <h2>Story Bible lock</h2>
+          <h2>{t('bookSettings.lock')}</h2>
           <div className="card settings-form">
             <p className="hint">
-              🔒 The premise and Story Bible have been locked since {new Date(book.storyBibleLockedAt).toLocaleString()}: they are
-              fixed canon, and the book chat flags any request that contradicts them instead of changing them.
+              🔒 {t('bookSettings.lockedSince', { date: formatDateTime(book.storyBibleLockedAt) })}
             </p>
             {unlockError && <p className="error-msg" role="alert">{unlockError}</p>}
             <div className="actions">
-              <button type="button" className="delete-btn" onClick={() => void handleUnlock()}>🔓 Unlock premise &amp; Story Bible</button>
+              <button type="button" className="delete-btn" onClick={() => void handleUnlock()}>🔓 {t('bookSettings.unlock')}</button>
             </div>
           </div>
         </section>
@@ -416,26 +420,19 @@ export default function BookSettings() {
       {/* Book-specific settings */}
       {book && (
         <section className="settings-section">
-          <h2>Mode, Agent Prompts &amp; Language</h2>
+          <h2>{t('bookSettings.modeSection')}</h2>
           {book.baseBookId && (
             <p className="lineage-hint">
-              ↪ This book is based on book #{book.baseBookId}
-              {book.settingsCopiedAt ? ` (settings copied ${new Date(book.settingsCopiedAt).toLocaleString()})` : ''}
+              ↪ {t('bookSettings.basedOn', { id: book.baseBookId })}
+              {book.settingsCopiedAt ? ` (${t('book.settingsCopied', { date: formatDateTime(book.settingsCopiedAt) })})` : ''}
             </p>
           )}
           <form className="card settings-form" onSubmit={handleBookSave}>
-            <label>
-              Language
-              <input
-                value={bookForm.language}
-                onChange={e => setBookForm(f => ({ ...f, language: e.target.value }))}
-                placeholder="English"
-              />
-            </label>
+            <BookLanguageField value={bookForm.language} onChange={language => setBookForm(f => ({ ...f, language }))} />
             <ModeField value={bookForm.mode} onChange={mode => setBookForm(f => ({ ...f, mode }))} />
             {bookForm.mode === 'Autonomous' && (
               <label>
-                Target sections
+                {t('book.targetSections')}
                 <input type="number" min={1} max={100} value={bookForm.targetChapterCount || ''}
                   onChange={e => setBookForm(f => ({ ...f, targetChapterCount: +e.target.value }))} />
               </label>
@@ -443,40 +440,41 @@ export default function BookSettings() {
             <ToggleField
               checked={bookForm.illustrationsEnabled}
               onChange={v => setBookForm(f => ({ ...f, illustrationsEnabled: v }))}
-              label="Illustrate this book"
-              hint="The workflow plans illustrations (prompts and positions) for each finished chapter, and the cover once the book is written. You review them, then render everything from the Illustrations page — with the LLM unloaded if VRAM is short."
+              label={t('bookSettings.illustrate')}
+              hint={t('bookSettings.illustrateHint')}
             />
             <ToggleField
               checked={bookForm.showSectionsInOutput}
               onChange={v => setBookForm(f => ({ ...f, showSectionsInOutput: v }))}
-              label="Show sections in the book"
-              hint="Downloads (HTML, EPUB, FB2) and the reader show each section as a part heading (“I. Title”) before its first chapter. Off: sections are only a planning tool."
+              label={t('bookSettings.showSections')}
+              hint={t('bookSettings.showSectionsHint')}
             />
             {bookForm.mode === 'Interactive' && (
               <ToggleField
                 checked={bookForm.chatPartRequestsEnabled}
                 onChange={v => setBookForm(f => ({ ...f, chatPartRequestsEnabled: v }))}
-                label="Let the book chat read parts of the book"
-                hint="The chat normally sees only summaries of written chapters and one line per character. With this on, it may first ask for the full text of chapters, chapter plans, character cards and plot threads it needs, and answer once it has read them — a second LLM call when it does. You can also ask the chat to turn this on or off."
+                label={t('bookSettings.partRequests')}
+                hint={t('bookSettings.partRequestsHint')}
               />
             )}
             <details>
-              <summary>Custom Agent System Prompts (optional)</summary>
-              <p className="hint">Leave blank to use agent defaults, or click "Load Defaults" to start editing from the defaults.</p>
+              <summary>{t('bookSettings.customPrompts')}</summary>
+              <p className="hint">{t('bookSettings.customPromptsHint')}</p>
+              {defaultPrompts && <p className="hint">{t('bookSettings.promptLanguage', { language: UI_LANGUAGES.find(l => l.code === defaultPrompts.promptLanguage)?.nativeName ?? 'English' })}</p>}
               <div className="prompt-placeholders hint">
-                <strong>Available placeholders</strong> (substituted at runtime):{' '}
+                <Rich k="bookSettings.placeholders" />{' '}
                 <code>{'{TITLE}'}</code> <code>{'{GENRE}'}</code> <code>{'{PREMISE}'}</code>{' '}
-                <code>{'{LANGUAGE}'}</code> <code>{'{CHAPTER_COUNT}'}</code>{' '}
+                <code>{'{LANGUAGE}'}</code> <code>{'{AUTHOR_LANGUAGE}'}</code> <code>{'{CHAPTER_COUNT}'}</code>{' '}
                 <code>{'{SETTING}'}</code> <code>{'{THEMES}'}</code>{' '}
                 <code>{'{TONE}'}</code> <code>{'{WORLD_RULES}'}</code>
                 <br />
-                Illustrator only: <code>{'{VISUAL_STYLE}'}</code> (the book's art direction) and <code>{'{NEGATIVE_PROMPTS}'}</code> (whether negative prompts take effect at the configured CFG).
+                <Rich k="bookSettings.languagePlaceholders" />
                 <br />
-                Story Bible placeholders (<code>{'{SETTING}'}</code>, <code>{'{THEMES}'}</code>,{' '}
-                <code>{'{TONE}'}</code>, <code>{'{WORLD_RULES}'}</code>) are available once Phase 1 is complete.
+                <Rich k="bookSettings.illustratorPlaceholders" />
                 <br />
-                <strong>Editor prompt note:</strong> end your prompt with a section headed{' '}
-                <code>## Editorial Notes</code> — the agent will split this off and store it as feedback.
+                <Rich k="bookSettings.biblePlaceholders" />
+                <br />
+                <Rich k="bookSettings.editorNote" />
               </div>
               {defaultPrompts && (
                 <button
@@ -494,36 +492,28 @@ export default function BookSettings() {
                     illustratorSystemPrompt: f.illustratorSystemPrompt || defaultPrompts.illustratorSystemPrompt,
                   }))}
                 >
-                  Load Defaults
+                  {t('bookSettings.loadDefaults')}
                 </button>
               )}
-              {([
-                ['storyBible', 'Story Bible Agent'],
-                ['characters', 'Characters Agent'],
-                ['plotThreads', 'Plot Threads Agent'],
-                ['chapterOutlines', 'Chapter Outlines Agent'],
-                ['writer', 'Writer Agent'],
-                ['editor', 'Editor Agent'],
-                ['continuityChecker', 'Checker Agent'],
-                ['illustrator', 'Illustrator Agent'],
-              ] as const).map(([role, label]) => {
+              {(['storyBible', 'characters', 'plotThreads', 'chapterOutlines', 'writer', 'editor', 'continuityChecker', 'illustrator'] as const).map(role => {
+                const label = t(`bookSettings.agents.${role}`)
                 const key = `${role}SystemPrompt` as keyof typeof bookForm
                 const defaultText = defaultPrompts?.[key as keyof DefaultPrompts]
                 return (
                   <label key={role}>
-                    {label} prompt
+                    {t('bookSettings.agentPrompt', { agent: label })}
                     <textarea
                       rows={6}
                       value={bookForm[key] as string}
                       onChange={e => setBookForm(f => ({ ...f, [key]: e.target.value }))}
-                      placeholder={defaultText ?? `Custom system prompt for ${label}…`}
+                      placeholder={defaultText ?? t('bookSettings.customPromptFor', { agent: label })}
                     />
                   </label>
                 )
               })}
             </details>
-            <button type="submit">Save Book Settings</button>
-            {bookSaved && <span className="saved-msg">✓ Saved</span>}
+            <button type="submit">{t('bookSettings.saveBook')}</button>
+            {bookSaved && <span className="saved-msg">✓ {t('common.saved')}</span>}
             {bookSaveError && <span style={{ color: 'var(--danger, red)', fontSize: '0.85em' }}>{bookSaveError}</span>}
           </form>
         </section>

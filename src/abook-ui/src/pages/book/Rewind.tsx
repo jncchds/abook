@@ -3,19 +3,20 @@ import { useParams } from 'react-router-dom'
 import type { RewindPlan, RewindPoint } from '../../api'
 import { getRewindPoints, previewRewind, rewindBook } from '../../api'
 import { useBookContext } from '../../contexts/BookContext'
+import { Rich, formatDateTime, useT } from '../../i18n'
 
 const KIND_ICONS: Record<string, string> = {
   'chat-before': '✍️', 'chat-after': '🤖', 'chapter-version': '📄', 'run-before': '▶️', 'run-after': '⏹',
 }
 
-const CHANGE_WORDS: Record<string, string> = { Restore: 'Restored', Archive: 'Archived', Recreate: 'Brought back' }
+const CHANGE_KINDS = ['Restore', 'Archive', 'Recreate'] as const
 
 function errorText(err: unknown, fallback: string): string {
   const data = (err as { response?: { data?: { message?: string } } })?.response?.data
   return data?.message ?? fallback
 }
 
-const when = (iso: string) => new Date(iso).toLocaleString(undefined, {
+const when = (iso: string) => formatDateTime(iso, {
   day: 'numeric', month: 'short', hour: '2-digit', minute: '2-digit', second: '2-digit',
 })
 
@@ -28,6 +29,7 @@ export default function Rewind() {
   const { bookId } = useParams<{ bookId: string }>()
   const id = Number(bookId)
   const { isRunning } = useBookContext()
+  const t = useT()
 
   const [points, setPoints] = useState<RewindPoint[]>([])
   const [earliest, setEarliest] = useState<string | null>(null)
@@ -44,8 +46,8 @@ export default function Rewind() {
         setPoints(prev => before ? [...prev, ...r.data.points] : r.data.points)
         setHasMore(r.data.points.length >= 30)
       })
-      .catch(err => setError(errorText(err, 'Could not load the moments to rewind to.')))
-  }, [id])
+      .catch(err => setError(errorText(err, t('rewind.loadFailed'))))
+  }, [id, t])
 
   useEffect(() => { load() }, [load])
 
@@ -55,22 +57,22 @@ export default function Rewind() {
     try {
       setPlan((await previewRewind(id, at)).data)
     } catch (err) {
-      setError(errorText(err, 'Could not preview the rewind.'))
+      setError(errorText(err, t('rewind.previewFailed')))
     }
   }
 
   const confirmRewind = async () => {
     if (!plan) return
-    if (!confirm(`Rewind the whole book to ${when(plan.at)}? Later chat messages are hidden for good — there is no fast-forward.`)) return
+    if (!confirm(t('rewind.confirm', { when: when(plan.at) }))) return
     setBusy(true)
     setError('')
     try {
       await rewindBook(id, plan.at, plan.fingerprint)
-      setDone(`Rewinding to ${when(plan.at)}… The book updates in a moment.`)
+      setDone(t('rewind.rewinding', { when: when(plan.at) }))
       setPlan(null)
       setTimeout(() => load(), 3000)
     } catch (err) {
-      setError(errorText(err, 'Could not rewind.'))
+      setError(errorText(err, t('rewind.failed')))
     } finally {
       setBusy(false)
     }
@@ -79,52 +81,49 @@ export default function Rewind() {
   return (
     <div className="rewind-page">
       <div className="page-header">
-        <h2>⏪ Rewind</h2>
+        <h2>⏪ {t('bookNav.rewind')}</h2>
       </div>
       <p className="hint">
-        Bring the whole book back to how it was at a moment: chapters, Story Bible, characters, plot threads, clarifications
-        and the book chat. Each part gets the state it had then <b>as a new version</b> — everything in between stays in its
-        history, where you can still open or restore it. Book-chat messages after the moment are hidden and never sent to the
-        LLM again. Settings (prompts, LLM, mode) are not touched.
-        {earliest && <> History starts {when(earliest)}.</>}
+        <Rich k="rewind.intro" />
+        {earliest && <> {t('rewind.historyStarts', { when: when(earliest) })}</>}
       </p>
       {error && <p className="error-msg" role="alert">{error}</p>}
       {done && <p className="saved-msg">{done}</p>}
 
       {plan && (
         <div className="card rewind-preview">
-          <h3>Rewind to {when(plan.at)}?</h3>
+          <h3>{t('rewind.previewTitle', { when: when(plan.at) })}</h3>
           {plan.isEmpty ? (
-            <p className="hint">The book is already as it was then — nothing to rewind.</p>
+            <p className="hint">{t('rewind.nothing')}</p>
           ) : (
             <>
               <ul className="rewind-changes">
                 {plan.changes.map(c => (
                   <li key={`${c.entityType}-${c.entityId}`}>
-                    <span className={`rewind-kind rewind-${c.kind.toLowerCase()}`}>{CHANGE_WORDS[c.kind]}</span> {c.label}
+                    <span className={`rewind-kind rewind-${c.kind.toLowerCase()}`}>{CHANGE_KINDS.find(k => k === c.kind) ? t(`rewind.kind.${c.kind as typeof CHANGE_KINDS[number]}`) : c.kind}</span> {c.label}
                     {c.fields.length > 0 && <span className="hint"> — {c.fields.join(', ')}</span>}
                   </li>
                 ))}
                 {plan.hiddenChatMessages > 0 && (
-                  <li><span className="rewind-kind rewind-archive">Hidden</span> {plan.hiddenChatMessages} book-chat message(s)</li>
+                  <li><span className="rewind-kind rewind-archive">{t('rewind.hidden')}</span> {t('rewind.hiddenMessages', { count: plan.hiddenChatMessages })}</li>
                 )}
               </ul>
-              {isRunning && <p className="hint">An agent is running — stop it or wait before rewinding.</p>}
+              {isRunning && <p className="hint">{t('rewind.running')}</p>}
             </>
           )}
           <div className="actions">
             {!plan.isEmpty && (
               <button type="button" className="delete-btn" disabled={busy || isRunning} onClick={() => void confirmRewind()}>
-                ⏪ Rewind
+                ⏪ {t('bookNav.rewind')}
               </button>
             )}
-            <button type="button" className="btn-secondary" onClick={() => setPlan(null)}>Cancel</button>
+            <button type="button" className="btn-secondary" onClick={() => setPlan(null)}>{t('common.cancel')}</button>
           </div>
         </div>
       )}
 
       {points.length === 0
-        ? <p className="empty">No moments to rewind to yet.</p>
+        ? <p className="empty">{t('rewind.empty')}</p>
         : (
           <div className="book-list">
             {points.map(p => (
@@ -134,14 +133,14 @@ export default function Rewind() {
                   <p className="blc-premise">{KIND_ICONS[p.kind] ?? '•'} {p.label}</p>
                 </div>
                 <div className="book-list-card-right">
-                  <button type="button" className="btn-sm" onClick={() => void preview(p.at)}>Preview</button>
+                  <button type="button" className="btn-sm" onClick={() => void preview(p.at)}>{t('history.preview')}</button>
                 </div>
               </div>
             ))}
           </div>
         )}
       {hasMore && points.length > 0 && (
-        <button type="button" className="btn-sm btn-ghost" onClick={() => load(points[points.length - 1].at)}>Older moments</button>
+        <button type="button" className="btn-sm btn-ghost" onClick={() => load(points[points.length - 1].at)}>{t('rewind.older')}</button>
       )}
     </div>
   )

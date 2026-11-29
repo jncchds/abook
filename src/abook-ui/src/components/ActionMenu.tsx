@@ -1,5 +1,6 @@
 import { useEffect, useRef, useState } from 'react'
 import { createPortal } from 'react-dom'
+import { useT } from '../i18n'
 
 /** One entry of an {@link ActionMenu}. Falsy entries are skipped, so items can be listed with `cond && {...}`. */
 export interface MenuItem {
@@ -18,12 +19,14 @@ export type MenuGroups = (MenuItem | false | null | undefined)[][]
  * dropdown under the button on wide screens and a sheet from the bottom of the screen on phones; Escape, a tap
  * outside or choosing an item closes it. Renders nothing when no item is left.
  */
-export default function ActionMenu({ groups, label = '⋯', title = 'More actions', className = 'btn-sm btn-ghost' }: {
+export default function ActionMenu({ groups, label = '⋯', title: titleProp, className = 'btn-sm btn-ghost' }: {
   groups: MenuGroups
   label?: string
   title?: string
   className?: string
 }) {
+  const t = useT()
+  const title = titleProp ?? t('common.moreActions')
   const [open, setOpen] = useState(false)
   const [pos, setPos] = useState<{ top: number; right: number } | null>(null)
   const buttonRef = useRef<HTMLButtonElement>(null)

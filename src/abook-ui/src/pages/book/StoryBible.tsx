@@ -4,11 +4,13 @@ import { updateStoryBible, getStoryBibleHistory, restoreStoryBibleSnapshot } fro
 import type { StoryBible, StoryBibleSnapshotMeta } from '../../api'
 import { parseStoryBibleStream } from '../../utils/streamParsers'
 import PhaseActionBar from '../../components/PhaseActionBar'
+import { formatDateTime, useT } from '../../i18n'
 
 export default function StoryBiblePage() {
   const {
     book, storyBible, setStoryBible, storyBibleStream,
   } = useBookContext()
+  const t = useT()
 
   const [editingBible, setEditingBible] = useState(false)
   const [bibleForm, setBibleForm] = useState<Partial<StoryBible>>({})
@@ -37,7 +39,7 @@ export default function StoryBiblePage() {
   }
 
   const handleRestore = async (snapshotId: number) => {
-    if (!confirm('Restore this snapshot? The current Story Bible will be saved as a new snapshot first.')) return
+    if (!confirm(t('bible.restoreConfirm'))) return
     setRestoring(true)
     try {
       const r = await restoreStoryBibleSnapshot(bookId, snapshotId)
@@ -53,32 +55,32 @@ export default function StoryBiblePage() {
       {showHistory ? (
         <div className="history-panel">
           <div className="history-panel-header">
-            <h3>📜 Story Bible History</h3>
-            <button className="btn-sm btn-ghost" onClick={() => setShowHistory(false)}>✕ Close</button>
+            <h3>📜 {t('bible.history')}</h3>
+            <button className="btn-sm btn-ghost" onClick={() => setShowHistory(false)}>✕ {t('common.close')}</button>
           </div>
-          {loadingHistory && <p className="empty">Loading…</p>}
-          {!loadingHistory && snapshots.length === 0 && <p className="empty">No snapshots yet.</p>}
+          {loadingHistory && <p className="empty">{t('common.loading')}</p>}
+          {!loadingHistory && snapshots.length === 0 && <p className="empty">{t('history.noSnapshots')}</p>}
           <div className="history-list">
             {snapshots.map(s => (
               <div key={s.id} className={`history-item ${previewSnapshot?.id === s.id ? 'history-item-active' : ''}`}>
                 <div className="history-item-meta">
-                  <span className="history-reason">{s.reason || 'snapshot'}</span>
-                  <span className="history-date">{new Date(s.createdAt).toLocaleString()}</span>
+                  <span className="history-reason">{s.reason || t('history.snapshot')}</span>
+                  <span className="history-date">{formatDateTime(s.createdAt)}</span>
                 </div>
                 <div className="history-item-actions">
                   <button className="btn-sm btn-ghost" onClick={() => setPreviewSnapshot(previewSnapshot?.id === s.id ? null : s)}>
-                    {previewSnapshot?.id === s.id ? 'Hide' : 'Preview'}
+                    {previewSnapshot?.id === s.id ? t('common.hide') : t('history.preview')}
                   </button>
-                  {!locked && <button className="btn-sm" disabled={restoring} onClick={() => handleRestore(s.id)}>Restore</button>}
+                  {!locked && <button className="btn-sm" disabled={restoring} onClick={() => handleRestore(s.id)}>{t('common.restore')}</button>}
                 </div>
                 {previewSnapshot?.id === s.id && (
                   <div className="history-preview">
-                    {s.settingDescription && <p><strong>Setting:</strong> {s.settingDescription}</p>}
-                    {s.timePeriod && <p><strong>Time Period:</strong> {s.timePeriod}</p>}
-                    {s.themes && <p><strong>Themes:</strong> {s.themes}</p>}
-                    {s.toneAndStyle && <p><strong>Tone:</strong> {s.toneAndStyle}</p>}
-                    {s.worldRules && <p><strong>World Rules:</strong> {s.worldRules}</p>}
-                    {s.notes && <p><strong>Notes:</strong> {s.notes}</p>}
+                    {s.settingDescription && <p><strong>{t('bible.settingDescription')}:</strong> {s.settingDescription}</p>}
+                    {s.timePeriod && <p><strong>{t('bible.timePeriod')}:</strong> {s.timePeriod}</p>}
+                    {s.themes && <p><strong>{t('bible.themes')}:</strong> {s.themes}</p>}
+                    {s.toneAndStyle && <p><strong>{t('bible.toneAndStyle')}:</strong> {s.toneAndStyle}</p>}
+                    {s.worldRules && <p><strong>{t('bible.worldRules')}:</strong> {s.worldRules}</p>}
+                    {s.notes && <p><strong>{t('bible.notes')}:</strong> {s.notes}</p>}
                   </div>
                 )}
               </div>
@@ -87,10 +89,10 @@ export default function StoryBiblePage() {
         </div>
       ) : editingBible ? (
         <div className="bible-edit-form">
-          <h3>Story Bible</h3>
+          <h3>{t('bookNav.storyBible')}</h3>
           {(['settingDescription', 'timePeriod', 'themes', 'toneAndStyle', 'worldRules', 'notes'] as const).map(field => (
             <label key={field}>
-              {field.replace(/([A-Z])/g, ' $1').replace(/^./, s => s.toUpperCase())}
+              {t(`bible.${field}`)}
               <textarea rows={3} value={(bibleForm[field] as string) ?? ''} onChange={e => setBibleForm(f => ({ ...f, [field]: e.target.value }))} />
             </label>
           ))}
@@ -100,25 +102,25 @@ export default function StoryBiblePage() {
               const r = await updateStoryBible(bookId, updated)
               setStoryBible(r.data)
               setEditingBible(false)
-            }}>Save</button>
-            <button className="btn-ghost" onClick={() => setEditingBible(false)}>Cancel</button>
+            }}>{t('common.save')}</button>
+            <button className="btn-ghost" onClick={() => setEditingBible(false)}>{t('common.cancel')}</button>
           </div>
         </div>
       ) : (
         <div className="bible-view">
           <div className="page-header">
-            <h2>Story Bible</h2>
+            <h2>{t('bookNav.storyBible')}</h2>
             <div className="page-header-actions">
-              {!locked && <button className="btn-edit-book" onClick={() => { setBibleForm(storyBible ?? {}); setEditingBible(true) }}>✎ Edit</button>}
+              {!locked && <button className="btn-edit-book" onClick={() => { setBibleForm(storyBible ?? {}); setEditingBible(true) }}>✎ {t('common.edit')}</button>}
               {/* The phase bar has its own History; Interactive books have no phase bar. */}
               {book.mode !== 'Interactive'
                 ? <PhaseActionBar phase="storybible" onClear={() => setStoryBible(null)} onHistory={handleOpenHistory} />
-                : locked && <button className="btn-sm btn-ghost" onClick={handleOpenHistory}>📜 History</button>}
+                : locked && <button className="btn-sm btn-ghost" onClick={handleOpenHistory}>📜 {t('phase.history')}</button>}
             </div>
           </div>
           {locked && (
             <div className="locked-banner">
-              🔒 Locked since writing started — the premise and Story Bible are fixed canon. Unlock them in Book Settings to change them.
+              🔒 {t('bible.locked')}
             </div>
           )}
           {(() => {
@@ -126,14 +128,14 @@ export default function StoryBiblePage() {
             const data: Partial<StoryBible> = storyBible ?? preview ?? {}
             return (
               <>
-                {data.settingDescription && <p><strong>Setting:</strong> {data.settingDescription}</p>}
-                {data.timePeriod && <p><strong>Time Period:</strong> {data.timePeriod}</p>}
-                {data.themes && <p><strong>Themes:</strong> {data.themes}</p>}
-                {data.toneAndStyle && <p><strong>Tone &amp; Style:</strong> {data.toneAndStyle}</p>}
-                {data.worldRules && <><strong>World Rules:</strong><pre className="bible-pre">{data.worldRules}</pre></>}
-                {data.notes && <><strong>Notes:</strong><pre className="bible-pre">{data.notes}</pre></>}
+                {data.settingDescription && <p><strong>{t('bible.settingDescription')}:</strong> {data.settingDescription}</p>}
+                {data.timePeriod && <p><strong>{t('bible.timePeriod')}:</strong> {data.timePeriod}</p>}
+                {data.themes && <p><strong>{t('bible.themes')}:</strong> {data.themes}</p>}
+                {data.toneAndStyle && <p><strong>{t('bible.toneAndStyle')}:</strong> {data.toneAndStyle}</p>}
+                {data.worldRules && <><strong>{t('bible.worldRules')}:</strong><pre className="bible-pre">{data.worldRules}</pre></>}
+                {data.notes && <><strong>{t('bible.notes')}:</strong><pre className="bible-pre">{data.notes}</pre></>}
                 {!storyBibleStream && !data.settingDescription && !data.timePeriod && !data.themes && (
-                  <p className="empty">No Story Bible yet. Run the Planner or edit manually.</p>
+                  <p className="empty">{t('bible.empty')}</p>
                 )}
               </>
             )

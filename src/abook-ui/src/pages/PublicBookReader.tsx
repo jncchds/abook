@@ -4,11 +4,13 @@ import type { LibraryOutletContext } from '../layouts/LibraryLayout'
 import ChapterContent from '../components/ChapterContent'
 import IllustrationFigure from '../components/IllustrationFigure'
 import { publicBookImagePath } from '../api'
+import { useT } from '../i18n'
 
 /** Redirects to first chapter when navigating to /library/:bookId */
 export function PublicBookIndex() {
   const { bookId } = useParams<{ bookId: string }>()
   const navigate = useNavigate()
+  const t = useT()
   const { book, bookLoading } = useOutletContext<LibraryOutletContext>()
 
   useEffect(() => {
@@ -18,9 +20,9 @@ export function PublicBookIndex() {
     }
   }, [book, bookId, navigate])
 
-  if (bookLoading) return <p className="empty">Loading…</p>
-  if (!book) return <p className="empty">Book not found.</p>
-  if (book.chapters.length === 0) return <p className="empty">No chapters available yet.</p>
+  if (bookLoading) return <p className="empty">{t('common.loading')}</p>
+  if (!book) return <p className="empty">{t('library.bookNotFound')}</p>
+  if (book.chapters.length === 0) return <p className="empty">{t('library.noChapters')}</p>
   return null
 }
 
@@ -28,13 +30,14 @@ export function PublicBookIndex() {
 export default function PublicBookReader() {
   const { bookId, chapterId } = useParams<{ bookId: string; chapterId: string }>()
   const navigate = useNavigate()
+  const t = useT()
   const { book, bookLoading } = useOutletContext<LibraryOutletContext>()
 
   const id = Number(bookId)
   const currentChapterId = Number(chapterId)
 
-  if (bookLoading) return <p className="empty">Loading…</p>
-  if (!book) return <p className="empty">Book not found.</p>
+  if (bookLoading) return <p className="empty">{t('common.loading')}</p>
+  if (!book) return <p className="empty">{t('library.bookNotFound')}</p>
 
   const chapters = book.chapters
   const currentChapter = chapters.find(c => c.id === currentChapterId) ?? chapters[0]
@@ -42,7 +45,7 @@ export default function PublicBookReader() {
   const prevChapter = currentIndex > 0 ? chapters[currentIndex - 1] : null
   const nextChapter = currentIndex < chapters.length - 1 ? chapters[currentIndex + 1] : null
 
-  if (!currentChapter) return <p className="empty">Chapter not found.</p>
+  if (!currentChapter) return <p className="empty">{t('library.chapterNotFound')}</p>
 
   const scenes = (book.illustrations ?? []).filter(i => i.kind === 'Scene' && i.chapterId === currentChapter.id)
   const cover = currentIndex === 0 ? (book.illustrations ?? []).find(i => i.kind === 'Cover') : undefined
@@ -51,7 +54,7 @@ export default function PublicBookReader() {
     <div>
       {currentChapter.part && <h1 className="reader-part-heading">{currentChapter.part}</h1>}
       <div className="page-header">
-        <h2>Chapter {currentChapter.number}{currentChapter.title ? ': ' + currentChapter.title : ''}</h2>
+        <h2>{t('chapter.numbered', { n: currentChapter.number })}{currentChapter.title ? ': ' + currentChapter.title : ''}</h2>
       </div>
       {cover && (
         <IllustrationFigure bookId={id} illustration={cover} imagePath={imageId => publicBookImagePath(id, imageId)} />
@@ -68,12 +71,12 @@ export default function PublicBookReader() {
       <div className="chapter-prev-next">
         {prevChapter ? (
           <button className="btn-ghost reader-prev-btn" onClick={() => navigate(`/library/${id}/chapters/${prevChapter.id}`)}>
-            ← Ch {prevChapter.number}: {prevChapter.title || 'Chapter ' + prevChapter.number}
+            ← {t('chapter.short', { n: prevChapter.number })}: {prevChapter.title || t('chapter.numbered', { n: prevChapter.number })}
           </button>
         ) : <span />}
         {nextChapter ? (
           <button className="btn-ghost reader-next-btn" onClick={() => navigate(`/library/${id}/chapters/${nextChapter.id}`)}>
-            Ch {nextChapter.number}: {nextChapter.title || 'Chapter ' + nextChapter.number} →
+            {t('chapter.short', { n: nextChapter.number })}: {nextChapter.title || t('chapter.numbered', { n: nextChapter.number })} →
           </button>
         ) : <span />}
       </div>

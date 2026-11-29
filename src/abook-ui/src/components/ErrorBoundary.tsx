@@ -1,8 +1,9 @@
 import { Component, type ErrorInfo, type ReactNode } from 'react'
 import { useLocation } from 'react-router-dom'
+import { useT, type TFunction } from '../i18n'
 
 interface Props { children: ReactNode }
-interface BoundaryProps extends Props { resetKey: string }
+interface BoundaryProps extends Props { resetKey: string; t: TFunction }
 interface State { error: Error | null }
 
 /**
@@ -29,10 +30,10 @@ class Boundary extends Component<BoundaryProps, State> {
     if (!this.state.error) return this.props.children
     return (
       <div className="error-boundary" role="alert" style={{ padding: '2rem', maxWidth: 640 }}>
-        <h2>Something went wrong on this page</h2>
-        <p>Any running agent keeps going on the server. Reload to continue.</p>
+        <h2>{this.props.t('app.errorTitle')}</h2>
+        <p>{this.props.t('app.errorBody')}</p>
         <pre style={{ whiteSpace: 'pre-wrap', opacity: 0.7 }}>{this.state.error.message}</pre>
-        <button onClick={() => window.location.reload()}>Reload</button>
+        <button onClick={() => window.location.reload()}>{this.props.t('common.reload')}</button>
       </div>
     )
   }
@@ -41,5 +42,6 @@ class Boundary extends Component<BoundaryProps, State> {
 /** Error boundary that clears a caught error when the route changes, so navigating away recovers the app. */
 export default function ErrorBoundary({ children }: Props) {
   const { pathname } = useLocation()
-  return <Boundary resetKey={pathname}>{children}</Boundary>
+  const t = useT()
+  return <Boundary resetKey={pathname} t={t}>{children}</Boundary>
 }

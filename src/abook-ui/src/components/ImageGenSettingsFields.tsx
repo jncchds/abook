@@ -2,6 +2,7 @@ import { useState } from 'react'
 import { getImageHealth } from '../api'
 import { IMAGE_DEFAULTS, IMAGE_PROVIDERS, IMAGE_PROVIDER_LABELS, type ImageSettings } from '../config/providers'
 import ToggleField from './ToggleField'
+import { Rich, useT } from '../i18n'
 
 interface Props {
   value: ImageSettings
@@ -13,9 +14,9 @@ interface Props {
 /** What Unsloth Studio's image API uses when steps and CFG are left out (its Z-Image Turbo recipe). */
 const UNSLOTH_DEFAULTS = { steps: 9, cfg: 0 }
 
-const ENDPOINT_PLACEHOLDERS: Record<string, string> = {
-  ZImage: 'e.g. http://gpu-box:8000',
-  UnslothStudio: 'e.g. http://gpu-box:8888',
+const ENDPOINT_EXAMPLES: Record<string, string> = {
+  ZImage: 'http://gpu-box:8000',
+  UnslothStudio: 'http://gpu-box:8888',
 }
 
 const numberOrUndefined = (v: string, parse: (s: string) => number) => (v === '' ? undefined : parse(v))
@@ -25,6 +26,7 @@ const numberOrUndefined = (v: string, parse: (s: string) => number) => (v === ''
  * part of the LLM configuration and presets, so applying a preset switches the text and image models together.
  */
 export default function ImageGenSettingsFields({ value, onChange, llmProvider }: Props) {
+  const t = useT()
   const [health, setHealth] = useState<{ ok: boolean; text: string } | null>(null)
   const [testing, setTesting] = useState(false)
 
@@ -37,11 +39,11 @@ export default function ImageGenSettingsFields({ value, onChange, llmProvider }:
       setHealth({
         ok: r.data.ready,
         text: r.data.ready
-          ? `✓ Ready${r.data.detail ? ` — ${r.data.detail}` : ''}`
+          ? `✓ ${t('imageGen.ready')}${r.data.detail ? ` — ${r.data.detail}` : ''}`
           : `✗ ${r.data.status}${r.data.detail ? ` — ${r.data.detail}` : ''}`,
       })
     } catch {
-      setHealth({ ok: false, text: '✗ Could not reach the server' })
+      setHealth({ ok: false, text: `✗ ${t('imageGen.unreachable')}` })
     } finally {
       setTesting(false)
     }
@@ -62,104 +64,100 @@ export default function ImageGenSettingsFields({ value, onChange, llmProvider }:
 
   return (
     <details style={{ marginTop: '0.75rem' }} open={!!value.imageEndpoint}>
-      <summary style={{ cursor: 'pointer', fontWeight: 600, userSelect: 'none' }}>🎨 Image Generation</summary>
+      <summary style={{ cursor: 'pointer', fontWeight: 600, userSelect: 'none' }}>🎨 {t('imageGen.title')}</summary>
       <p className="hint" style={{ margin: '0.5rem 0' }}>
-        Renders book illustrations. The text model plans every prompt; rendering runs separately so the text model
-        can be unloaded first. Leave the endpoint blank to disable.
+        {t('imageGen.intro')}
       </p>
       <label>
-        Image provider
+        {t('imageGen.provider')}
         <select value={provider} onChange={e => { setHealth(null); onChange({ imageProvider: e.target.value }) }}>
           {IMAGE_PROVIDERS.map(p => <option key={p} value={p}>{IMAGE_PROVIDER_LABELS[p]}</option>)}
         </select>
       </label>
       <label>
-        Image endpoint
+        {t('imageGen.endpoint')}
         <div className="endpoint-row">
           <input
             value={value.imageEndpoint ?? ''}
-            placeholder={ENDPOINT_PLACEHOLDERS[provider]}
+            placeholder={ENDPOINT_EXAMPLES[provider] && t('imageGen.example', { value: ENDPOINT_EXAMPLES[provider] })}
             onChange={e => { setHealth(null); onChange({ imageEndpoint: e.target.value || undefined }) }}
           />
           <button type="button" className="btn-secondary btn-sm" onClick={testConnection} disabled={!value.imageEndpoint || testing}>
-            {testing ? '…' : 'Test connection'}
+            {testing ? '…' : t('imageGen.test')}
           </button>
         </div>
         {health && <span className="hint" style={{ color: health.ok ? 'var(--success, green)' : 'var(--danger, red)' }}>{health.text}</span>}
         {isUnsloth && (
           <span className="hint">
-            The Studio address, with or without <code>/v1</code> — the same server can also serve the text model as an
-            OpenAI Compatible provider.
+            <Rich k="imageGen.unslothEndpointHint" />
           </span>
         )}
       </label>
       {isUnsloth && (
         <>
           <label>
-            Image API key
+            {t('imageGen.apiKey')}
             <input
               type="password"
               value={value.imageApiKey ?? ''}
               placeholder="sk-unsloth-…"
               onChange={e => { setHealth(null); onChange({ imageApiKey: e.target.value || undefined }) }}
             />
-            <span className="hint">Create one in Unsloth Studio under Settings → API.</span>
+            <span className="hint">{t('imageGen.apiKeyHint')}</span>
           </label>
           <label>
-            Image model
+            {t('imageGen.model')}
             <input
               value={value.imageModel ?? ''}
-              placeholder="e.g. unsloth/Z-Image-Turbo-GGUF:z-image-turbo-Q8_0.gguf"
+              placeholder={t('imageGen.example', { value: 'unsloth/Z-Image-Turbo-GGUF:z-image-turbo-Q8_0.gguf' })}
               onChange={e => { setHealth(null); onChange({ imageModel: e.target.value || undefined }) }}
             />
             <span className="hint">
-              Loaded before rendering when Studio has no image model loaded — Studio unloads its text model to make room.
-              A Hub repo id, optionally followed by <code>:</code> and a checkpoint file in it. Leave blank to use
-              whatever is loaded on Studio’s Images page.
+              <Rich k="imageGen.modelHint" />
             </span>
           </label>
         </>
       )}
       <label>
-        Visual style
+        {t('imageGen.visualStyle')}
         <textarea
           rows={2}
           value={value.imageVisualStyle ?? ''}
-          placeholder="e.g. painterly ink-and-watercolour illustration, muted earthy palette, soft light"
+          placeholder={t('imageGen.visualStylePlaceholder')}
           onChange={e => onChange({ imageVisualStyle: e.target.value || undefined })}
         />
-        <span className="hint">The illustrator writes this style into every prompt. Leave blank to let it choose one that suits the genre.</span>
+        <span className="hint">{t('imageGen.visualStyleHint')}</span>
       </label>
       <label>
-        Illustrations per chapter{num('imagesPerChapter', IMAGE_DEFAULTS.imagesPerChapter)}
-        <span className="hint">The number the illustrator aims for in each chapter. It plans more when a chapter genuinely needs them, fewer when there is little worth illustrating.</span>
+        {t('imageGen.perChapter')}{num('imagesPerChapter', IMAGE_DEFAULTS.imagesPerChapter)}
+        <span className="hint">{t('imageGen.perChapterHint')}</span>
       </label>
       <ToggleField
         checked={!!value.unloadLlmBeforeRender}
         onChange={v => onChange({ unloadLlmBeforeRender: v })}
-        label="Unload the LLM before rendering"
+        label={t('imageGen.unload')}
         hint={isUnsloth
-          ? 'Only works with Ollama. Unsloth Studio frees its own text model when the image model loads.'
+          ? t('imageGen.unloadUnsloth')
           : llmProvider && llmProvider !== 'Ollama'
-            ? 'Only works with Ollama — unload other providers yourself before rendering.'
-            : 'Asks Ollama to free the text model’s VRAM before the image model renders.'}
+            ? t('imageGen.unloadOther')
+            : t('imageGen.unloadOllama')}
       />
       <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: '0.75rem', marginTop: '0.5rem' }}>
         <label>
-          Steps{num('imageSteps', isUnsloth ? UNSLOTH_DEFAULTS.steps : IMAGE_DEFAULTS.steps)}
-          {isUnsloth && <span className="hint">Blank uses Studio’s Z-Image Turbo defaults; set both for other models.</span>}
+          {t('imageGen.steps')}{num('imageSteps', isUnsloth ? UNSLOTH_DEFAULTS.steps : IMAGE_DEFAULTS.steps)}
+          {isUnsloth && <span className="hint">{t('imageGen.stepsHint')}</span>}
         </label>
         <label>
-          CFG scale{num('imageCfg', isUnsloth ? UNSLOTH_DEFAULTS.cfg : IMAGE_DEFAULTS.cfg, parseFloat)}
-          <span className="hint">Negative prompts only take effect above 1.0.</span>
+          {t('imageGen.cfg')}{num('imageCfg', isUnsloth ? UNSLOTH_DEFAULTS.cfg : IMAGE_DEFAULTS.cfg, parseFloat)}
+          <span className="hint">{t('imageGen.cfgHint')}</span>
         </label>
-        <label>Portrait width{num('imagePortraitWidth', IMAGE_DEFAULTS.portraitWidth)}</label>
-        <label>Portrait height{num('imagePortraitHeight', IMAGE_DEFAULTS.portraitHeight)}</label>
-        <label>Landscape width{num('imageLandscapeWidth', IMAGE_DEFAULTS.landscapeWidth)}</label>
-        <label>Landscape height{num('imageLandscapeHeight', IMAGE_DEFAULTS.landscapeHeight)}</label>
+        <label>{t('imageGen.portraitWidth')}{num('imagePortraitWidth', IMAGE_DEFAULTS.portraitWidth)}</label>
+        <label>{t('imageGen.portraitHeight')}{num('imagePortraitHeight', IMAGE_DEFAULTS.portraitHeight)}</label>
+        <label>{t('imageGen.landscapeWidth')}{num('imageLandscapeWidth', IMAGE_DEFAULTS.landscapeWidth)}</label>
+        <label>{t('imageGen.landscapeHeight')}{num('imageLandscapeHeight', IMAGE_DEFAULTS.landscapeHeight)}</label>
         <label>
-          Timeout (ms){num('imageTimeoutMs', IMAGE_DEFAULTS.timeoutMs)}
-          <span className="hint">Per image, including the first render’s warm-up.</span>
+          {t('imageGen.timeout')}{num('imageTimeoutMs', IMAGE_DEFAULTS.timeoutMs)}
+          <span className="hint">{t('imageGen.timeoutHint')}</span>
         </label>
       </div>
     </details>

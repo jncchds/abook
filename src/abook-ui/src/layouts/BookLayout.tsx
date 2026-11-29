@@ -4,26 +4,16 @@ import { BookContextProvider, useBookContext } from '../contexts/BookContext'
 import Sidebar, { SidebarBtn, SidebarDivider } from '../components/Sidebar'
 import { chapterStatusColor } from '../utils/chapterStatus'
 import { downloadFile, inBookOrder, chapterNavLabels } from '../api'
+import { enumLabel, useT, type TFunction } from '../i18n'
 
-function agentCaption(role: string | undefined, state: string | undefined, chapterNum: number | null): string {
-  if (state === 'WaitingForInput') return 'Waiting for your answer…'
-  const ch = chapterNum ? ` Ch. ${chapterNum}` : ''
-  switch (role) {
-    case 'StoryBibleAgent':     return 'Crafting Story Bible…'
-    case 'CharactersAgent':     return 'Developing Characters…'
-    case 'PlotThreadsAgent':    return 'Weaving Plot Threads…'
-    case 'Planner':             return 'Gathering clarifications…'
-    case 'ChaptersAgent':       return 'Outlining Chapters…'
-    case 'Writer':              return `Writing${ch}…`
-    case 'Editor':              return `Editing${ch}…`
-    case 'ContinuityChecker':   return `Checking${ch}…`
-    case 'Embedder':            return `Indexing${ch}…`
-    case 'IllustrationPlanner': return `Planning illustrations${ch}…`
-    case 'Illustrator':         return 'Rendering illustrations…'
-    case 'BookChat':            return 'Working on the book chat…'
-    case 'ChapterSummarizer':   return `Summarizing${ch}…`
-    default:                    return `${role ?? 'Agent'} running…`
-  }
+const CAPTIONS = ['StoryBibleAgent', 'CharactersAgent', 'PlotThreadsAgent', 'Planner', 'ChaptersAgent', 'Writer', 'Editor',
+  'ContinuityChecker', 'Embedder', 'IllustrationPlanner', 'Illustrator', 'BookChat', 'ChapterSummarizer'] as const
+
+function agentCaption(t: TFunction, role: string | undefined, state: string | undefined, chapterNum: number | null): string {
+  if (state === 'WaitingForInput') return t('run.waiting')
+  const ch = chapterNum ? t('run.chapterSuffix', { n: chapterNum }) : ''
+  const known = CAPTIONS.find(r => r === role)
+  return known ? t(`run.caption.${known}`, { ch }) : t('run.generic', { role: enumLabel(t, 'agentRole', role) || t('run.agent') })
 }
 
 function BookSidebar() {
@@ -37,6 +27,7 @@ function BookSidebar() {
     handleWriteBook, handlePlanBook, handleStop, isPhaseComplete,
     illustrations, handleRenderIllustrations, openClarificationCount,
   } = useBookContext()
+  const t = useT()
 
   const [showExportMenu, setShowExportMenu] = useState(false)
   const exportMenuRef = useRef<HTMLDivElement>(null)
@@ -69,13 +60,13 @@ function BookSidebar() {
         <>
           {(book.chapters ?? []).some(c => !c.isArchived && c.content?.trim()) && (
             <div className="sidebar-split-wrap" ref={exportMenuRef}>
-              <button className="sidebar-btn sidebar-split-main" title="Download Book as HTML" onClick={() => { void downloadFile(`/books/${id}/export?format=html`) }}>
+              <button className="sidebar-btn sidebar-split-main" title={t('library.downloadHtml')} onClick={() => { void downloadFile(`/books/${id}/export?format=html`) }}>
                 <span className="s-icon">⬇</span>
-                <span className="s-label">Download Book</span>
+                <span className="s-label">{t('library.download')}</span>
               </button>
               <button
                 className="sidebar-btn sidebar-split-arrow"
-                title="More export formats"
+                title={t('library.moreFormats')}
                 onClick={() => setShowExportMenu(v => !v)}
               >▾</button>
               {showExportMenu && (
@@ -89,14 +80,14 @@ function BookSidebar() {
           )}
           <SidebarBtn
             icon="📄"
-            label="Download Metadata"
+            label={t('bookNav.downloadMetadata')}
             onClick={() => { void downloadFile(`/books/${id}/export?format=metadata`) }}
           />
-          <SidebarBtn icon="⚙" label="Settings" onClick={() => navigate(`/books/${id}/settings`)} />
+          <SidebarBtn icon="⚙" label={t('nav.settings')} onClick={() => navigate(`/books/${id}/settings`)} />
         </>
       }
     >
-      <SidebarBtn icon="←" label="All Books" onClick={() => navigate('/')} />
+      <SidebarBtn icon="←" label={t('bookNav.allBooks')} onClick={() => navigate('/')} />
       <div className="sidebar-book-info">
         <span className="s-book-title">{book.title}</span>
         <span className="s-book-meta">{book.genre}{book.genre && book.language ? ' · ' : ''}{book.language}</span>
@@ -110,8 +101,8 @@ function BookSidebar() {
               ? (book.chapters ?? []).find(c => c.id === chId)?.number ?? null
               : null
             const label = runStatus?.state === 'WaitingForInput' && openClarificationCount > 0
-              ? 'Waiting for your clarifications…'
-              : agentCaption(runStatus?.role, runStatus?.state, chNum)
+              ? t('run.waitingClarifications')
+              : agentCaption(t, runStatus?.role, runStatus?.state, chNum)
             return (
               <div className="agent-running-banner" style={{ margin: '0 4px 4px', fontSize: '0.75rem' }}>
                 <span className="spinner" />
@@ -119,12 +110,12 @@ function BookSidebar() {
               </div>
             )
           })()}
-          <SidebarBtn icon="⊙" label="Stop" onClick={handleStop} />
+          <SidebarBtn icon="⊙" label={t('common.stop')} onClick={handleStop} />
         </>
       ) : (
         <>
-          {!interactive && <SidebarBtn icon="▶" label="Write Book" onClick={handleWriteBook} />}
-          {!interactive && <SidebarBtn icon="🗗" label="Plan Book" onClick={handlePlanBook} />}
+          {!interactive && <SidebarBtn icon="▶" label={t('bookNav.writeBook')} onClick={handleWriteBook} />}
+          {!interactive && <SidebarBtn icon="🗗" label={t('bookNav.planBook')} onClick={handlePlanBook} />}
           {(book.illustrationsEnabled || illustrations.length > 0) && (() => {
             // Rendering is its own run (image model only), started once the book is written.
             const liveChapters = new Set((book.chapters ?? []).filter(c => !c.isArchived).map(c => c.id))
@@ -133,10 +124,8 @@ function BookSidebar() {
             return (
               <SidebarBtn
                 icon="🎨"
-                label={pending > 0 ? `Illustrate Book (${pending})` : 'Illustrate Book'}
-                title={pending > 0
-                  ? 'Render every planned illustration with the image model (no LLM calls)'
-                  : 'Nothing to render — open the Illustrations page'}
+                label={pending > 0 ? `${t('bookNav.illustrateBook')} (${pending})` : t('bookNav.illustrateBook')}
+                title={pending > 0 ? t('bookNav.illustrateHint') : t('bookNav.illustrateNothing')}
                 onClick={() => pending > 0 ? handleRenderIllustrations('All') : navigate(`/books/${id}/illustrations`)}
               />
             )
@@ -144,28 +133,28 @@ function BookSidebar() {
         </>
       )}
       <SidebarDivider />
-      {interactive && <SidebarBtn icon="✍" label="Book Chat" active={isAt('studio')} onClick={() => navigate(`/books/${id}/studio`)} />}
-      <SidebarBtn icon="📖" label="Overview" active={isAt('overview')} onClick={() => navigate(`/books/${id}/overview`)} />
+      {interactive && <SidebarBtn icon="✍" label={t('bookNav.bookChat')} active={isAt('studio')} onClick={() => navigate(`/books/${id}/studio`)} />}
+      <SidebarBtn icon="📖" label={t('bookNav.overview')} active={isAt('overview')} onClick={() => navigate(`/books/${id}/overview`)} />
       <SidebarBtn
         icon="❓"
-        label={openClarificationCount > 0 ? `Clarifications (${openClarificationCount})` : 'Clarifications'}
+        label={openClarificationCount > 0 ? `${t('bookNav.clarifications')} (${openClarificationCount})` : t('bookNav.clarifications')}
         active={isAt('clarifications')}
         onClick={() => navigate(`/books/${id}/clarifications`)}
         dot={openClarificationCount > 0 || isPhaseComplete('clarifications')}
         dotColor={openClarificationCount > 0 ? 'var(--warning)' : undefined}
       />
-      <SidebarBtn icon={interactive && book.storyBibleLockedAt ? '🔒' : '🌍'} label="Story Bible" active={isAt('story-bible')} onClick={() => navigate(`/books/${id}/story-bible`)} dot={!interactive && isPhaseComplete('storybible')} />
-      <SidebarBtn icon="👤" label="Characters" active={isAt('characters')} onClick={() => navigate(`/books/${id}/characters`)} dot={!interactive && isPhaseComplete('characters')} />
-      <SidebarBtn icon="🧵" label="Plot Threads" active={isAt('plot-threads')} onClick={() => navigate(`/books/${id}/plot-threads`)} dot={!interactive && isPhaseComplete('plotthreads')} />
-      <SidebarBtn icon="🎨" label="Illustrations" active={isAt('illustrations')} onClick={() => navigate(`/books/${id}/illustrations`)} />
+      <SidebarBtn icon={interactive && book.storyBibleLockedAt ? '🔒' : '🌍'} label={t('bookNav.storyBible')} active={isAt('story-bible')} onClick={() => navigate(`/books/${id}/story-bible`)} dot={!interactive && isPhaseComplete('storybible')} />
+      <SidebarBtn icon="👤" label={t('bookNav.characters')} active={isAt('characters')} onClick={() => navigate(`/books/${id}/characters`)} dot={!interactive && isPhaseComplete('characters')} />
+      <SidebarBtn icon="🧵" label={t('bookNav.plotThreads')} active={isAt('plot-threads')} onClick={() => navigate(`/books/${id}/plot-threads`)} dot={!interactive && isPhaseComplete('plotthreads')} />
+      <SidebarBtn icon="🎨" label={t('bookNav.illustrations')} active={isAt('illustrations')} onClick={() => navigate(`/books/${id}/illustrations`)} />
       <SidebarDivider />
-      <SidebarBtn icon="💬" label="Agent Messages" active={isAt('chat')} onClick={() => navigate(`/books/${id}/chat`)} dot={!!pendingQuestion} dotColor={pendingQuestion ? 'var(--warning)' : undefined} />
-      <SidebarBtn icon="🪙" label="Token Stats" active={isAt('token-stats')} onClick={() => navigate(`/books/${id}/token-stats`)} />
-      <SidebarBtn icon="⏪" label="Rewind" active={isAt('rewind')} onClick={() => navigate(`/books/${id}/rewind`)} />
+      <SidebarBtn icon="💬" label={t('bookNav.agentMessages')} active={isAt('chat')} onClick={() => navigate(`/books/${id}/chat`)} dot={!!pendingQuestion} dotColor={pendingQuestion ? 'var(--warning)' : undefined} />
+      <SidebarBtn icon="🪙" label={t('bookNav.tokenStats')} active={isAt('token-stats')} onClick={() => navigate(`/books/${id}/token-stats`)} />
+      <SidebarBtn icon="⏪" label={t('bookNav.rewind')} active={isAt('rewind')} onClick={() => navigate(`/books/${id}/rewind`)} />
       <SidebarDivider />
       <SidebarBtn
         icon="📚"
-        label="Chapters"
+        label={t('bookNav.chapters')}
         active={location.pathname === `/books/${id}/chapters`}
         onClick={() => navigate(`/books/${id}/chapters`)}
         dot={!interactive && isPhaseComplete('chapters')}
@@ -176,12 +165,12 @@ function BookSidebar() {
             key={c.id}
             className={`sidebar-btn${startsAt(`chapters/${c.id}`) ? ' active' : ''}`}
             onClick={() => navigate(`/books/${id}/chapters/${c.id}`)}
-            title={`Chapter ${c.number}`}
+            title={t('chapter.numbered', { n: c.number })}
           >
             <span className="s-icon">
               <span className="lib-ch-circle">{navLabels.get(c.id) ?? c.number}</span>
             </span>
-            <span className="s-label">{c.title || 'Untitled'}</span>
+            <span className="s-label">{c.title || t('chapter.untitled')}</span>
             <span className="sidebar-ch-dot" style={{ background: statusColor(c.status) }} />
           </button>
         ))}
@@ -194,8 +183,9 @@ function BookLayoutInner() {
   const { bookId } = useParams<{ bookId: string }>()
   const location = useLocation()
   const { book } = useBookContext()
+  const t = useT()
 
-  if (!book) return <div className="loading">Loading…</div>
+  if (!book) return <div className="loading">{t('common.loading')}</div>
 
   // /books/:id opens the book chat of an Interactive book, the overview of an Autonomous one.
   if (location.pathname === `/books/${bookId}` || location.pathname === `/books/${bookId}/`) {
@@ -209,7 +199,7 @@ function BookLayoutInner() {
     <div className="app-layout">
       <BookSidebar />
       <main className={`app-main${isChatView ? ' view-chat' : ''}${isStudio ? ' view-studio' : ''}`}>
-        <Suspense fallback={<div className="loading">Loading…</div>}><Outlet /></Suspense>
+        <Suspense fallback={<div className="loading">{t('common.loading')}</div>}><Outlet /></Suspense>
       </main>
     </div>
   )

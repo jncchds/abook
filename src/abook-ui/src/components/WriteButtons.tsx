@@ -1,5 +1,6 @@
 import type { Chapter, Section } from '../api'
 import { useBookContext } from '../contexts/BookContext'
+import { useT } from '../i18n'
 
 /**
  * The one ✍️ Write / Rewrite of a chapter, wherever it shows (Chapters page, chapter page). What it does follows the
@@ -9,16 +10,17 @@ import { useBookContext } from '../contexts/BookContext'
  */
 export function WriteChapterButton({ chapter, className = 'btn-sm' }: { chapter: Chapter; className?: string }) {
   const { book, isRunning, handleChapterRun } = useBookContext()
+  const t = useT()
   if (!book || isRunning || chapter.isArchived) return null
   const hasText = !!chapter.content?.trim()
   return (
     <button className={className} onClick={() => {
-      if (hasText && !confirm(`Write Chapter ${chapter.number} again from its outline? The current text stays in its version history.`)) return
+      if (hasText && !confirm(t('write.rewriteConfirm', { n: chapter.number }))) return
       handleChapterRun('write', chapter.id)
     }} title={book.mode === 'Interactive'
-      ? 'Write this chapter in the book chat from its outline; it is checked and the fixes are offered as suggestions'
-      : 'Write this chapter from its outline as Write Book does: pre-check, write, check and fixes'}>
-      {hasText ? '✍️ Rewrite' : '✍️ Write'}
+      ? t('write.chapterHintInteractive')
+      : t('write.chapterHintAutonomous')}>
+      {hasText ? `✍️ ${t('write.rewrite')}` : `✍️ ${t('write.write')}`}
     </button>
   )
 }
@@ -29,6 +31,7 @@ export function WriteChapterButton({ chapter, className = 'btn-sm' }: { chapter:
  */
 export function WriteSectionButton({ section, chapters }: { section: Section; chapters: Chapter[] }) {
   const { book, isRunning, handleSectionRun } = useBookContext()
+  const t = useT()
   if (!book || isRunning || section.isArchived) return null
   const own = chapters.filter(c => c.sectionId === section.id && !c.isArchived)
   const interactive = book.mode === 'Interactive'
@@ -36,9 +39,8 @@ export function WriteSectionButton({ section, chapters }: { section: Section; ch
   if (own.length < 2 || toWrite === 0) return null
   return (
     <button className="btn-sm" onClick={() => handleSectionRun('write', section.id)}
-      title={`Write the section's ${toWrite} unwritten chapter${toWrite === 1 ? '' : 's'} one after another, each checked before the next` +
-        (interactive ? ' — in the book chat' : ', as Write Book does')}>
-      ✍️ Write section
+      title={t(interactive ? 'write.sectionHintInteractive' : 'write.sectionHintAutonomous', { count: toWrite })}>
+      ✍️ {t('write.writeSection')}
     </button>
   )
 }

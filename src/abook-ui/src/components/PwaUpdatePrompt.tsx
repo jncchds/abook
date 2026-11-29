@@ -1,6 +1,8 @@
 import { useRegisterSW } from 'virtual:pwa-register/react'
+import { useT } from '../i18n'
 
 export default function PwaUpdatePrompt() {
+  const t = useT()
   const {
     needRefresh: [needRefresh, setNeedRefresh],
     updateServiceWorker,
@@ -10,9 +12,9 @@ export default function PwaUpdatePrompt() {
 
   return (
     <div className="pwa-update-prompt">
-      <span>New version available</span>
-      <button onClick={() => updateServiceWorker(true)}>Reload</button>
-      <button className="btn-ghost" onClick={() => setNeedRefresh(false)}>Dismiss</button>
+      <span>{t('app.newVersion')}</span>
+      <button onClick={() => updateServiceWorker(true)}>{t('common.reload')}</button>
+      <button className="btn-ghost" onClick={() => setNeedRefresh(false)}>{t('common.dismiss')}</button>
     </div>
   )
 }

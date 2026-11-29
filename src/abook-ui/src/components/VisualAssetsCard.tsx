@@ -1,15 +1,11 @@
 import { useCallback, useEffect, useState } from 'react'
 import type { VisualAsset, VisualAssetInput, VisualAssetKind } from '../api'
 import { createVisualAsset, deleteVisualAsset, getVisualAssets, updateVisualAsset } from '../api'
+import { useT } from '../i18n'
 
 const KINDS: VisualAssetKind[] = ['Outfit', 'Object', 'Location', 'Creature', 'Vehicle', 'Other']
-const KIND_LABELS: Record<VisualAssetKind, string> = {
-  Outfit: '👗 Outfits',
-  Object: '🗝 Objects',
-  Location: '🏠 Places',
-  Creature: '🐾 Creatures',
-  Vehicle: '🚂 Vehicles',
-  Other: '✦ Other',
+const KIND_ICONS: Record<VisualAssetKind, string> = {
+  Outfit: '👗', Object: '🗝', Location: '🏠', Creature: '🐾', Vehicle: '🚂', Other: '✦',
 }
 
 interface Props {
@@ -28,6 +24,8 @@ const EMPTY: Required<VisualAssetInput> = { name: '', kind: 'Object', descriptio
  * them looking the same from image to image.
  */
 export default function VisualAssetsCard({ bookId, editable, refreshKey, onChanged }: Props) {
+  const t = useT()
+  const kindLabel = (k: VisualAssetKind) => `${KIND_ICONS[k]} ${t(`assets.kind.${k}`)}`
   const [assets, setAssets] = useState<VisualAsset[]>([])
   const [editingId, setEditingId] = useState<number | 'new' | null>(null)
   const [form, setForm] = useState(EMPTY)
@@ -58,21 +56,21 @@ export default function VisualAssetsCard({ bookId, editable, refreshKey, onChang
       } else if (editingId !== null) {
         const r = await updateVisualAsset(bookId, editingId, form)
         const n = r.data.updatedIllustrations
-        setNotice(n > 0 ? `Updated ${n} prompt${n === 1 ? '' : 's'} that showed it — re-render them to see the change.` : '')
+        setNotice(n > 0 ? t('assets.updatedPrompts', { count: n }) : '')
       }
       setEditingId(null)
       load()
       onChanged()
     } catch (e: unknown) {
       const message = (e as { response?: { data?: { message?: string } } }).response?.data?.message
-      setError(message ?? 'Could not save the asset.')
+      setError(message ?? t('assets.saveFailed'))
     } finally {
       setSaving(false)
     }
   }
 
   const remove = async (asset: VisualAsset) => {
-    if (!confirm(`Remove "${asset.name}" from the registry? Prompts that already show it keep their wording.`)) return
+    if (!confirm(t('assets.removeConfirm', { name: asset.name }))) return
     await deleteVisualAsset(bookId, asset.id)
     load()
     onChanged()
@@ -80,23 +78,22 @@ export default function VisualAssetsCard({ bookId, editable, refreshKey, onChang
 
   const editor = (
     <div className="illustration-edit" style={{ marginTop: '0.5rem' }}>
-      <label>Name<input value={form.name} onChange={e => setForm(f => ({ ...f, name: e.target.value }))} /></label>
-      <label>Kind
+      <label>{t('characters.name')}<input value={form.name} onChange={e => setForm(f => ({ ...f, name: e.target.value }))} /></label>
+      <label>{t('assets.kindLabel')}
         <select value={form.kind} onChange={e => setForm(f => ({ ...f, kind: e.target.value as VisualAssetKind }))}>
-          {KINDS.map(k => <option key={k} value={k}>{KIND_LABELS[k]}</option>)}
+          {KINDS.map(k => <option key={k} value={k}>{kindLabel(k)}</option>)}
         </select>
       </label>
-      <label>Description
+      <label>{t('plotThreads.description')}
         <textarea rows={3} value={form.description} onChange={e => setForm(f => ({ ...f, description: e.target.value }))} />
         <span className="hint">
-          English prose of how it looks — shape, materials, colours, markings. Outfits start with “wearing”.
-          Every prompt that quotes the old wording is updated.
+          {t('assets.descriptionHint')}
         </span>
       </label>
       {error && <p className="hint" style={{ color: 'var(--danger, red)' }}>{error}</p>}
       <div className="illustration-edit-actions">
-        <button className="btn-sm" disabled={saving || !form.name.trim()} onClick={save}>{saving ? 'Saving…' : 'Save'}</button>
-        <button className="btn-sm btn-ghost" disabled={saving} onClick={() => setEditingId(null)}>Cancel</button>
+        <button className="btn-sm" disabled={saving || !form.name.trim()} onClick={save}>{saving ? t('common.saving') : t('common.save')}</button>
+        <button className="btn-sm btn-ghost" disabled={saving} onClick={() => setEditingId(null)}>{t('common.cancel')}</button>
       </div>
     </div>
   )
@@ -104,25 +101,23 @@ export default function VisualAssetsCard({ bookId, editable, refreshKey, onChang
   return (
     <section className="illustrations-section">
       <div className="illustrations-section-header">
-        <h3>3 · Recurring assets</h3>
+        <h3>3 · {t('assets.title')}</h3>
         {editable && editingId === null && (
           <div className="illustrations-section-actions">
-            <button className="btn-sm btn-ghost" onClick={() => startEdit(null)}>＋ Add</button>
+            <button className="btn-sm btn-ghost" onClick={() => startEdit(null)}>＋ {t('common.add')}</button>
           </div>
         )}
       </div>
       <p className="hint" style={{ marginBottom: '0.5rem' }}>
-        Outfits, props, places, creatures and vehicles that appear in more than one image. The illustrator registers
-        each the first time it is shown and repeats its description word for word in every later image, so it looks
-        the same each time. Each character’s usual outfit is written with their visual description.
+        {t('assets.intro')}
       </p>
       {editingId === 'new' && editor}
       {assets.length === 0 && editingId !== 'new' ? (
-        <p className="empty">None yet — they are registered as chapters are planned.</p>
+        <p className="empty">{t('assets.empty')}</p>
       ) : (
         KINDS.filter(k => assets.some(a => a.kind === k)).map(kind => (
           <div key={kind} className="visual-assets-group">
-            <h4>{KIND_LABELS[kind]}</h4>
+            <h4>{kindLabel(kind)}</h4>
             <ul className="visual-assets-list">
               {assets.filter(a => a.kind === kind).map(a => (
                 <li key={a.id}>
@@ -130,15 +125,15 @@ export default function VisualAssetsCard({ bookId, editable, refreshKey, onChang
                     <>
                       <div className="visual-asset-header">
                         <strong>{a.name}</strong>
-                        {a.firstChapterNumber && <span className="hint">from Chapter {a.firstChapterNumber}</span>}
+                        {a.firstChapterNumber && <span className="hint">{t('assets.fromChapter', { n: a.firstChapterNumber })}</span>}
                         {editable && editingId === null && (
                           <span className="visual-asset-actions">
-                            <button className="btn-sm btn-ghost" onClick={() => startEdit(a)} title="Edit">✎</button>
-                            <button className="btn-sm btn-ghost" onClick={() => remove(a)} title="Remove">🗑</button>
+                            <button className="btn-sm btn-ghost" onClick={() => startEdit(a)} title={t('common.edit')}>✎</button>
+                            <button className="btn-sm btn-ghost" onClick={() => remove(a)} title={t('common.remove')}>🗑</button>
                           </span>
                         )}
                       </div>
-                      <p className="visual-asset-description">{a.description || <em>No description.</em>}</p>
+                      <p className="visual-asset-description">{a.description || <em>{t('assets.noDescription')}</em>}</p>
                     </>
                   )}
                 </li>

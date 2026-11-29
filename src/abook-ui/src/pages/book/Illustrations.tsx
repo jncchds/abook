@@ -6,6 +6,7 @@ import type { Illustration, LlmConfig } from '../../api'
 import IllustrationFigure from '../../components/IllustrationFigure'
 import ArtDirectionCard from '../../components/ArtDirectionCard'
 import VisualAssetsCard from '../../components/VisualAssetsCard'
+import { Rich, useT } from '../../i18n'
 
 /**
  * Review and render the book's illustrations. Planning (LLM) happens during the workflow or from the
@@ -17,6 +18,7 @@ export default function Illustrations() {
     book, setBook, characters, illustrations, isRunning, canEdit, runStatus, workflowLog,
     refreshIllustrations, handlePlanIllustrations, handleRenderIllustrations,
   } = useBookContext()
+  const t = useT()
   const [config, setConfig] = useState<LlmConfig | null>(null)
 
   useEffect(() => {
@@ -41,7 +43,7 @@ export default function Illustrations() {
   const rendering = isRunning && runStatus?.role === 'Illustrator'
 
   const onRender = (ill: Illustration, reroll: boolean) => handleRenderIllustrations('Single', ill.id, reroll)
-  const characterName = (id: number | null) => characters.find(c => c.id === id)?.name ?? 'Character'
+  const characterName = (id: number | null) => characters.find(c => c.id === id)?.name ?? t('illustrations.character')
   const hasText = chapters.some(c => c.content?.trim())
   const canRender = !isRunning && imageConfigured
   const pendingPortraits = portraits.filter(p => p.status !== 'Rendered').length
@@ -52,7 +54,7 @@ export default function Illustrations() {
   }
 
   const replanChapter = (chapterId: number, scenes: Illustration[]) => {
-    if (scenes.some(i => !i.imageId) && !confirm('Re-plan this chapter\'s illustrations? Planned ones that were never rendered are replaced.')) return
+    if (scenes.some(i => !i.imageId) && !confirm(t('chapterMenu.replanConfirm'))) return
     handlePlanIllustrations('Chapter', chapterId)
   }
 
@@ -72,49 +74,46 @@ export default function Illustrations() {
 
   return (
     <div>
-      <div className="page-header"><h2>🎨 Illustrations</h2></div>
+      <div className="page-header"><h2>🎨 {t('bookNav.illustrations')}</h2></div>
 
       {!book.illustrationsEnabled && (
         <div className="card" style={{ marginBottom: '1rem' }}>
-          <p>Illustrations are off for this book, so the workflow doesn’t plan them. Turn them on to have each finished
-            chapter planned automatically, or plan them yourself below.</p>
-          <button className="btn-sm" style={{ marginTop: '0.5rem' }} onClick={enableForBook}>Enable illustrations for this book</button>
+          <p>{t('illustrations.off')}</p>
+          <button className="btn-sm" style={{ marginTop: '0.5rem' }} onClick={enableForBook}>{t('illustrations.enable')}</button>
         </div>
       )}
 
       {config && !imageConfigured && (
         <div className="card" style={{ marginBottom: '1rem', borderColor: 'var(--warning)' }}>
-          <p>No image endpoint is configured, so illustrations can be planned but not rendered.{' '}
-            <Link to={`/books/${bookId}/settings`}>Set one in the book’s LLM settings</Link>, or in the{' '}
-            <Link to="/settings">global settings</Link> / a <Link to="/presets">preset</Link>.</p>
+          <p><Rich k="illustrations.noEndpoint" tags={{ book: <Link to={`/books/${bookId}/settings`} />, global: <Link to="/settings" />, preset: <Link to="/presets" /> }} /></p>
         </div>
       )}
 
       {/* Whole book: the two runs, in the order they happen. */}
       <div className="card illustrations-steps">
         <div className="illustrations-step">
-          <span className="illustrations-step-label">1 · Plan <span className="hint">(LLM)</span></span>
+          <span className="illustrations-step-label">1 · {t('illustrations.plan')} <span className="hint">(LLM)</span></span>
           <button className="btn-secondary" disabled={isRunning || !hasText} onClick={() => handlePlanIllustrations('Missing')}
-            title="Chapters that have no illustrations yet, then the cover once every chapter is written">
-            🎨 Plan everything missing
+            title={t('illustrations.planMissingHint')}>
+            🎨 {t('illustrations.planMissing')}
           </button>
-          <span className="hint">Chapters without illustrations, then the cover once the book is written.</span>
+          <span className="hint">{t('illustrations.planMissingNote')}</span>
         </div>
         <div className="illustrations-step">
-          <span className="illustrations-step-label">2 · Render <span className="hint">(image model)</span></span>
+          <span className="illustrations-step-label">2 · {t('illustration.render')} <span className="hint">({t('illustrations.imageModel')})</span></span>
           <button disabled={!canRender || pending === 0} onClick={() => handleRenderIllustrations('All')}
-            title="Portraits, cover, then chapter scenes — everything not yet rendered">
-            ▶ Illustrate book ({pending})
+            title={t('illustrations.illustrateHint')}>
+            ▶ {t('bookNav.illustrateBook')} ({pending})
           </button>
           <span className="hint">
             {config?.unloadLlmBeforeRender && config.provider === 'Ollama'
-              ? 'The Ollama model is unloaded automatically first.'
-              : 'No LLM calls — unload the LLM first if it shares the GPU.'}
+              ? t('illustrations.ollamaUnloaded')
+              : t('illustrations.noLlmCalls')}
           </span>
         </div>
         <p className="hint illustrations-status">
-          {rendered} rendered · {pending} to render{failed > 0 ? ` · ${failed} failed` : ''}
-          {!allChaptersDone && ' · the book isn’t finished — you can render what is planned so far'}
+          {t('illustrations.counts', { rendered, pending })}{failed > 0 ? ` · ${t('illustrations.failedCount', { count: failed })}` : ''}
+          {!allChaptersDone && ` · ${t('illustrations.notFinished')}`}
         </p>
         {rendering && workflowLog.length > 0 && (
           <p className="hint illustrations-status"><span className="spinner" /> {workflowLog[workflowLog.length - 1]}</p>
@@ -133,24 +132,24 @@ export default function Illustrations() {
       {/* 2. Characters — settle each look before the scenes reuse it. */}
       <section className="illustrations-section">
         <div className="illustrations-section-header">
-          <h3>2 · Characters</h3>
+          <h3>2 · {t('bookNav.characters')}</h3>
           <div className="illustrations-section-actions">
             <button className="btn-sm btn-secondary" disabled={isRunning || characters.every(c => c.isArchived)}
               onClick={() => {
-                if (portraits.length > 0 && !confirm('Rewrite every character\'s visual description? Prompts that quote the old descriptions are updated to match.')) return
+                if (portraits.length > 0 && !confirm(t('illustrations.rewriteDescriptionsConfirm'))) return
                 handlePlanIllustrations('Characters')
               }}
-              title="LLM: write each character's visual description and portrait">
-              🎨 {portraits.length > 0 ? 'Rewrite descriptions' : 'Describe characters'}
+              title={t('illustrations.describeHint')}>
+              🎨 {portraits.length > 0 ? t('illustrations.rewriteDescriptions') : t('illustrations.describe')}
             </button>
             <button className="btn-sm" disabled={!canRender || pendingPortraits === 0} onClick={() => handleRenderIllustrations('Portraits')}
-              title="Render the portraits to check each look — re-roll any you don't like before illustrating the book">
-              ▶ Render portraits ({pendingPortraits})
+              title={t('illustrations.renderPortraitsHint')}>
+              ▶ {t('illustrations.renderPortraits')} ({pendingPortraits})
             </button>
           </div>
         </div>
         {portraits.length === 0 ? (
-          <p className="empty">No portraits yet — they are planned with the first chapter’s illustrations, or use Describe characters.</p>
+          <p className="empty">{t('illustrations.noPortraits')}</p>
         ) : (
           <>
             <div className="illustrations-grid">
@@ -162,8 +161,7 @@ export default function Illustrations() {
               ))}
             </div>
             <p className="hint" style={{ marginTop: '0.5rem' }}>
-              Each portrait’s seed is reused for every scene centred on that character. Re-roll (🎲) a portrait until the
-              look is right, then use “Re-render portrait &amp; scenes” on the <Link to={`/books/${bookId}/characters`}>Characters</Link> page.
+              <Rich k="illustrations.portraitSeedHint" tags={{ link: <Link to={`/books/${bookId}/characters`} /> }} />
             </p>
           </>
         )}
@@ -174,8 +172,8 @@ export default function Illustrations() {
 
       {/* 4. Chapters — in reading order. */}
       <section className="illustrations-section">
-        <div className="illustrations-section-header"><h3>4 · Chapters</h3></div>
-        {!hasText && <p className="empty">No chapter has been written yet.</p>}
+        <div className="illustrations-section-header"><h3>4 · {t('bookNav.chapters')}</h3></div>
+        {!hasText && <p className="empty">{t('illustrations.noChapterWritten')}</p>}
         {chapters.map(ch => {
           const scenes = illustrations
             .filter(i => i.kind === 'Scene' && i.chapterId === ch.id)
@@ -187,22 +185,22 @@ export default function Illustrations() {
               <div className="illustrations-section-header">
                 <h4>
                   <a href="#" onClick={e => { e.preventDefault(); navigate(`/books/${bookId}/chapters/${ch.id}`) }}>
-                    Chapter {ch.number}: {ch.title}
+                    {t('chapter.numbered', { n: ch.number })}: {ch.title}
                   </a>
                 </h4>
                 <div className="illustrations-section-actions">
                   <button className="btn-sm btn-secondary" disabled={isRunning || !ch.content?.trim()}
-                    onClick={() => replanChapter(ch.id, scenes)} title="LLM: plan this chapter's illustrations">
-                    🎨 {scenes.length > 0 ? 'Re-plan' : 'Plan'}
+                    onClick={() => replanChapter(ch.id, scenes)} title={t('illustrations.planChapterHint')}>
+                    🎨 {scenes.length > 0 ? t('illustrations.replan') : t('illustrations.plan')}
                   </button>
                   <button className="btn-sm" disabled={!canRender || pendingScenes === 0}
-                    onClick={() => handleRenderIllustrations('Chapter', ch.id)} title="Render this chapter's unrendered illustrations">
-                    ▶ Render ({pendingScenes})
+                    onClick={() => handleRenderIllustrations('Chapter', ch.id)} title={t('illustrations.renderChapterHint')}>
+                    ▶ {t('illustration.render')} ({pendingScenes})
                   </button>
                 </div>
               </div>
               {scenes.length === 0
-                ? <p className="empty">No illustrations planned.</p>
+                ? <p className="empty">{t('illustrations.nonePlanned')}</p>
                 : <div className="illustrations-grid">{scenes.map(s => figure(s))}</div>}
             </div>
           )
@@ -212,24 +210,24 @@ export default function Illustrations() {
       {/* 5. Cover — planned once the whole book is written. */}
       <section className="illustrations-section">
         <div className="illustrations-section-header">
-          <h3>5 · Cover</h3>
+          <h3>5 · {t('illustrations.cover')}</h3>
           <div className="illustrations-section-actions">
             <button className="btn-sm btn-secondary" disabled={isRunning || !hasText}
               onClick={() => {
-                if (cover && !confirm('Re-plan the cover? Its current image stays until it is re-rendered.')) return
+                if (cover && !confirm(t('illustrations.replanCoverConfirm'))) return
                 handlePlanIllustrations('Cover')
-              }} title="LLM: plan the cover">
-              🎨 {cover ? 'Re-plan cover' : 'Plan cover'}
+              }} title={t('illustrations.planCoverHint')}>
+              🎨 {cover ? t('illustrations.replanCover') : t('illustrations.planCover')}
             </button>
             <button className="btn-sm" disabled={!canRender || !cover || cover.status === 'Rendered'}
-              onClick={() => cover && handleRenderIllustrations('Single', cover.id)} title="Render the cover">
-              ▶ Render cover
+              onClick={() => cover && handleRenderIllustrations('Single', cover.id)} title={t('illustrations.renderCover')}>
+              ▶ {t('illustrations.renderCover')}
             </button>
           </div>
         </div>
         {cover
           ? <div style={{ maxWidth: 360 }}>{figure(cover)}</div>
-          : <p className="empty">{allChaptersDone ? 'No cover planned yet.' : 'The cover is planned once every chapter is written.'}</p>}
+          : <p className="empty">{allChaptersDone ? t('illustrations.noCover') : t('illustrations.coverLater')}</p>}
       </section>
     </div>
   )

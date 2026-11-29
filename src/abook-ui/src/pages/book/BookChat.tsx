@@ -12,35 +12,7 @@ import {
   lockStoryBible,
   type BookChatMessage, type BookChatState, type ChatProposal, type ChatConflict, type BookChatConflict,
 } from '../../api'
-
-const TYPE_LABELS: Record<string, string> = {
-  update_premise: 'Premise',
-  update_story_bible: 'Story Bible',
-  upsert_character: 'Character',
-  archive_character: 'Character',
-  upsert_plot_thread: 'Plot thread',
-  archive_plot_thread: 'Plot thread',
-  add_section: 'New section',
-  update_section_plan: 'Section plan',
-  move_section: 'Move section',
-  archive_section: 'Remove section',
-  add_chapter: 'New chapter',
-  update_chapter_outline: 'Outline',
-  archive_chapter: 'Remove chapter',
-  move_chapter: 'Move chapter',
-  write_chapter: 'Write',
-  write_section: 'Write section',
-  revise_chapter: 'Revise',
-  patch_chapter: 'Edit passage',
-  add_note: 'Note',
-  update_note: 'Note',
-  archive_note: 'Remove note',
-  set_part_requests: 'Setting',
-  check_outline: 'Outline check',
-  check_chapter: 'Continuity check',
-  summarize_chapter: 'Summary',
-  break_down_section: 'Breakdown',
-}
+import { Rich, enumLabel, useT } from '../../i18n'
 
 /** Long actions run the Writer or the Editor: there is no preview to diff, only what they were asked. */
 const LONG_ACTIONS = new Set(['write_chapter', 'revise_chapter'])
@@ -51,7 +23,8 @@ const STEP_ACTIONS = new Set(['check_outline', 'check_chapter', 'summarize_chapt
 /** Writing a section only queues its chapters' writes (each undone on its own card); it previews the chapters it writes. */
 const SECTION_WRITE = 'write_section'
 
-const LOAD_ERROR = 'Could not load the chat:'
+/** Marks a load error, so a later successful load clears it (and only it). */
+const LOAD_ERROR = '\u2063'
 
 function errorText(err: unknown) {
   return axios.isAxiosError(err) ? (err.response?.data?.message ?? err.message) : String(err)
@@ -90,45 +63,48 @@ function ProposalCard({ p, bookId, busy, locked, onApply, onReject, onUndo, sele
   /** Set when the card can be ticked for "Apply selected". */
   selected?: boolean; onToggle?: () => void
 }) {
+  const t = useT()
   const [open, setOpen] = useState(false)
   const instructions = LONG_ACTIONS.has(p.type) || p.type === SECTION_WRITE ? payloadInstructions(p) : null
   const hasDiff = !LONG_ACTIONS.has(p.type) && (p.previewBefore !== '' || p.previewAfter !== '')
   const link = p.status === 'Applied' ? targetLink(bookId, p.target) : null
   const actionable = p.status === 'Pending' || p.status === 'Failed'
   const step = STEP_ACTIONS.has(p.type)
-  const status = step ? ({ Applying: 'Running', Applied: 'Done' } as Record<string, string>)[p.status] ?? p.status : p.status
+  const status = step && (p.status === 'Applying' || p.status === 'Applied')
+    ? t(p.status === 'Applying' ? 'chat.stepRunning' : 'chat.stepDone')
+    : enumLabel(t, 'proposalStatus', p.status)
   return (
     <div className={`proposal-card proposal-${p.status.toLowerCase()}${selected ? ' proposal-selected' : ''}`}>
       <div className="proposal-head">
         {onToggle && actionable ? (
           <label className="proposal-pick">
             <input type="checkbox" checked={!!selected} disabled={busy} onChange={onToggle} />
-            <span className="proposal-type">{TYPE_LABELS[p.type] ?? p.type}</span>
+            <span className="proposal-type">{enumLabel(t, 'proposalType', p.type)}</span>
           </label>
-        ) : <span className="proposal-type">{TYPE_LABELS[p.type] ?? p.type}</span>}
+        ) : <span className="proposal-type">{enumLabel(t, 'proposalType', p.type)}</span>}
         <span className="proposal-status">{p.status === 'Applying' ? <><span className="spinner" /> {status}</> : status}</span>
       </div>
       <div className="proposal-label">{p.label}</div>
       {instructions && <div className="proposal-instructions">{instructions}</div>}
       {(p.type === 'write_chapter' || p.type === SECTION_WRITE) && !locked && actionable && (
-        <div className="proposal-hint">Applying this locks the premise and Story Bible.</div>
+        <div className="proposal-hint">{t('chat.locksHint')}</div>
       )}
       {hasDiff && (
         <button type="button" className="btn-link proposal-toggle" onClick={() => setOpen(v => !v)}>
-          {open ? 'Hide changes' : 'Show changes'}
+          {open ? t('chat.hideChanges') : t('chat.showChanges')}
         </button>
       )}
       {open && hasDiff && <ChangeDiff before={p.previewBefore} after={p.previewAfter} />}
       {p.resultNote && <div className="proposal-note">{p.resultNote}</div>}
       <div className="proposal-actions">
-        {actionable && <button className="btn-sm" disabled={busy} onClick={() => onApply([p.id])}>{step ? '▶ Run' : 'Apply'}</button>}
-        {actionable && <button className="btn-sm btn-ghost" disabled={busy} onClick={() => onReject([p.id])}>{step ? 'Dismiss' : 'Reject'}</button>}
-        {p.status === 'Queued' && <button className="btn-sm btn-ghost" disabled={busy} onClick={() => onApply([p.id])}>▶ Start now</button>}
-        {p.status === 'Queued' && <button className="btn-sm btn-ghost" disabled={busy} onClick={() => onReject([p.id])}>Cancel</button>}
+        {actionable && <button className="btn-sm" disabled={busy} onClick={() => onApply([p.id])}>{step ? `▶ ${t('chat.run')}` : t('common.apply')}</button>}
+        {actionable && <button className="btn-sm btn-ghost" disabled={busy} onClick={() => onReject([p.id])}>{step ? t('common.dismiss') : t('chat.reject')}</button>}
+        {p.status === 'Queued' && <button className="btn-sm btn-ghost" disabled={busy} onClick={() => onApply([p.id])}>▶ {t('chat.startNow')}</button>}
+        {p.status === 'Queued' && <button className="btn-sm btn-ghost" disabled={busy} onClick={() => onReject([p.id])}>{t('common.cancel')}</button>}
         {p.status === 'Applied' && (step
-          ? <button className="btn-sm btn-ghost" disabled={busy} onClick={() => onApply([p.id])}>↻ Run again</button>
-          : p.type !== SECTION_WRITE && <button className="btn-sm btn-ghost" disabled={busy} onClick={() => onUndo(p.id)}>↩ Undo</button>)}
-        {link && <Link className="proposal-open" to={link}>Open ↗</Link>}
+          ? <button className="btn-sm btn-ghost" disabled={busy} onClick={() => onApply([p.id])}>↻ {t('chat.runAgain')}</button>
+          : p.type !== SECTION_WRITE && <button className="btn-sm btn-ghost" disabled={busy} onClick={() => onUndo(p.id)}>↩ {t('common.undo')}</button>)}
+        {link && <Link className="proposal-open" to={link}>{t('common.open')} ↗</Link>}
       </div>
     </div>
   )
@@ -136,6 +112,7 @@ function ProposalCard({ p, bookId, busy, locked, onApply, onReject, onUndo, sele
 
 /** "Anything else?": the reply's suggestions and the note go back to the LLM, which answers with a corrected list. */
 function ReviseBox({ busy, onRevise }: { busy: boolean; onRevise: (note: string) => Promise<boolean> }) {
+  const t = useT()
   const [note, setNote] = useState('')
   const submit = async () => {
     if (busy) return
@@ -143,10 +120,10 @@ function ReviseBox({ busy, onRevise }: { busy: boolean; onRevise: (note: string)
   }
   return (
     <form className="proposal-revise" onSubmit={e => { e.preventDefault(); void submit() }}>
-      <textarea rows={2} value={note} disabled={busy} placeholder="Anything else? Say what to change — you get a revised list of these suggestions."
+      <textarea rows={2} value={note} disabled={busy} placeholder={t('chat.revisePlaceholder')}
         onChange={e => setNote(e.target.value)}
         onKeyDown={e => { if (e.key === 'Enter' && (e.ctrlKey || e.metaKey)) { e.preventDefault(); void submit() } }} />
-      <button type="submit" className="btn-sm btn-ghost" disabled={busy}>↻ Revise suggestions</button>
+      <button type="submit" className="btn-sm btn-ghost" disabled={busy}>↻ {t('chat.revise')}</button>
     </form>
   )
 }
@@ -156,6 +133,7 @@ function Proposals({ message, onRevise, ...rest }: {
   onApply: (ids: number[]) => void; onReject: (ids: number[]) => void; onUndo: (id: number) => void
   onRevise: (messageId: number, note: string) => Promise<boolean>
 }) {
+  const t = useT()
   const proposals = message.proposals
   const revisable = proposals.some(p => p.status === 'Pending' || p.status === 'Failed' || p.status === 'Queued')
   const pending = proposals.filter(p => p.status === 'Pending' || p.status === 'Failed')
@@ -185,9 +163,9 @@ function Proposals({ message, onRevise, ...rest }: {
         return (
           <div key={g} className="proposal-option">
             <div className="proposal-option-head">
-              <span>Option {g}</span>
+              <span>{t('chat.option', { g })}</span>
               {open.length > 0 && (
-                <button className="btn-sm" disabled={rest.busy} onClick={() => rest.onApply(open.map(p => p.id))}>Choose option {g}</button>
+                <button className="btn-sm" disabled={rest.busy} onClick={() => rest.onApply(open.map(p => p.id))}>{t('chat.chooseOption', { g })}</button>
               )}
             </div>
             {render(inGroup)}
@@ -198,15 +176,15 @@ function Proposals({ message, onRevise, ...rest }: {
         <div className="proposal-bulk">
           {selected.length > 0 ? (
             <>
-              <button className="btn-sm" disabled={rest.busy} onClick={() => applyIds(selected)}>Apply selected ({selected.length})</button>
-              <button className="btn-sm btn-ghost" disabled={rest.busy} onClick={() => rejectIds(selected)}>Reject selected</button>
-              <button className="btn-sm btn-ghost" disabled={rest.busy} onClick={() => setTicked(new Set())}>Clear</button>
+              <button className="btn-sm" disabled={rest.busy} onClick={() => applyIds(selected)}>{t('chat.applySelected', { count: selected.length })}</button>
+              <button className="btn-sm btn-ghost" disabled={rest.busy} onClick={() => rejectIds(selected)}>{t('chat.rejectSelected')}</button>
+              <button className="btn-sm btn-ghost" disabled={rest.busy} onClick={() => setTicked(new Set())}>{t('library.clear')}</button>
             </>
           ) : (
             <>
-              <button className="btn-sm" disabled={rest.busy} onClick={() => applyIds(plain.map(p => p.id))}>Apply all ({plain.length})</button>
-              <button className="btn-sm btn-ghost" disabled={rest.busy} onClick={() => rejectIds(pending.map(p => p.id))}>Reject all</button>
-              <span className="proposal-bulk-hint">or tick the ones you want</span>
+              <button className="btn-sm" disabled={rest.busy} onClick={() => applyIds(plain.map(p => p.id))}>{t('chat.applyAll', { count: plain.length })}</button>
+              <button className="btn-sm btn-ghost" disabled={rest.busy} onClick={() => rejectIds(pending.map(p => p.id))}>{t('chat.rejectAll')}</button>
+              <span className="proposal-bulk-hint">{t('chat.tickHint')}</span>
             </>
           )}
         </div>
@@ -229,16 +207,17 @@ function segmentByHidden(messages: BookChatMessage[]): { hidden: boolean; items:
 }
 
 function Conflicts({ json }: { json: string }) {
+  const t = useT()
   const conflicts = useMemo(() => { try { return JSON.parse(json) as ChatConflict[] } catch { return [] } }, [json])
   if (conflicts.length === 0) return null
   return (
     <div className="chat-conflicts" role="note">
-      <div className="chat-conflicts-title">⚠ Conflicts with the book</div>
+      <div className="chat-conflicts-title">⚠ {t('chat.conflicts')}</div>
       <ul>
         {conflicts.map((c, i) => (
           <li key={i}>
             {c.description}
-            {(c.canon || c.chapter) && <span className="chat-conflict-canon"> — {c.chapter ? `Ch. ${c.chapter}: ` : ''}{c.canon}</span>}
+            {(c.canon || c.chapter) && <span className="chat-conflict-canon"> — {c.chapter ? `${t('chapter.short', { n: c.chapter })}: ` : ''}{c.canon}</span>}
           </li>
         ))}
       </ul>
@@ -255,6 +234,7 @@ export default function BookChat() {
   const { book, bookChatStream, bookChatVersion, hubConnected, isRunning, runStatus, handleStop, refreshBook } = useBookContext()
   const bookId = book?.id ?? 0
   const userId = useAuth().user?.id
+  const t = useT()
   const [chat, setChat] = useState<BookChatState | null>(() => readChatCache(userId, bookId))
   const [older, setOlder] = useState<BookChatMessage[]>([])
   const [text, setText] = useState('')
@@ -290,13 +270,13 @@ export default function BookChat() {
       if (axios.isAxiosError(err) && (err.response?.status === 403 || err.response?.status === 404)) {
         removeChatCache(userId, bookId)
         setChat(null)
-        setError(`${LOAD_ERROR} ${errorText(err)}`)
+        setError(`${LOAD_ERROR}${t('chat.loadFailed', { message: errorText(err) })}`)
         return
       }
       setLoadFailures(n => n + 1)
-      setError(`${LOAD_ERROR} ${errorText(err)} — retrying…`)
+      setError(`${LOAD_ERROR}${t('chat.loadFailedRetrying', { message: errorText(err) })}`)
     }
-  }, [userId, bookId])
+  }, [userId, bookId, t])
 
   // load awaits the server before it sets any state.
   // eslint-disable-next-line react-hooks/set-state-in-effect
@@ -306,16 +286,16 @@ export default function BookChat() {
   useEffect(() => { void load() }, [load, isRunning])
   useEffect(() => {
     if (loadFailures === 0) return
-    const t = setTimeout(() => { void load() }, Math.min(60_000, 5000 * 2 ** (loadFailures - 1)))
-    return () => clearTimeout(t)
+    const timer = setTimeout(() => { void load() }, Math.min(60_000, 5000 * 2 ** (loadFailures - 1)))
+    return () => clearTimeout(timer)
   }, [load, loadFailures])
   // Live events normally keep the chat current; this re-read is the safety net — every 15 s while the live
   // connection is down, every minute while it is up — and at once when the tab is shown again.
   useEffect(() => {
-    const t = setInterval(() => { if (document.visibilityState === 'visible') void load() }, hubConnected ? 60_000 : 15_000)
+    const timer = setInterval(() => { if (document.visibilityState === 'visible') void load() }, hubConnected ? 60_000 : 15_000)
     const onVisible = () => { if (document.visibilityState === 'visible') void load() }
     document.addEventListener('visibilitychange', onVisible)
-    return () => { clearInterval(t); document.removeEventListener('visibilitychange', onVisible) }
+    return () => { clearInterval(timer); document.removeEventListener('visibilitychange', onVisible) }
   }, [load, hubConnected])
   // Back online or back to the tab (timers sleep with the device): retry a failed load at once.
   useEffect(() => {
@@ -408,7 +388,7 @@ export default function BookChat() {
     } catch (err) {
       setPendingAuthor(null)
       setText(prev => prev || message)
-      setError(`Could not send: ${errorText(err)}`)
+      setError(t('chat.sendFailed', { message: errorText(err) }))
     } finally {
       setSending(false)
     }
@@ -419,7 +399,7 @@ export default function BookChat() {
     if (busy) return false
     setSending(true)
     setError(null)
-    setPendingAuthor({ text: `↻ ${note || 'Revise these suggestions'}`, afterId: lastId })
+    setPendingAuthor({ text: `↻ ${note || t('chat.reviseDefault')}`, afterId: lastId })
     stickToBottom.current = true
     try {
       await reviseBookChat(bookId, messageId, note)
@@ -427,7 +407,7 @@ export default function BookChat() {
       return true
     } catch (err) {
       setPendingAuthor(null)
-      setError(`Could not revise: ${errorText(err)}`)
+      setError(t('chat.reviseFailed', { message: errorText(err) }))
       return false
     } finally {
       setSending(false)
@@ -440,10 +420,10 @@ export default function BookChat() {
       await applyProposals(bookId, ids)
     } catch (err) {
       const stale = staleConflict(err)
-      if (!stale) { setError(`Could not apply: ${errorText(err)}`); return }
+      if (!stale) { setError(t('chat.applyFailed', { message: errorText(err) })); return }
       const names = (stale.stale ?? []).map(s => `• ${s.label}`).join('\n')
-      if (!confirm(`${stale.message}\n\n${names}\n\nApply anyway?`)) return
-      try { await applyProposals(bookId, ids, true) } catch (e) { setError(`Could not apply: ${errorText(e)}`); return }
+      if (!confirm(`${stale.message}\n\n${names}\n\n${t('chat.applyAnyway')}`)) return
+      try { await applyProposals(bookId, ids, true) } catch (e) { setError(t('chat.applyFailed', { message: errorText(e) })); return }
     }
     stickToBottom.current = true
     await load()
@@ -455,15 +435,15 @@ export default function BookChat() {
       await undoProposal(bookId, id)
     } catch (err) {
       const stale = staleConflict(err)
-      if (!stale) { setError(`Could not undo: ${errorText(err)}`); return }
-      if (!confirm(`${stale.message}\n\nUndo anyway?`)) return
-      try { await undoProposal(bookId, id, true) } catch (e) { setError(`Could not undo: ${errorText(e)}`); return }
+      if (!stale) { setError(t('chat.undoFailed', { message: errorText(err) })); return }
+      if (!confirm(`${stale.message}\n\n${t('chat.undoAnyway')}`)) return
+      try { await undoProposal(bookId, id, true) } catch (e) { setError(t('chat.undoFailed', { message: errorText(e) })); return }
     }
     await load()
   }
 
   const lock = async () => {
-    if (!confirm('Lock the premise and Story Bible and start writing? From then on the chat cannot change them — only you can unlock them again, in Book Settings.')) return
+    if (!confirm(t('chat.lockConfirm'))) return
     await run(() => lockStoryBible(bookId))
     await refreshBook()
   }
@@ -472,8 +452,8 @@ export default function BookChat() {
   if (book.mode !== 'Interactive') {
     return (
       <div className="studio-empty">
-        <p>The book chat is for Interactive books. This book is written by the automatic pipeline.</p>
-        <p>Switch its mode in <Link to={`/books/${bookId}/settings`}>Book Settings</Link> to write it in the chat.</p>
+        <p>{t('chat.notInteractive')}</p>
+        <p><Rich k="chat.switchMode" tags={{ link: <Link to={`/books/${bookId}/settings`} /> }} /></p>
       </div>
     )
   }
@@ -485,35 +465,34 @@ export default function BookChat() {
       <header className="studio-header">
         <div className="studio-title">
           <span className="studio-book">{book.title}</span>
-          <span className={`studio-stage${locked ? ' locked' : ''}`}>{locked ? '🔒 Writing' : '🌱 Foundation'}</span>
-          {!hubConnected && <span className="studio-offline" title="Live updates are reconnecting; the chat is re-read every 15 seconds meanwhile.">⚠ Reconnecting…</span>}
+          <span className={`studio-stage${locked ? ' locked' : ''}`}>{locked ? `🔒 ${t('chat.stageWriting')}` : `🌱 ${t('chat.stageFoundation')}`}</span>
+          {!hubConnected && <span className="studio-offline" title={t('chat.reconnectingHint')}>⚠ {t('chat.reconnecting')}</span>}
         </div>
         {!locked && (
-          <button className="btn-sm" disabled={busy} onClick={() => void lock()} title="Lock the premise and Story Bible">
-            Lock bible &amp; start writing
+          <button className="btn-sm" disabled={busy} onClick={() => void lock()} title={t('chat.lockHint')}>
+            {t('chat.lock')}
           </button>
         )}
       </header>
 
       <div className="studio-messages" ref={scrollRef} onScroll={onScroll}>
-        {chat?.hasMore && <button className="btn-sm btn-ghost studio-older" onClick={() => void loadOlder()}>Load earlier messages</button>}
+        {chat?.hasMore && <button className="btn-sm btn-ghost studio-older" onClick={() => void loadOlder()}>{t('chat.loadOlder')}</button>}
         {chat && !chat.hasMore && messages.every(m => m.role === 'Event') && !busy && !showPendingAuthor && (
           <div className="studio-empty">
-            <p>Before you start, check the <Link to={`/books/${bookId}/overview`}>premise</Link> (Overview) and
-              the LLM preset (<Link to={`/books/${bookId}/settings`}>Book Settings</Link>).</p>
-            <p>When you press Start, the LLM reads your premise, proposes a Story Bible and asks what it needs to know.</p>
-            <button onClick={() => void run(() => kickoffBookChat(bookId))}>Start the book chat</button>
+            <p><Rich k="chat.beforeStart" tags={{ premise: <Link to={`/books/${bookId}/overview`} />, settings: <Link to={`/books/${bookId}/settings`} /> }} /></p>
+            <p>{t('chat.startHint')}</p>
+            <button onClick={() => void run(() => kickoffBookChat(bookId))}>{t('chat.start')}</button>
           </div>
         )}
         {segmentByHidden(messages).map(seg => seg.hidden ? (
           // Rewound: kept for the record, read-only, never sent to the LLM again.
           <details key={`rewound-${seg.items[0].id}`} className="chat-rewound">
-            <summary>⏪ {seg.items.length} message{seg.items.length === 1 ? '' : 's'} rewound — no longer part of the chat</summary>
+            <summary>⏪ {t('chat.rewound', { count: seg.items.length })}</summary>
             {seg.items.map(m => (
               <div key={m.id} className={m.role === 'Author' ? 'chat-msg from-author' : m.role === 'Event' ? 'chat-event' : 'chat-msg from-llm'}>
                 {m.origin && <div className="message-origin">✈️ {m.origin}</div>}
                 <ReactMarkdown>{m.content}</ReactMarkdown>
-                {m.proposals.length > 0 && <p className="hint">{m.proposals.length} suggestion(s), not applied after the rewind</p>}
+                {m.proposals.length > 0 && <p className="hint">{t('chat.rewoundSuggestions', { count: m.proposals.length })}</p>}
               </div>
             ))}
           </details>
@@ -522,11 +501,11 @@ export default function BookChat() {
         ) : m.role === 'Author' ? (
           <div key={m.id} className="chat-msg from-author">
             {m.origin && <div className="message-origin">✈️ {m.origin}</div>}
-            {m.revisesMessageId && <div className="message-origin">↻ Revise the suggestions above</div>}
+            {m.revisesMessageId && <div className="message-origin">↻ {t('chat.revisesAbove')}</div>}
             <p>{m.content}</p>
             {m.status === 'Failed' && (
               <div className="chat-msg-failed">
-                No reply. <button className="btn-link" disabled={busy} onClick={() => void run(() => retryBookChat(bookId, m.id))}>Retry</button>
+                {t('chat.noReply')} <button className="btn-link" disabled={busy} onClick={() => void run(() => retryBookChat(bookId, m.id))}>{t('common.retry')}</button>
               </div>
             )}
           </div>
@@ -547,13 +526,13 @@ export default function BookChat() {
             {replyText
               ? <>
                   <ReactMarkdown>{replyText}</ReactMarkdown>
-                  {draftingChanges && <p className="chat-typing"><span className="spinner" /> Preparing changes…</p>}
+                  {draftingChanges && <p className="chat-typing"><span className="spinner" /> {t('chat.preparing')}</p>}
                 </>
-              : <p className="chat-typing"><span className="spinner" /> Working…</p>}
+              : <p className="chat-typing"><span className="spinner" /> {t('chat.working')}</p>}
           </div>
         )}
         {isRunning && !chatRunning && (
-          <p className="chat-typing studio-running"><span className="spinner" /> {runStatus?.role === 'Writer' ? 'Writing the chapter…' : runStatus?.role === 'Editor' ? 'Revising the chapter…' : runStatus?.role === 'ContinuityChecker' ? 'Checking the chapter…' : runStatus?.role === 'ChapterSummarizer' ? 'Summarizing the chapter…' : 'Working…'}</p>
+          <p className="chat-typing studio-running"><span className="spinner" /> {runStatus?.role === 'Writer' ? t('chat.writing') : runStatus?.role === 'Editor' ? t('chat.revising') : runStatus?.role === 'ContinuityChecker' ? t('chat.checking') : runStatus?.role === 'ChapterSummarizer' ? t('chat.summarizing') : t('chat.working')}</p>
         )}
       </div>
 
@@ -565,12 +544,12 @@ export default function BookChat() {
             value={text}
             onChange={e => setText(e.target.value)}
             onKeyDown={e => { if (e.key === 'Enter' && (e.ctrlKey || e.metaKey)) { e.preventDefault(); void send() } }}
-            placeholder={locked ? 'Add a character, a chapter, a change…' : 'Discuss the premise and Story Bible, or add characters…'}
-            aria-label="Message to your co-author"
+            placeholder={locked ? t('chat.placeholderWriting') : t('chat.placeholderFoundation')}
+            aria-label={t('chat.inputLabel')}
           />
           {isRunning
-            ? <button type="button" className="btn-stop" onClick={() => void handleStop()}>Stop</button>
-            : <button type="submit" disabled={busy || !text.trim()}>Send</button>}
+            ? <button type="button" className="btn-stop" onClick={() => void handleStop()}>{t('common.stop')}</button>
+            : <button type="submit" disabled={busy || !text.trim()}>{t('chat.send')}</button>}
         </div>
       </form>
     </div>

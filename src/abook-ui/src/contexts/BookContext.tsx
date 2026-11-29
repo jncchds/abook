@@ -1,6 +1,7 @@
 import { createContext, useContext, useEffect, useRef, useState, useCallback, type ReactNode } from 'react'
 import { useNavigate } from 'react-router-dom'
 import axios from 'axios'
+import { formatDateTime, formatTime, useT } from '../i18n'
 import type { Book, AgentMessage, AgentRunStatus, StoryBible, CharacterCard, PlotThread, Illustration, IllustrationPlanScope, RenderScope, Clarification } from '../api'
 import {
   getBook, getMessages, postAnswer, getAgentStatus,
@@ -152,6 +153,10 @@ export function useBookContext() {
 
 export function BookContextProvider({ bookId, children }: { bookId: number; children: ReactNode }) {
   const navigate = useNavigate()
+  // Callbacks and hub handlers below are long-lived: they read the current language through the ref.
+  const t = useT()
+  const tRef = useRef(t)
+  useEffect(() => { tRef.current = t }, [t])
 
   const [book, setBook] = useState<Book | null>(null)
   const [messages, setMessages] = useState<AgentMessage[]>([])
@@ -239,7 +244,7 @@ export function BookContextProvider({ bookId, children }: { bookId: number; chil
       setWorkflowSteps(r.data.filter(rec => rec.stepLabel).map(rec => ({
         id: rec.id,
         step: rec.stepLabel!,
-        time: new Date(rec.createdAt).toLocaleString(),
+        time: formatDateTime(rec.createdAt),
         endpoint: rec.endpoint,
         modelName: rec.modelName,
       })))
@@ -249,7 +254,7 @@ export function BookContextProvider({ bookId, children }: { bookId: number; chil
         role: rec.agentRole,
         prompt: rec.promptTokens,
         completion: rec.completionTokens,
-        time: new Date(rec.createdAt).toLocaleString(),
+        time: formatDateTime(rec.createdAt),
         endpoint: rec.endpoint,
         modelName: rec.modelName,
         failed: rec.failed ?? false,
@@ -381,7 +386,7 @@ export function BookContextProvider({ bookId, children }: { bookId: number; chil
       setMessages(prev => [...prev, m])
       const where = `/books/${bookId}/chat`
       navigate(where)
-      notifyRef.current('ABook — Input needed', {
+      notifyRef.current(tRef.current('notify.inputNeeded'), {
         body: m.content,
         tag: `question-${bookId}`,
         onClick: () => navigate(where),
@@ -403,8 +408,8 @@ export function BookContextProvider({ bookId, children }: { bookId: number; chil
             const open = (list ?? []).filter(c => c.isOpen)
             if (open.length === 0) return
             navigate(`/books/${bookId}/clarifications`)
-            notifyRef.current('ABook — Input needed', {
-              body: `The planner has ${open.length} question${open.length === 1 ? '' : 's'} for you.`,
+            notifyRef.current(tRef.current('notify.inputNeeded'), {
+              body: tRef.current('notify.plannerQuestions', { count: open.length }),
               tag: `clarifications-${bookId}`,
               onClick: () => navigate(`/books/${bookId}/clarifications`),
             })
@@ -473,9 +478,9 @@ export function BookContextProvider({ bookId, children }: { bookId: number; chil
     })
     setOnWorkflowProgress((_bId, step, isComplete) => {
       setWorkflowLog(prev => [...prev, step])
-      setWorkflowSteps(prev => [...prev, { id: Date.now(), step, time: new Date().toLocaleTimeString() }])
+      setWorkflowSteps(prev => [...prev, { id: Date.now(), step, time: formatTime(new Date()) }])
       if (isComplete) {
-        notifyRef.current('ABook — Workflow complete', {
+        notifyRef.current(tRef.current('notify.workflowComplete'), {
           body: step,
           tag: `complete-${bookId}`,
           onClick: () => navigate(`/books/${bookId}/chat`),
@@ -512,14 +517,14 @@ export function BookContextProvider({ bookId, children }: { bookId: number; chil
       refreshTokenStats().catch(() => {
         setTokenStats(prev => [...prev, {
           id: Date.now(), chapterId: cId, role, prompt, completion,
-          time: new Date().toLocaleTimeString()
+          time: formatTime(new Date())
         }])
       })
     })
     setOnAgentError((_bId, _role, errorMessage) => {
       refreshMessages()
       navigate(`/books/${bookId}/chat`)
-      notifyRef.current('ABook — Agent error', {
+      notifyRef.current(tRef.current('notify.agentError'), {
         body: errorMessage,
         tag: `error-${bookId}`,
         onClick: () => navigate(`/books/${bookId}/chat`),
@@ -586,7 +591,7 @@ export function BookContextProvider({ bookId, children }: { bookId: number; chil
       setRunStatus({ role: initialRole, state: 'Running' })
     } catch (err: unknown) {
       const msg = err as { response?: { status?: number } }
-      if (msg?.response?.status === 409) alert('An agent is already running for this book.')
+      if (msg?.response?.status === 409) alert(tRef.current('run.alreadyRunning'))
     }
   }, [isRunning])
 
@@ -621,10 +626,9 @@ export function BookContextProvider({ bookId, children }: { bookId: number; chil
       .filter(c => !c.isArchived && c.number < firstNumber && !c.content?.trim())
       .sort((a, b) => a.number - b.number)
     if (skipped.length === 0) return true
-    const list = skipped.length === 1
-      ? `Chapter ${skipped[0].number} is`
-      : `Chapters ${skipped.slice(0, -1).map(c => c.number).join(', ')} and ${skipped[skipped.length - 1].number} are`
-    return confirm(`${list} not written yet. Write Chapter ${firstNumber} first anyway?`)
+    return confirm(skipped.length === 1
+      ? tRef.current('run.skipOne', { n: skipped[0].number, first: firstNumber })
+      : tRef.current('run.skipMany', { list: skipped.slice(0, -1).map(c => c.number).join(', '), last: skipped[skipped.length - 1].number, first: firstNumber }))
   }, [])
 
   // One button per run for both modes: the server runs it in the book chat (Interactive) or with the pipeline's agents.
@@ -676,10 +680,10 @@ export function BookContextProvider({ bookId, children }: { bookId: number; chil
   }
 
   const handleClearPhase = async (phase: string, clearLocal: () => void) => {
-    const labels: Record<string, string> = { clarifications: 'Clarifications', storybible: 'Story Bible', characters: 'Characters', plotthreads: 'Plot Threads', chapters: 'Chapter Outlines' }
+    const labels: Record<string, string> = { storybible: t('bookNav.storyBible'), characters: t('bookNav.characters'), plotthreads: t('bookNav.plotThreads'), chapters: t('phase.chapterOutlines') }
     const prompt = phase === 'clarifications'
-      ? 'Archive all clarifications and reopen the round? The next planning run will ask its questions again.'
-      : `Clear all ${labels[phase] ?? phase} data? This cannot be undone.`
+      ? t('phase.archiveClarificationsConfirm')
+      : t('phase.clearConfirm', { phase: labels[phase] ?? phase })
     if (!confirm(prompt)) return
     await clearPlanningPhase(bookId, phase)
     clearLocal()
@@ -703,7 +707,7 @@ export function BookContextProvider({ bookId, children }: { bookId: number; chil
     } catch (err) {
       // Keep the question and the typed text so the author can retry.
       const message = axios.isAxiosError(err) ? (err.response?.data?.message ?? err.message) : String(err)
-      setAnswerError(`Could not send the answer: ${message}`)
+      setAnswerError(t('run.answerFailed', { message }))
     } finally {
       setSubmittingAnswer(false)
     }
@@ -715,13 +719,13 @@ export function BookContextProvider({ bookId, children }: { bookId: number; chil
   }
 
   const clearMessagesForBook = async () => {
-    if (!confirm('Clear all agent messages for this book?')) return
+    if (!confirm(t('messages.clearConfirm'))) return
     await clearMessages(bookId)
     setMessages([])
   }
 
   const clearTokenUsageForBook = async () => {
-    if (!confirm('Clear all token usage stats for this book?')) return
+    if (!confirm(t('tokens.clearConfirm'))) return
     await clearTokenUsage(bookId)
     setTokenStats([])
     setWorkflowSteps([])

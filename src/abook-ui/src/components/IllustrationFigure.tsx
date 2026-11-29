@@ -2,6 +2,7 @@ import { useState } from 'react'
 import type { CharacterCard, Illustration, IllustrationOrientation } from '../api'
 import { bookImagePath, deleteIllustration, updateIllustration } from '../api'
 import { useAuthedImage } from '../hooks/useAuthedImage'
+import { useT } from '../i18n'
 
 interface Props {
   bookId: number
@@ -20,11 +21,7 @@ interface Props {
   compact?: boolean
 }
 
-const STATUS_LABEL: Record<string, string> = {
-  Planned: 'Not rendered',
-  Rendered: 'Rendered',
-  Failed: 'Failed',
-}
+const STATUSES = ['Planned', 'Rendered', 'Failed'] as const
 
 /**
  * One illustration: the rendered image, or — before rendering — a card showing the planned prompt.
@@ -34,6 +31,7 @@ export default function IllustrationFigure({
   bookId, illustration: ill, editable = false, canRender = false, characters = [], paragraphCount,
   imagePath, onRender, onChanged, compact = false,
 }: Props) {
+  const t = useT()
   const [editing, setEditing] = useState(false)
   const [showPrompt, setShowPrompt] = useState(false)
   const [saving, setSaving] = useState(false)
@@ -71,7 +69,7 @@ export default function IllustrationFigure({
   }
 
   const remove = async () => {
-    if (!confirm('Delete this illustration?')) return
+    if (!confirm(t('illustration.deleteConfirm'))) return
     await deleteIllustration(bookId, ill.id)
     onChanged?.()
   }
@@ -80,14 +78,14 @@ export default function IllustrationFigure({
     <figure className={`illustration-figure illustration-${ill.orientation.toLowerCase()}${compact ? ' compact' : ''}`}>
       {src ? (
         <a href={src} target="_blank" rel="noreferrer">
-          <img src={src} alt={ill.caption || 'Illustration'} loading="lazy" className={outdated ? 'outdated' : undefined} />
+          <img src={src} alt={ill.caption || t('illustration.alt')} loading="lazy" className={outdated ? 'outdated' : undefined} />
         </a>
       ) : hasImage ? (
         <div className="illustration-placeholder" aria-busy="true" />
       ) : (
         <div className="illustration-placeholder" onClick={() => setShowPrompt(v => !v)}>
           <span className="illustration-placeholder-icon">🎨</span>
-          <span className="illustration-placeholder-text">{ill.prompt || 'No prompt yet'}</span>
+          <span className="illustration-placeholder-text">{ill.prompt || t('illustration.noPrompt')}</span>
         </div>
       )}
       {ill.caption && ill.kind !== 'Portrait' && <figcaption>{ill.caption}</figcaption>}
@@ -96,30 +94,30 @@ export default function IllustrationFigure({
         <div className="illustration-toolbar">
           <span className={`illustration-status status-${ill.status.toLowerCase()}`}
             title={ill.error ?? undefined}>
-            {outdated ? 'Changed — re-render' : STATUS_LABEL[ill.status] ?? ill.status}
+            {outdated ? t('illustration.changed') : STATUSES.find(s => s === ill.status) ? t(`illustration.status.${ill.status as typeof STATUSES[number]}`) : ill.status}
           </span>
-          {!editing && <button className="btn-sm btn-ghost" onClick={startEdit} title="Edit prompt and placement">✎</button>}
+          {!editing && <button className="btn-sm btn-ghost" onClick={startEdit} title={t('illustration.editHint')}>✎</button>}
           {hasImage && !editing && (
-            <button className="btn-sm btn-ghost" onClick={() => setShowPrompt(v => !v)} title="Show prompt">ⓘ</button>
+            <button className="btn-sm btn-ghost" onClick={() => setShowPrompt(v => !v)} title={t('illustration.showPrompt')}>ⓘ</button>
           )}
           {paragraphCount !== undefined && ill.kind === 'Scene' && (
             <>
-              <button className="btn-sm btn-ghost" disabled={ill.paragraphIndex <= 0} onClick={() => move(-1)} title="Move up a paragraph">↑</button>
-              <button className="btn-sm btn-ghost" disabled={ill.paragraphIndex >= paragraphCount - 1} onClick={() => move(1)} title="Move down a paragraph">↓</button>
+              <button className="btn-sm btn-ghost" disabled={ill.paragraphIndex <= 0} onClick={() => move(-1)} title={t('illustration.moveUp')}>↑</button>
+              <button className="btn-sm btn-ghost" disabled={ill.paragraphIndex >= paragraphCount - 1} onClick={() => move(1)} title={t('illustration.moveDown')}>↓</button>
             </>
           )}
           {onRender && (
             <>
               <button className="btn-sm btn-ghost" disabled={!canRender} onClick={() => onRender(ill, false)}
-                title="Render with the current seed">{hasImage ? '↻ Re-render' : '▶ Render'}</button>
+                title={t('illustration.renderHint')}>{hasImage ? `↻ ${t('illustration.rerender')}` : `▶ ${t('illustration.render')}`}</button>
               <button className="btn-sm btn-ghost" disabled={!canRender} onClick={() => onRender(ill, true)}
                 title={ill.kind === 'Portrait'
-                  ? 'Render with a new seed — it becomes the character’s seed for scenes centred on them'
-                  : 'Render with a new seed'}>🎲</button>
+                  ? t('illustration.rerollPortrait')
+                  : t('illustration.reroll')}>🎲</button>
             </>
           )}
           {ill.kind !== 'Portrait' && (
-            <button className="btn-sm btn-ghost" onClick={remove} title="Delete illustration">🗑</button>
+            <button className="btn-sm btn-ghost" onClick={remove} title={t('illustration.delete')}>🗑</button>
           )}
         </div>
       )}
@@ -127,45 +125,45 @@ export default function IllustrationFigure({
 
       {showPrompt && !editing && (
         <div className="illustration-prompt">
-          <p><strong>Prompt:</strong> {ill.prompt}</p>
-          {ill.negativePrompt && <p><strong>Negative:</strong> {ill.negativePrompt}</p>}
-          {ill.characters.length > 0 && <p><strong>Shows:</strong> {ill.characters.join(', ')}</p>}
+          <p><strong>{t('illustration.prompt')}:</strong> {ill.prompt}</p>
+          {ill.negativePrompt && <p><strong>{t('illustration.negative')}:</strong> {ill.negativePrompt}</p>}
+          {ill.characters.length > 0 && <p><strong>{t('illustration.shows')}:</strong> {ill.characters.join(', ')}</p>}
         </div>
       )}
 
       {editing && (
         <div className="illustration-edit">
           {ill.kind !== 'Portrait' && (
-            <label>Caption<input value={form.caption} onChange={e => setForm(f => ({ ...f, caption: e.target.value }))} /></label>
+            <label>{t('illustration.caption')}<input value={form.caption} onChange={e => setForm(f => ({ ...f, caption: e.target.value }))} /></label>
           )}
-          <label>Prompt<textarea rows={5} value={form.prompt} onChange={e => setForm(f => ({ ...f, prompt: e.target.value }))} /></label>
+          <label>{t('illustration.prompt')}<textarea rows={5} value={form.prompt} onChange={e => setForm(f => ({ ...f, prompt: e.target.value }))} /></label>
           <label>
-            Negative prompt (optional)
+            {t('illustration.negativeOptional')}
             <textarea rows={2} value={form.negativePrompt} onChange={e => setForm(f => ({ ...f, negativePrompt: e.target.value }))} />
-            <span className="hint">Ignored at CFG 1.0 — put what the image should show in the prompt instead.</span>
+            <span className="hint">{t('illustration.negativeHint')}</span>
           </label>
           <div className="illustration-edit-row">
             <label>
-              Orientation
+              {t('illustration.orientation')}
               <select value={form.orientation} onChange={e => setForm(f => ({ ...f, orientation: e.target.value as IllustrationOrientation }))}>
-                <option value="Portrait">Portrait</option>
-                <option value="Landscape">Landscape</option>
-                <option value="Square">Square</option>
+                <option value="Portrait">{t('illustration.portrait')}</option>
+                <option value="Landscape">{t('illustration.landscape')}</option>
+                <option value="Square">{t('illustration.square')}</option>
               </select>
             </label>
             {ill.kind !== 'Portrait' && (
               <label>
-                Focus character (seed)
+                {t('illustration.focus')}
                 <select value={form.focusCharacterId} onChange={e => setForm(f => ({ ...f, focusCharacterId: Number(e.target.value) }))}>
-                  <option value={0}>— none —</option>
+                  <option value={0}>— {t('common.none')} —</option>
                   {characters.filter(c => !c.isArchived).map(c => <option key={c.id} value={c.id}>{c.name}</option>)}
                 </select>
               </label>
             )}
           </div>
           <div className="illustration-edit-actions">
-            <button className="btn-sm" disabled={saving} onClick={save}>{saving ? 'Saving…' : 'Save'}</button>
-            <button className="btn-sm btn-ghost" disabled={saving} onClick={() => setEditing(false)}>Cancel</button>
+            <button className="btn-sm" disabled={saving} onClick={save}>{saving ? t('common.saving') : t('common.save')}</button>
+            <button className="btn-sm btn-ghost" disabled={saving} onClick={() => setEditing(false)}>{t('common.cancel')}</button>
           </div>
         </div>
       )}

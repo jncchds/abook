@@ -13,6 +13,7 @@ import type { AddKind } from '../../components/ChapterActions'
 import { WriteSectionButton } from '../../components/WriteButtons'
 import { useChapterStructure } from '../../hooks/useChapterStructure'
 import type { ChapterGroup } from '../../hooks/useChapterStructure'
+import { Rich, enumLabel, formatNumber, useT } from '../../i18n'
 
 /** Where the add form inserts. */
 type AddPlace =
@@ -42,6 +43,7 @@ export default function Chapters() {
   const [searchParams, setSearchParams] = useSearchParams()
 
   const { book, canEdit, isRunning, plannerBuffer, runStatus, handleSectionRun, reloadStructure } = useBookContext()
+  const t = useT()
 
   const [showArchived, setShowArchived] = useState(false)
   const structure = useChapterStructure(showArchived)
@@ -102,13 +104,13 @@ export default function Chapters() {
 
   const addForm = (place: AddPlace) => addingAt !== null && placeKey(addingAt) === placeKey(place) && (
     <div className="card add-form">
-      <h3>{place.kind === 'end' ? 'Add a section at the end'
-        : place.kind === 'start' ? 'Add a section at the start'
-        : place.kind === 'after' ? `New section after Chapter ${chapters.find(c => c.id === place.chapterId)?.number ?? ''}`
-        : `New chapter after Chapter ${chapters.find(c => c.id === place.chapterId)?.number ?? ''}, in the same section`}</h3>
-      {place.kind !== 'inSection' && <p className="hint">It gets one chapter with this title and outline.</p>}
+      <h3>{place.kind === 'end' ? t('chapters.addAtEnd')
+        : place.kind === 'start' ? t('chapters.addAtStart')
+        : place.kind === 'after' ? t('chapters.addAfter', { n: chapters.find(c => c.id === place.chapterId)?.number ?? '' })
+        : t('chapters.addInSection', { n: chapters.find(c => c.id === place.chapterId)?.number ?? '' })}</h3>
+      {place.kind !== 'inSection' && <p className="hint">{t('chapters.addHint')}</p>}
       <label>
-        Title
+        {t('book.title')}
         <input
           autoFocus
           value={newTitle}
@@ -117,24 +119,24 @@ export default function Chapters() {
         />
       </label>
       <label>
-        Outline
+        {t('chapters.outline')}
         <textarea rows={3} value={newOutline} onChange={e => setNewOutline(e.target.value)} />
       </label>
       <div className="actions">
-        <button onClick={handleAddChapter} disabled={!newTitle.trim() || busy}>Add</button>
-        <button className="btn-ghost" onClick={closeAdd}>Cancel</button>
+        <button onClick={handleAddChapter} disabled={!newTitle.trim() || busy}>{t('common.add')}</button>
+        <button className="btn-ghost" onClick={closeAdd}>{t('common.cancel')}</button>
       </div>
     </div>
   )
 
   const statusBadge = (status: string) => (
-    <span className="status-badge" style={{ background: chapterStatusColor(status) }}>{status}</span>
+    <span className="status-badge" style={{ background: chapterStatusColor(status) }}>{enumLabel(t, 'chapterStatus', status)}</span>
   )
 
   /** A chapter card. `single`: the chapter is its section's only one (the card stands for the section). */
   const chapterCard = (group: ChapterGroup, c: Chapter, single: boolean) => {
     const sectionBadge = single && anyMulti && group.section && !group.section.isArchived
-      ? <span className="section-badge" title="Section">§{group.section.number}</span> : null
+      ? <span className="section-badge" title={t('chapters.section')}>§{group.section.number}</span> : null
     const open = () => navigate(`/books/${id}/chapters/${c.id}`)
     return (
       <div key={c.id}>
@@ -142,20 +144,20 @@ export default function Chapters() {
           <div className="book-list-card-left">
             <h3 onClick={c.isArchived ? undefined : open}>
               {c.isArchived
-                ? <>{c.title || 'Untitled'} <span className="history-source-badge">archived · was Ch. {c.number}</span></>
-                : <>{sectionBadge}{c.number}. {c.title || 'Untitled'}</>}
+                ? <>{c.title || t('chapter.untitled')} <span className="history-source-badge">{t('chapters.archivedWas', { n: c.number })}</span></>
+                : <>{sectionBadge}{c.number}. {c.title || t('chapter.untitled')}</>}
             </h3>
             <div className="blc-meta">
               {statusBadge(c.status)}
-              {c.povCharacter && <span className="blc-genre">POV: {c.povCharacter}</span>}
-              {!!c.content?.trim() && <span className="blc-lang">{c.content.trim().split(/\s+/).length.toLocaleString()} words</span>}
+              {c.povCharacter && <span className="blc-genre">{t('chapters.pov')}: {c.povCharacter}</span>}
+              {!!c.content?.trim() && <span className="blc-lang">{t('chapters.words', { count: c.content.trim().split(/\s+/).length, words: formatNumber(c.content.trim().split(/\s+/).length) })}</span>}
             </div>
             {c.outline && <p className="blc-premise clamp-3" onClick={c.isArchived ? undefined : open}>{c.outline}</p>}
             {(c.foreshadowingNotes || c.payoffNotes) && (
               <details className="item-more">
-                <summary>Foreshadowing &amp; payoff</summary>
-                {c.foreshadowingNotes && <p><em>Foreshadowing:</em> {c.foreshadowingNotes}</p>}
-                {c.payoffNotes && <p><em>Payoff:</em> {c.payoffNotes}</p>}
+                <summary>{t('chapters.foreshadowingPayoff')}</summary>
+                {c.foreshadowingNotes && <p><em>{t('chapters.foreshadowing')}:</em> {c.foreshadowingNotes}</p>}
+                {c.payoffNotes && <p><em>{t('chapters.payoff')}:</em> {c.payoffNotes}</p>}
               </details>
             )}
           </div>
@@ -187,34 +189,33 @@ export default function Chapters() {
         <div className="section-group-header">
           <div style={{ flex: 1, minWidth: 0 }}>
             <h3>
-              <span className="section-badge">§{s.number}</span>{s.title || 'Untitled section'}
-              {s.isArchived && <span className="history-source-badge" style={{ marginLeft: '0.4rem' }}>archived</span>}
+              <span className="section-badge">§{s.number}</span>{s.title || t('chapters.untitledSection')}
+              {s.isArchived && <span className="history-source-badge" style={{ marginLeft: '0.4rem' }}>{t('archive.badge')}</span>}
             </h3>
             {!editing && s.outline && <p className="blc-premise clamp-3">{s.outline}</p>}
           </div>
           {!editing && (
             <div className="item-actions">
               {s.isArchived
-                ? canEdit && <button className="btn-sm" disabled={busy} onClick={() => change(() => restoreSection(id, s.id))}>♻ Restore section</button>
+                ? canEdit && <button className="btn-sm" disabled={busy} onClick={() => change(() => restoreSection(id, s.id))}>♻ {t('chapters.restoreSection')}</button>
                 : <WriteSectionButton section={s} chapters={chapters} />}
               <ActionMenu groups={[
                 [
-                  !isRunning && !s.isArchived && checkable > 0 && { label: '🔍 Check section',
-                    title: `Check the section's ${checkable} written chapter${checkable === 1 ? '' : 's'}, one at a time` +
-                      (book.mode === 'Interactive' ? '; the fixes come as suggestions in the book chat' : '; findings arrive in Agent Messages'),
+                  !isRunning && !s.isArchived && checkable > 0 && { label: `🔍 ${t('chapters.checkSection')}`,
+                    title: t(book.mode === 'Interactive' ? 'chapters.checkSectionHintInteractive' : 'chapters.checkSectionHintAutonomous', { count: checkable }),
                     onClick: () => handleSectionRun('check', s.id) },
-                  canEdit && canBreakDown(s) && { label: '⋔ Break down again',
-                    title: 'Have the planner divide the section into chapters again (none is written yet)',
-                    onClick: () => askBreakDown(s, n => handleSectionRun('breakdown', s.id, n)) },
+                  canEdit && canBreakDown(s) && { label: `⋔ ${t('chapters.breakDownAgain')}`,
+                    title: t('chapters.breakDownAgainHint'),
+                    onClick: () => askBreakDown(s, n => handleSectionRun('breakdown', s.id, n), t) },
                 ],
                 canEdit ? [
-                  !s.isArchived && { label: '✎ Edit the section plan', onClick: () => startEditSection(s) },
-                  { label: '↑ Move section up', disabled: busy || !canMoveSection(s, -1), onClick: () => handleMoveSection(s, -1) },
-                  { label: '↓ Move section down', disabled: busy || !canMoveSection(s, 1), onClick: () => handleMoveSection(s, 1) },
+                  !s.isArchived && { label: `✎ ${t('chapters.editSectionPlan')}`, onClick: () => startEditSection(s) },
+                  { label: `↑ ${t('chapters.moveSectionUp')}`, disabled: busy || !canMoveSection(s, -1), onClick: () => handleMoveSection(s, -1) },
+                  { label: `↓ ${t('chapters.moveSectionDown')}`, disabled: busy || !canMoveSection(s, 1), onClick: () => handleMoveSection(s, 1) },
                 ] : [],
                 canEdit && !s.isArchived ? [
-                  { label: '🗄 Archive section', danger: true, disabled: busy, title: 'Archive the section with its chapters',
-                    onClick: () => confirm(`Archive section ${s.number} with its chapters? They keep their place and come back with it.`) && change(() => archiveSection(id, s.id)) },
+                  { label: `🗄 ${t('chapters.archiveSection')}`, danger: true, disabled: busy, title: t('chapters.archiveSectionHint'),
+                    onClick: () => confirm(t('chapters.archiveSectionConfirm', { n: s.number })) && change(() => archiveSection(id, s.id)) },
                 ] : [],
               ]} />
             </div>
@@ -222,16 +223,16 @@ export default function Chapters() {
         </div>
         {editing && (
           <div className="card" style={{ marginBottom: '0.75rem' }}>
-            {field('title', 'Title')}
-            {field('outline', 'Overall outline', 5)}
-            {field('povCharacter', 'POV character')}
-            {field('charactersInvolved', 'Characters (comma-separated)')}
-            {field('plotThreads', 'Plot threads (comma-separated)')}
-            {field('foreshadowingNotes', 'Foreshadowing', 2)}
-            {field('payoffNotes', 'Payoff', 2)}
+            {field('title', t('book.title'))}
+            {field('outline', t('chapters.overallOutline'), 5)}
+            {field('povCharacter', t('chapters.povCharacter'))}
+            {field('charactersInvolved', t('chapters.charactersList'))}
+            {field('plotThreads', t('chapters.threadsList'))}
+            {field('foreshadowingNotes', t('chapters.foreshadowing'), 2)}
+            {field('payoffNotes', t('chapters.payoff'), 2)}
             <div className="actions">
-              <button disabled={busy} onClick={saveSection}>Save</button>
-              <button className="btn-ghost" onClick={() => { setEditingSectionId(null); setSectionForm(null) }}>Cancel</button>
+              <button disabled={busy} onClick={saveSection}>{t('common.save')}</button>
+              <button className="btn-ghost" onClick={() => { setEditingSectionId(null); setSectionForm(null) }}>{t('common.cancel')}</button>
             </div>
           </div>
         )}
@@ -246,29 +247,27 @@ export default function Chapters() {
     <div>
       <div className="page-header">
         <h2>
-          Chapters ({activeChapters.length}{archivedCount > 0 ? ' + ' + archivedCount + ' archived' : ''})
-          {anyMulti && <span className="hint" style={{ fontWeight: 'normal', marginLeft: '0.5rem' }}>in {activeSectionCount} sections</span>}
+          {t('bookNav.chapters')} ({activeChapters.length}{archivedCount > 0 ? ' + ' + t('clarifications.archivedCount', { count: archivedCount }) : ''})
+          {anyMulti && <span className="hint" style={{ fontWeight: 'normal', marginLeft: '0.5rem' }}>{t('chapters.inSections', { count: activeSectionCount })}</span>}
         </h2>
         <div className="page-header-actions">
-          {canEdit && <button className="btn-sm" onClick={() => setAddingAt({ kind: 'end' })}>+ Add</button>}
+          {canEdit && <button className="btn-sm" onClick={() => setAddingAt({ kind: 'end' })}>+ {t('common.add')}</button>}
           {canEdit && visible.length > 0 && (
-            <ActionMenu groups={[[{ label: '＋ Insert a section at the start', onClick: () => setAddingAt({ kind: 'start' }) }]]} />
+            <ActionMenu groups={[[{ label: `＋ ${t('chapters.insertAtStart')}`, onClick: () => setAddingAt({ kind: 'start' }) }]]} />
           )}
-          <PhaseActionBar phase="chapters" onClear={() => { reloadStructure().catch(() => {}) }} clearLabel="🗑 Clear All" />
+          <PhaseActionBar phase="chapters" onClear={() => { reloadStructure().catch(() => {}) }} clearLabel={`🗑 ${t('chapters.clearAll')}`} />
         </div>
       </div>
 
       <p className="hint">
-        The plan is made of <strong>sections</strong>; each starts with one chapter. A section can hold several chapters —
-        add one with <strong>＋ Chapter in this section</strong> or <strong>✂ Split in two</strong> (in a chapter's ⋯ menu) —
-        and then has an overall plan of its own.
+        <Rich k="chapters.intro" />
       </p>
 
       {error && <p className="error-msg" role="alert">{error}</p>}
 
       {archivedCount > 0 && (
         <button className="btn-sm btn-ghost" style={{ marginBottom: '0.5rem' }} onClick={() => setShowArchived(v => !v)}>
-          {showArchived ? '▲ Hide archived' : '▼ Show archived in place (' + archivedCount + ')'}
+          {showArchived ? `▲ ${t('archive.hide')}` : `▼ ${t('chapters.showArchivedInPlace', { count: archivedCount })}`}
         </button>
       )}
 
@@ -294,7 +293,7 @@ export default function Chapters() {
 
       {/* Chapter cards — hidden while ChaptersAgent is actively streaming to avoid duplication */}
       {activeChapters.length === 0 && !showArchived && runStatus?.role !== 'ChaptersAgent' ? (
-        <p className="empty">No chapters yet. Use <strong>Plan Book</strong> to generate outlines, or add one manually.</p>
+        <p className="empty"><Rich k="chapters.empty" /></p>
       ) : !(plannerBuffer && runStatus?.role === 'ChaptersAgent') && (
         <div className="book-list">
           {groups.map(g => g.section && chapterCount(g.section) > 1

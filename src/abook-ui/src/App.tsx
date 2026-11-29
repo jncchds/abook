@@ -10,6 +10,8 @@ import PublicBookReader, { PublicBookIndex } from './pages/PublicBookReader'
 import { AuthProvider, useAuth } from './hooks/useAuth'
 import PwaUpdatePrompt from './components/PwaUpdatePrompt'
 import ErrorBoundary from './components/ErrorBoundary'
+import { I18nProvider, useT } from './i18n'
+import { updateLanguage } from './api'
 
 // Pages load when first opened; the layouts, the dashboard, login and the public library come with the app.
 const GlobalSettings = lazy(() => import('./pages/GlobalSettings'))
@@ -29,9 +31,26 @@ const BookSettings = lazy(() => import('./pages/book/BookSettings'))
 const Illustrations = lazy(() => import('./pages/book/Illustrations'))
 const Rewind = lazy(() => import('./pages/book/Rewind'))
 
+function Loading() {
+  const t = useT()
+  return <div className="loading">{t('common.loading')}</div>
+}
+
+/** The UI language follows the signed-in user's choice; changing it saves it to their account. */
+function LocalizedApp({ children }: { children: React.ReactNode }) {
+  const { user, loading, setUser } = useAuth()
+  const preference = loading || !user ? undefined : (user.language ?? null)
+  const save = (code: string | null) => {
+    if (!user) return
+    setUser(u => u ? { ...u, language: code } : u)
+    updateLanguage(code).catch(console.error)
+  }
+  return <I18nProvider preference={preference} onPreferenceChange={save}>{children}</I18nProvider>
+}
+
 function ProtectedRoutes() {
   const { user, loading } = useAuth()
-  if (loading) return <div className="loading">Loading…</div>
+  if (loading) return <Loading />
   if (!user) return <Navigate to="/library" replace />
   return (
     <Routes>
@@ -65,9 +84,10 @@ export default function App() {
   return (
     <BrowserRouter>
       <AuthProvider>
+        <LocalizedApp>
         <PwaUpdatePrompt />
         <ErrorBoundary>
-          <Suspense fallback={<div className="loading">Loading…</div>}>
+          <Suspense fallback={<Loading />}>
           <Routes>
             <Route path="/login" element={<Login />} />
             <Route path="/library" element={<LibraryLayout />}>
@@ -79,6 +99,7 @@ export default function App() {
           </Routes>
           </Suspense>
         </ErrorBoundary>
+        </LocalizedApp>
       </AuthProvider>
     </BrowserRouter>
   )

@@ -1,5 +1,6 @@
 import { useState } from 'react'
 import { useTheme, type Theme } from '../hooks/useTheme'
+import { useT } from '../i18n'
 
 interface SidebarProps {
   hasPendingQuestion?: boolean
@@ -14,6 +15,7 @@ export default function Sidebar({ hasPendingQuestion, children, bottomChildren }
     return saved !== null ? saved === 'true' : window.matchMedia('(max-width: 767px)').matches
   })
   const { theme, setTheme } = useTheme()
+  const t = useT()
 
   const toggle = () => {
     const next = !collapsed
@@ -23,7 +25,7 @@ export default function Sidebar({ hasPendingQuestion, children, bottomChildren }
 
   const nextTheme: Theme = theme === 'light' ? 'dark' : theme === 'dark' ? 'system' : 'light'
   const themeIcon = theme === 'light' ? '☀' : theme === 'dark' ? '🌙' : '⬡'
-  const themeLabel = `Theme: ${theme}`
+  const themeLabel = t('app.theme', { theme: t(`app.themes.${theme}`) })
 
   return (
     <aside className={`app-sidebar ${collapsed ? 'collapsed' : 'expanded'}`}>
@@ -31,7 +33,7 @@ export default function Sidebar({ hasPendingQuestion, children, bottomChildren }
         <button
           className="sidebar-btn sidebar-toggle-btn"
           onClick={toggle}
-          title={collapsed ? 'Expand sidebar' : 'Collapse sidebar'}
+          title={collapsed ? t('app.expandSidebar') : t('app.collapseSidebar')}
         >
           <span className="s-icon">☰</span>
           {!collapsed && (
@@ -44,10 +46,10 @@ export default function Sidebar({ hasPendingQuestion, children, bottomChildren }
                 className="version-pill"
                 onClick={e => e.stopPropagation()}
               >v{__APP_VERSION__}</a>
-              <span className="beta-badge">ALPHA</span>
+              <span className="beta-badge">{t('app.alpha')}</span>
             </>
           )}
-          {hasPendingQuestion && <span className="s-pending-dot" title="Agent waiting for your answer" />}
+          {hasPendingQuestion && <span className="s-pending-dot" title={t('app.agentWaiting')} />}
         </button>
       </div>
 

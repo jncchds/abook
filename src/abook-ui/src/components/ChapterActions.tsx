@@ -7,6 +7,7 @@ import ActionMenu from './ActionMenu'
 import type { MenuGroups } from './ActionMenu'
 import { WriteChapterButton } from './WriteButtons'
 import { askBreakDown, isCheckable } from '../utils/chapterRuns'
+import { useT } from '../i18n'
 
 type Structure = ReturnType<typeof useChapterStructure>
 
@@ -28,6 +29,7 @@ export default function ChapterActions({ chapter, structure, onEdit, onHistory, 
   onArchived?: () => void
 }) {
   const navigate = useNavigate()
+  const t = useT()
   const {
     book, setBook, canEdit, isRunning, illustrations,
     handleChapterRun, handleSectionRun, handlePlanIllustrations, handleRenderIllustrations,
@@ -46,28 +48,28 @@ export default function ChapterActions({ chapter, structure, onEdit, onHistory, 
   const add = (kind: AddKind) => onAdd ? onAdd(kind) : navigate(`/books/${bookId}/chapters?add=${kind}&chapter=${chapter.id}`)
 
   const clear = async () => {
-    if (!confirm(`Clear the text of Chapter ${chapter.number}: "${chapter.title}" and set it back to Outlined? The outline is kept.`)) return
+    if (!confirm(t('chapterMenu.clearConfirm', { n: chapter.number, title: chapter.title }))) return
     const r = await clearChapterContent(bookId, chapter)
     setBook(prev => prev ? { ...prev, chapters: (prev.chapters ?? []).map(c => c.id === r.data.id ? r.data : c) } : prev)
   }
   const archive = async () => {
-    if (!confirm(`Archive Chapter ${chapter.number}: "${chapter.title}"${single ? ' with its section' : ''}? It keeps its place and can be restored from the Chapters page; the chapters after it are renumbered.`)) return
+    if (!confirm(t(single ? 'chapterMenu.archiveWithSectionConfirm' : 'chapterMenu.archiveConfirm', { n: chapter.number, title: chapter.title }))) return
     await structure.change(() => archiveChapter(bookId, chapter.id))
     onArchived?.()
   }
 
   if (chapter.isArchived) {
     const groups: MenuGroups = [
-      [{ label: '📜 Version history', onClick: () => onHistory ? onHistory() : navigate(`${page}?history=1`) }],
+      [{ label: `📜 ${t('chapterMenu.versionHistory')}`, onClick: () => onHistory ? onHistory() : navigate(`${page}?history=1`) }],
       canEdit ? [
-        { label: '↑ Move up', disabled: busy || !structure.canMoveChapter(chapter, -1), onClick: () => structure.handleMoveChapter(chapter, -1) },
-        { label: '↓ Move down', disabled: busy || !structure.canMoveChapter(chapter, 1), onClick: () => structure.handleMoveChapter(chapter, 1) },
+        { label: `↑ ${t('chapterMenu.moveUp')}`, disabled: busy || !structure.canMoveChapter(chapter, -1), onClick: () => structure.handleMoveChapter(chapter, -1) },
+        { label: `↓ ${t('chapterMenu.moveDown')}`, disabled: busy || !structure.canMoveChapter(chapter, 1), onClick: () => structure.handleMoveChapter(chapter, 1) },
       ] : [],
     ]
     return (
       <div className="item-actions">
-        {canEdit && <button className="btn-sm" title="Bring the chapter back here" disabled={busy}
-          onClick={() => structure.change(() => restoreChapter(bookId, chapter.id))}>♻ Restore</button>}
+        {canEdit && <button className="btn-sm" title={t('chapterMenu.restoreHint')} disabled={busy}
+          onClick={() => structure.change(() => restoreChapter(bookId, chapter.id))}>♻ {t('common.restore')}</button>}
         <ActionMenu groups={groups} />
       </div>
     )
@@ -75,44 +77,40 @@ export default function ChapterActions({ chapter, structure, onEdit, onHistory, 
 
   const groups: MenuGroups = [
     [
-      idle && hasText && { label: '🖋 Edit prose', onClick: () => handleChapterRun('edit', chapter.id),
-        title: book.mode === 'Interactive'
-          ? 'Revise the prose in the book chat (a polish); it is checked afterwards and can be undone'
-          : "Have the Editor polish this chapter's prose" },
-      idle && isCheckable(book.mode, chapter) && { label: '🔍 Check', onClick: () => handleChapterRun('check', chapter.id),
-        title: book.mode === 'Interactive'
-          ? 'Check this chapter against the Story Bible, characters and the chapters before it; the fixes come as suggestions in the book chat'
-          : 'Check this chapter against the Story Bible, characters and the chapters before it; findings arrive in Agent Messages' },
-      canEdit && single && section && structure.canBreakDown(section) && { label: '⋔ Break down',
-        title: 'Have the planner divide this section into several chapters',
-        onClick: () => askBreakDown(section, n => handleSectionRun('breakdown', section.id, n)) },
+      idle && hasText && { label: `🖋 ${t('chapterMenu.editProse')}`, onClick: () => handleChapterRun('edit', chapter.id),
+        title: book.mode === 'Interactive' ? t('chapterMenu.editProseHintInteractive') : t('chapterMenu.editProseHintAutonomous') },
+      idle && isCheckable(book.mode, chapter) && { label: `🔍 ${t('chapterMenu.check')}`, onClick: () => handleChapterRun('check', chapter.id),
+        title: book.mode === 'Interactive' ? t('chapterMenu.checkHintInteractive') : t('chapterMenu.checkHintAutonomous') },
+      canEdit && single && section && structure.canBreakDown(section) && { label: `⋔ ${t('chapterMenu.breakDown')}`,
+        title: t('chapterMenu.breakDownHint'),
+        onClick: () => askBreakDown(section, n => handleSectionRun('breakdown', section.id, n), t) },
     ],
     [
-      idle && hasText && { label: '🎨 Plan illustrations', title: "Have the LLM plan this chapter's illustrations (prompts and positions)",
+      idle && hasText && { label: `🎨 ${t('chapterMenu.planIllustrations')}`, title: t('chapterMenu.planIllustrationsHint'),
         onClick: () => {
-          if (scenes.some(i => !i.imageId) && !confirm("Re-plan this chapter's illustrations? Planned ones that were never rendered are replaced.")) return
+          if (scenes.some(i => !i.imageId) && !confirm(t('chapterMenu.replanConfirm'))) return
           handlePlanIllustrations('Chapter', chapter.id)
         } },
-      idle && unrendered > 0 && { label: `▶ Render ${unrendered} illustration${unrendered === 1 ? '' : 's'}`,
-        title: "Render this chapter's illustrations with the image model (unload the LLM first if VRAM is short)",
+      idle && unrendered > 0 && { label: `▶ ${t('chapterMenu.renderIllustrations', { count: unrendered })}`,
+        title: t('chapterMenu.renderIllustrationsHint'),
         onClick: () => handleRenderIllustrations('Chapter', chapter.id) },
     ],
     [
-      canEdit && { label: '✎ Edit text and outline', onClick: () => onEdit ? onEdit() : navigate(`${page}?edit=1`) },
-      { label: '📜 Version history', onClick: () => onHistory ? onHistory() : navigate(`${page}?history=1`) },
-      canEdit && { label: '✂ Split in two', title: 'Split this chapter in two by its outline', onClick: () => navigate(`${page}?split=1`) },
+      canEdit && { label: `✎ ${t('chapterMenu.editTextOutline')}`, onClick: () => onEdit ? onEdit() : navigate(`${page}?edit=1`) },
+      { label: `📜 ${t('chapterMenu.versionHistory')}`, onClick: () => onHistory ? onHistory() : navigate(`${page}?history=1`) },
+      canEdit && { label: `✂ ${t('chapterMenu.split')}`, title: t('chapterMenu.splitHint'), onClick: () => navigate(`${page}?split=1`) },
     ],
     canEdit ? [
-      { label: '↑ Move up', disabled: busy || !structure.canMoveChapter(chapter, -1), onClick: () => structure.handleMoveChapter(chapter, -1),
-        title: single ? 'Move up' : 'Move up (past the first chapter: into the section before)' },
-      { label: '↓ Move down', disabled: busy || !structure.canMoveChapter(chapter, 1), onClick: () => structure.handleMoveChapter(chapter, 1),
-        title: single ? 'Move down' : 'Move down (past the last chapter: into the section after)' },
-      { label: '＋ New section after', title: 'Add a new section (with one chapter) after this one', onClick: () => add('after') },
-      { label: '＋ Chapter in this section', title: 'Add another chapter to this section, right after this chapter', onClick: () => add('inSection') },
+      { label: `↑ ${t('chapterMenu.moveUp')}`, disabled: busy || !structure.canMoveChapter(chapter, -1), onClick: () => structure.handleMoveChapter(chapter, -1),
+        title: single ? t('chapterMenu.moveUp') : t('chapterMenu.moveUpInSection') },
+      { label: `↓ ${t('chapterMenu.moveDown')}`, disabled: busy || !structure.canMoveChapter(chapter, 1), onClick: () => structure.handleMoveChapter(chapter, 1),
+        title: single ? t('chapterMenu.moveDown') : t('chapterMenu.moveDownInSection') },
+      { label: `＋ ${t('chapterMenu.newSectionAfter')}`, title: t('chapterMenu.newSectionAfterHint'), onClick: () => add('after') },
+      { label: `＋ ${t('chapterMenu.chapterInSection')}`, title: t('chapterMenu.chapterInSectionHint'), onClick: () => add('inSection') },
     ] : [],
     canEdit ? [
-      hasText && { label: '↺ Clear text', danger: true, title: 'Clear the text and set the chapter back to Outlined (the outline is kept)', onClick: clear },
-      { label: '🗄 Archive', danger: true, disabled: busy, title: single ? 'Archive (with its section; it keeps its place)' : 'Archive chapter (it keeps its place)', onClick: archive },
+      hasText && { label: `↺ ${t('chapterMenu.clearText')}`, danger: true, title: t('chapterMenu.clearTextHint'), onClick: clear },
+      { label: `🗄 ${t('common.archive')}`, danger: true, disabled: busy, title: single ? t('chapterMenu.archiveWithSectionHint') : t('chapterMenu.archiveHint'), onClick: archive },
     ] : [],
   ]
 

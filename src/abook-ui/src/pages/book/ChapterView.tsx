@@ -11,6 +11,7 @@ import IllustrationFigure from '../../components/IllustrationFigure'
 import ChapterActions from '../../components/ChapterActions'
 import { useChapterStructure } from '../../hooks/useChapterStructure'
 import { splitParagraphs } from '../../utils/paragraphs'
+import { Rich, enumLabel, formatDateTime, formatNumber, useT } from '../../i18n'
 
 export default function ChapterView() {
   const { chapterId } = useParams<{ chapterId: string }>()
@@ -20,6 +21,7 @@ export default function ChapterView() {
     illustrations, characters, refreshIllustrations, handleRenderIllustrations,
   } = useBookContext()
   const structure = useChapterStructure(true)
+  const t = useT()
 
   const [editingChapter, setEditingChapter] = useState(false)
   const [chapterEditTitle, setChapterEditTitle] = useState('')
@@ -72,7 +74,7 @@ export default function ChapterView() {
   }
 
   if (!book) return null
-  if (!chapter) return <p className="empty">Chapter not found.</p>
+  if (!chapter) return <p className="empty">{t('library.chapterNotFound')}</p>
 
   const bookId = book.id
   const reloadChapters = async () => {
@@ -148,7 +150,7 @@ export default function ChapterView() {
   }
 
   const handleActivate = async (versionId: number) => {
-    if (!confirm('Activate this version? It will replace the current chapter content.')) return
+    if (!confirm(t('chapterView.activateConfirm'))) return
     setActivating(true)
     try {
       const r = await activateChapterVersion(bookId, chapter.id, versionId)
@@ -172,26 +174,26 @@ export default function ChapterView() {
     return (
       <div className="chapter-view">
         <div className="history-panel-header">
-          <h3>📜 Chapter {chapter.number} History</h3>
-          <button className="btn-sm btn-ghost" onClick={closeHistory}>✕ Close</button>
+          <h3>📜 {t('chapterView.history', { n: chapter.number })}</h3>
+          <button className="btn-sm btn-ghost" onClick={closeHistory}>✕ {t('common.close')}</button>
         </div>
-        {loadingHistory && <p className="empty">Loading…</p>}
-        {!loadingHistory && versions.length === 0 && <p className="empty">No versions yet.</p>}
+        {loadingHistory && <p className="empty">{t('common.loading')}</p>}
+        {!loadingHistory && versions.length === 0 && <p className="empty">{t('history.noVersions')}</p>}
         <div className="history-list">
           {versions.map(v => (
             <div key={v.id} className={`history-item ${previewVersion?.id === v.id ? 'history-item-active' : ''}`}>
               <div className="history-item-meta">
-                {v.isActive && <span className="history-source-badge">active</span>}
+                {v.isActive && <span className="history-source-badge">{t('chapterView.active')}</span>}
                 <span className="history-reason">v{v.versionNumber} — {v.createdBy}</span>
-                <span className="history-date">{new Date(v.createdAt).toLocaleString()}</span>
-                <span className="history-date">{v.wordCount.toLocaleString()} words</span>
+                <span className="history-date">{formatDateTime(v.createdAt)}</span>
+                <span className="history-date">{t('chapters.words', { count: v.wordCount, words: formatNumber(v.wordCount) })}</span>
               </div>
               <div className="history-item-actions">
                 <button className="btn-sm btn-ghost" onClick={() => handlePreview(v.id)}>
-                  {previewVersion?.id === v.id ? 'Hide' : 'Preview'}
+                  {previewVersion?.id === v.id ? t('common.hide') : t('history.preview')}
                 </button>
                 {!v.isActive && (
-                  <button className="btn-sm" disabled={activating} onClick={() => handleActivate(v.id)}>Activate</button>
+                  <button className="btn-sm" disabled={activating} onClick={() => handleActivate(v.id)}>{t('chapterView.activate')}</button>
                 )}
               </div>
               {previewVersion?.id === v.id && (
@@ -212,27 +214,25 @@ export default function ChapterView() {
     return (
       <div className="chapter-view">
         <div className="chapter-edit-form">
-          <h2>✂ Split Chapter {chapter.number}: {chapter.title}</h2>
+          <h2>✂ {t('chapterView.splitTitle', { n: chapter.number, title: chapter.title })}</h2>
           <p className="hint">
-            Divide the outline between this chapter and a new one right after it. Both go back to <strong>Outlined</strong>{' '}
-            to be written again{chapter.content?.trim() ? ' — the current text stays in this chapter\'s version history' : ''}.
-            The chapters after it are renumbered.
+            <Rich k={chapter.content?.trim() ? 'chapterView.splitHintWritten' : 'chapterView.splitHint'} />
           </p>
-          <label>Chapter {chapter.number} keeps — outline
+          <label>{t('chapterView.keepsOutline', { n: chapter.number })}
             <textarea rows={6} value={firstOutline} onChange={e => setSplitFirstOutline(e.target.value)} />
           </label>
-          <label>New Chapter {chapter.number + 1} — title
+          <label>{t('chapterView.newTitle', { n: chapter.number + 1 })}
             <input value={splitSecondTitle} placeholder={`${chapter.title} (II)`} onChange={e => setSplitSecondTitle(e.target.value)} />
           </label>
-          <label>New Chapter {chapter.number + 1} — outline
+          <label>{t('chapterView.newOutline', { n: chapter.number + 1 })}
             <textarea rows={6} value={splitSecondOutline} onChange={e => setSplitSecondOutline(e.target.value)} />
           </label>
           {splitError && <p className="error-msg" role="alert">{splitError}</p>}
           <div className="chapter-edit-actions">
             <button disabled={splitBusy || !firstOutline.trim() || !splitSecondOutline.trim()} onClick={handleSplit}>
-              {splitBusy ? 'Splitting…' : '✂ Split'}
+              {splitBusy ? t('chapterView.splitting') : `✂ ${t('chapterView.split')}`}
             </button>
-            <button className="btn-ghost" disabled={splitBusy} onClick={closeSplit}>Cancel</button>
+            <button className="btn-ghost" disabled={splitBusy} onClick={closeSplit}>{t('common.cancel')}</button>
           </div>
         </div>
       </div>
@@ -245,25 +245,25 @@ export default function ChapterView() {
         <div className="chapter-edit-form">
           {isWaitingForInput && (
             <p className="edit-during-pause-hint">
-              ✎ The agent is paused — your saved changes are what the next step reads.
+              ✎ {t('chapterView.paused')}
             </p>
           )}
-          <label>Title<input value={chapterEditTitle} onChange={e => setChapterEditTitle(e.target.value)} /></label>
-          <label>Outline<textarea rows={4} value={chapterEditOutline} onChange={e => setChapterEditOutline(e.target.value)} /></label>
-          <label>Content<textarea className="chapter-content-editor" rows={20} value={chapterEditContent} onChange={e => setChapterEditContent(e.target.value)} /></label>
+          <label>{t('book.title')}<input value={chapterEditTitle} onChange={e => setChapterEditTitle(e.target.value)} /></label>
+          <label>{t('chapters.outline')}<textarea rows={4} value={chapterEditOutline} onChange={e => setChapterEditOutline(e.target.value)} /></label>
+          <label>{t('chapterView.content')}<textarea className="chapter-content-editor" rows={20} value={chapterEditContent} onChange={e => setChapterEditContent(e.target.value)} /></label>
           <div className="chapter-edit-actions">
-            <button disabled={savingChapter} onClick={handleSaveChapterEdit}>{savingChapter ? 'Saving…' : 'Save'}</button>
-            <button className="btn-ghost" disabled={savingChapter} onClick={closeEditor}>Cancel</button>
+            <button disabled={savingChapter} onClick={handleSaveChapterEdit}>{savingChapter ? t('common.saving') : t('common.save')}</button>
+            <button className="btn-ghost" disabled={savingChapter} onClick={closeEditor}>{t('common.cancel')}</button>
           </div>
         </div>
       ) : (
         <>
           <div className="chapter-header">
-            <h2>Chapter {chapter.number}: {chapter.title}</h2>
+            <h2>{t('chapter.numbered', { n: chapter.number })}: {chapter.title}</h2>
             <div className="blc-meta">
-              <span className="status-badge" style={{ background: statusColor(chapter.status) }}>{chapter.status}</span>
-              {chapter.isArchived && <span className="history-source-badge">archived</span>}
-              {!!chapter.content?.trim() && <span className="blc-lang">{chapter.content.trim().split(/\s+/).length.toLocaleString()} words</span>}
+              <span className="status-badge" style={{ background: statusColor(chapter.status) }}>{enumLabel(t, 'chapterStatus', chapter.status)}</span>
+              {chapter.isArchived && <span className="history-source-badge">{t('archive.badge')}</span>}
+              {!!chapter.content?.trim() && <span className="blc-lang">{t('chapters.words', { count: chapter.content.trim().split(/\s+/).length, words: formatNumber(chapter.content.trim().split(/\s+/).length) })}</span>}
             </div>
             <ChapterActions chapter={chapter} structure={structure}
               onEdit={startEditingChapter} onHistory={handleOpenHistory}
@@ -271,13 +271,13 @@ export default function ChapterView() {
           </div>
           {structure.error && <p className="error-msg" role="alert">{structure.error}</p>}
           {chapter.outline && (
-            <div className="outline"><strong>Outline:</strong> {chapter.outline}</div>
+            <div className="outline"><strong>{t('chapters.outline')}:</strong> {chapter.outline}</div>
           )}
           {(chapter.povCharacter || chapter.foreshadowingNotes || chapter.payoffNotes) && (
             <div className="chapter-meta-fields">
-              {chapter.povCharacter && <span className="ch-meta-item"><strong>POV:</strong> {chapter.povCharacter}</span>}
-              {chapter.foreshadowingNotes && <span className="ch-meta-item"><strong>Foreshadowing:</strong> {chapter.foreshadowingNotes}</span>}
-              {chapter.payoffNotes && <span className="ch-meta-item"><strong>Payoff:</strong> {chapter.payoffNotes}</span>}
+              {chapter.povCharacter && <span className="ch-meta-item"><strong>{t('chapters.pov')}:</strong> {chapter.povCharacter}</span>}
+              {chapter.foreshadowingNotes && <span className="ch-meta-item"><strong>{t('chapters.foreshadowing')}:</strong> {chapter.foreshadowingNotes}</span>}
+              {chapter.payoffNotes && <span className="ch-meta-item"><strong>{t('chapters.payoff')}:</strong> {chapter.payoffNotes}</span>}
             </div>
           )}
           <div className="chapter-content">
@@ -301,18 +301,18 @@ export default function ChapterView() {
                 )}
               />
             ) : (
-              <p className="empty">Waiting to be written by the agents…</p>
+              <p className="empty">{t('chapterView.waiting')}</p>
             )}
           </div>
           <div className="chapter-prev-next">
             {prevChapter ? (
               <button className="btn-ghost" onClick={() => navigate(`/books/${bookId}/chapters/${prevChapter.id}`)}>
-                ← Ch {prevChapter.number}: {prevChapter.title}
+                ← {t('chapter.short', { n: prevChapter.number })}: {prevChapter.title}
               </button>
             ) : <span />}
             {nextChapter ? (
               <button className="btn-ghost" onClick={() => navigate(`/books/${bookId}/chapters/${nextChapter.id}`)}>
-                Ch {nextChapter.number}: {nextChapter.title} →
+                {t('chapter.short', { n: nextChapter.number })}: {nextChapter.title} →
               </button>
             ) : <span />}
           </div>
