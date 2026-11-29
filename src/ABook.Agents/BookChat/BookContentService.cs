@@ -454,6 +454,20 @@ public class BookContentService : AgentBase
     public sealed class BookBusyException() : InvalidOperationException(
         "An agent is working on this book. Wait until it finishes (or stop it) before changing the chapter order.");
 
+    /// <summary>
+    /// The active chapters before Chapter <paramref name="number"/> with no prose yet — writing it first skips them, so
+    /// the UI and the bot ask before doing that.
+    /// </summary>
+    public static IReadOnlyList<Chapter> UnwrittenBefore(IEnumerable<Chapter> chapters, int number) =>
+        chapters.Where(c => !c.IsArchived && c.Number < number && string.IsNullOrWhiteSpace(c.Content)).OrderBy(c => c.Number).ToList();
+
+    /// <summary>"Chapters 2 and 3 are" / "Chapter 2 is" — for the skip warning.</summary>
+    public static string ChapterList(IReadOnlyList<Chapter> chapters) => chapters.Count switch
+    {
+        1 => $"Chapter {chapters[0].Number} is",
+        _ => $"Chapters {string.Join(", ", chapters.Take(chapters.Count - 1).Select(c => c.Number))} and {chapters[^1].Number} are",
+    };
+
     /// <summary>Refuses a structure change while a run occupies the book (the caller is not that run).</summary>
     public void EnsureNoActiveRun(int bookId)
     {

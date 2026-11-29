@@ -7,6 +7,8 @@
 - feat(telegram): **➕ Insert before / after** on chapter cards (Participate) — a new chapter right next to it, inside its section when that has several chapters, otherwise as a section of its own
 - fix(book chat): **moves and inserts of one reply keep the order the chat proposed** — its chapter numbers all mean the book before the reply (now said in the prompt), the batch runs in reply order, and applying one move or insert alone also applies the open ones listed before it, so applying them one by one in another order can no longer put chapters elsewhere
 - fix(book chat): its tip to lock the Story Bible now names where to do it (the web button, or `/lock` / 🔒 in Telegram)
+- feat(ui): **✍️ Write / Rewrite any chapter** from the Chapters page (on every chapter) and the chapter page — Interactive books too, through the book chat (`POST book-chat/write-chapter/{id}`); Interactive sections of several chapters get **✍️ Write section** (`POST book-chat/write-section/{id}`)
+- feat: **writing a chapter with unwritten chapters before it asks first** — a confirmation in the web UI (chapter and section writes, both modes), ✍️ Write anyway on Telegram cards, and for `/write N` a reply with *Write Chapter N anyway* / *Write Chapter M instead*
 
 ## v0.5.8 — 2026-11-04
 

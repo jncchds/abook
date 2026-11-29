@@ -338,9 +338,12 @@ public sealed class TelegramUpdateHandler(
                 await ReplyAsync(message, await LockBibleAsync(binding));
                 break;
             case "write":
+            {
                 if (!await RequireAsync(binding, TelegramAccessLevel.Participate, message.From, message)) return;
-                await ReplyAsync(message, await WriteCommandAsync(sp, binding, args));
+                var (reply, keyboard) = await WriteCommandAsync(sp, binding, args);
+                await ReplyAsync(message, reply, keyboard);
                 break;
+            }
             case "run":
                 if (!await RequireAsync(binding, TelegramAccessLevel.Control, message.From, message)) return;
                 await ReplyAsync(message, await StartRunAsync(sp, binding, RunKind.Start, origin));
@@ -393,34 +396,42 @@ public sealed class TelegramUpdateHandler(
 
     /// <summary>
     /// /write [N]: writes Chapter N through the book chat (rewrites it from its outline when it is written), or the next
-    /// chapter not written yet. Interactive books; Autonomous books write with /run and /continue.
+    /// chapter not written yet. Interactive books; Autonomous books write with /run and /continue. Writing a chapter
+    /// while chapters before it are unwritten asks first, with a ✍️ Write anyway button.
     /// </summary>
-    private async Task<string> WriteCommandAsync(IServiceProvider sp, TelegramBinding binding, string args)
+    private async Task<(string Text, IReadOnlyList<IReadOnlyList<TgButton>>? Keyboard)> WriteCommandAsync(
+        IServiceProvider sp, TelegramBinding binding, string args)
     {
         var repo = sp.GetRequiredService<IBookRepository>();
         var book = await repo.GetByIdAsync(binding.BookId);
         if (book?.Mode != BookMode.Interactive)
-            return "🤖 This is an Autonomous book: /continue writes its next chapters (or a chapter's card in /book).";
+            return ("🤖 This is an Autonomous book: /continue writes its next chapters (or a chapter's card in /book).", null);
         var chapters = (await repo.GetChaptersAsync(binding.BookId)).Where(c => !c.IsArchived).ToList();
         var words = args.Trim().Split(' ', 2, StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries);
         Chapter? chapter;
         if (words.Length > 0 && int.TryParse(words[0], out var number))
         {
             chapter = chapters.FirstOrDefault(c => c.Number == number);
-            if (chapter is null) return $"📚 The book has no Chapter {number}.";
+            if (chapter is null) return ($"📚 The book has no Chapter {number}.", null);
         }
         else
         {
             chapter = NextUnwritten(chapters);
-            if (chapter is null) return "📚 Every chapter is written. <code>/write N</code> rewrites Chapter N from its outline; to add one, ask the book chat.";
+            if (chapter is null) return ("📚 Every chapter is written. <code>/write N</code> rewrites Chapter N from its outline; to add one, ask the book chat.", null);
             words = args.Trim().Length > 0 ? ["", args.Trim()] : [];
         }
         var instructions = words.Length > 1 ? words[1] : null;
+        var skipped = BookContentService.UnwrittenBefore(chapters, chapter.Number);
+        if (skipped.Count > 0)
+            return ($"⚠️ {BookContentService.ChapterList(skipped)} not written yet. Write Chapter {chapter.Number}: {H(chapter.Title)} first anyway?" +
+                    (instructions is null ? "" : "\n<i>The button writes it without your instructions — to keep them, write the chapters before it first.</i>"),
+                [[new TgButton($"✍️ Write Chapter {chapter.Number} anyway", Callback(binding.Id, "wrch", chapter.Id), Style: "danger"),
+                  new TgButton($"✍️ Write Chapter {skipped[0].Number} instead", Callback(binding.Id, "wrch", skipped[0].Id))]]);
         var outcome = await chat.WriteChapterAsync(binding.BookId, chapter.Id, instructions);
         dispatcher.Worker(binding.Id)?.SyncChatSoon();
-        return outcome.Result == BookChatResult.Started
+        return (outcome.Result == BookChatResult.Started
             ? $"✍️ {(chapter.Content.Trim().Length > 0 ? "Rewriting" : "Writing")} Chapter {chapter.Number}: {H(chapter.Title)} — the book chat follows it here."
-            : "⚠️ " + H(outcome.Message ?? "Not possible right now.");
+            : "⚠️ " + H(outcome.Message ?? "Not possible right now."), null);
     }
 
     /// <summary>/help as a rich message: what the thread follows and can do, then the commands for its level.</summary>

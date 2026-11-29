@@ -132,6 +132,8 @@ public class TelegramProposalDetailsTests
     [InlineData("char", "arch", true)]
     [InlineData("chapter", "restore", true)]
     [InlineData("chapter", "write", false)] // writing and rewriting: like applying the chat's Write
+    [InlineData("chapter", "write!", false)] // ✍️ Write anyway (chapters before it unwritten)
+    [InlineData("section", "wsec!", false)]
     [InlineData("chapter", "ins", false)]   // inserting a chapter before / after
     [InlineData("chapter", "check", true)]
     [InlineData("section", "save", false)]  // a section's plan: content
@@ -145,6 +147,23 @@ public class TelegramProposalDetailsTests
     [InlineData("book", "lock", false)]     // locking the bible starts the writing stage, as writing a chapter does
     public void CardActions_ControlOnlyForSettingsArchivingRestoringAndRuns(string kind, string op, bool control) =>
         Assert.Equal(control, ABook.Api.Telegram.Cards.TelegramCardService.NeedsControlFor(kind, op));
+
+    [Fact]
+    public void UnwrittenBefore_ListsTheActiveChaptersWithoutProse()
+    {
+        var chapters = new[]
+        {
+            new Chapter { Id = 1, Number = 1, Content = "Written." },
+            new Chapter { Id = 2, Number = 2 },
+            new Chapter { Id = 9, Number = 2, IsArchived = true },
+            new Chapter { Id = 3, Number = 3, Content = "  " },
+            new Chapter { Id = 4, Number = 4 },
+        };
+        Assert.Equal([2, 3], ABook.Agents.BookContentService.UnwrittenBefore(chapters, 4).Select(c => c.Id));
+        Assert.Empty(ABook.Agents.BookContentService.UnwrittenBefore(chapters, 2));
+        Assert.Equal("Chapters 2 and 3 are", ABook.Agents.BookContentService.ChapterList(ABook.Agents.BookContentService.UnwrittenBefore(chapters, 4)));
+        Assert.Equal("Chapter 2 is", ABook.Agents.BookContentService.ChapterList(ABook.Agents.BookContentService.UnwrittenBefore(chapters, 3)));
+    }
 
     [Fact]
     public void DiffRich_WrapsLinesInsteadOfACodeBlock()

@@ -19,6 +19,8 @@ public sealed class CardState
     /// <summary>A new chapter being inserted: the chapter it goes right before (<see cref="InsertBefore"/>) or after.</summary>
     public int? InsertNearChapterId { get; set; }
     public bool InsertBefore { get; set; }
+    /// <summary>✍️ Write was pressed while chapters before it are unwritten: the card asks to confirm (Write anyway).</summary>
+    public bool ConfirmWrite { get; set; }
     /// <summary>main, versions, version, archived, presets, full.</summary>
     public string View { get; set; } = "main";
     /// <summary>The field the next reply to the card fills.</summary>
@@ -58,6 +60,7 @@ public sealed class CardState
         SectionId = null;
         InsertNearChapterId = null;
         InsertBefore = false;
+        ConfirmWrite = false;
     }
 }
 

@@ -444,7 +444,9 @@ public sealed partial class TelegramCardService
         {
             var actions = new List<TgButton>();
             if (!string.IsNullOrWhiteSpace(chapter.Content)) actions.Add(B(ctx, "📄 File", "file"));
-            actions.Add(B(ctx, string.IsNullOrWhiteSpace(chapter.Content) ? "✍️ Write" : "✍️ Rewrite", "write"));
+            actions.Add(s.ConfirmWrite
+                ? B(ctx, "✍️ Write anyway", "write!", style: "danger")
+                : B(ctx, string.IsNullOrWhiteSpace(chapter.Content) ? "✍️ Write" : "✍️ Rewrite", "write"));
             if (ctx.CanControl && !string.IsNullOrWhiteSpace(chapter.Content)) actions.Add(B(ctx, "🔍 Check", "check"));
             rows.Add(actions);
             rows.Add([B(ctx, "➕ Insert before", "ins", "before"), B(ctx, "➕ Insert after", "ins", "after")]);
@@ -544,7 +546,7 @@ public sealed partial class TelegramCardService
             var runs = new List<TgButton>();
             var interactive = ctx.Book!.Mode == BookMode.Interactive;
             if (interactive ? active.Any(c => string.IsNullOrWhiteSpace(c.Content)) : active.Any(c => c.Status != ChapterStatus.Done))
-                runs.Add(B(ctx, "✍️ Write section", "wsec"));
+                runs.Add(s.ConfirmWrite ? B(ctx, "✍️ Write section anyway", "wsec!", style: "danger") : B(ctx, "✍️ Write section", "wsec"));
             if (ctx.CanControl && !interactive && active.Any(c => c.Status is ChapterStatus.Done or ChapterStatus.Review))
                 runs.Add(B(ctx, "🔍 Check section", "csec"));
             if (runs.Count > 0) rows.Add(runs);

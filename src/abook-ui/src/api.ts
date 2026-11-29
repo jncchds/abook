@@ -501,6 +501,12 @@ export const rejectProposals = (bookId: number, ids: number[]) =>
   api.post(`/books/${bookId}/book-chat/proposals/reject`, { ids })
 export const undoProposal = (bookId: number, proposalId: number, force = false) =>
   api.post(`/books/${bookId}/book-chat/proposals/${proposalId}/undo`, { force })
+/** ✍️ Write (or rewrite from its outline) a chapter through the book chat: a Write suggestion applied at once. */
+export const writeChapterInChat = (bookId: number, chapterId: number, instructions?: string) =>
+  api.post(`/books/${bookId}/book-chat/write-chapter/${chapterId}`, { message: instructions ?? null })
+/** ✍️ Write every unwritten chapter of a section, one after another, through the book chat. */
+export const writeSectionInChat = (bookId: number, sectionId: number) =>
+  api.post(`/books/${bookId}/book-chat/write-section/${sectionId}`)
 export const lockStoryBible = (bookId: number) => api.post(`/books/${bookId}/book-chat/lock-bible`)
 export const unlockStoryBible = (bookId: number) => api.post(`/books/${bookId}/book-chat/unlock-bible`)
 

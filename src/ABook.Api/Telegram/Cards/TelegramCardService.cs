@@ -222,9 +222,18 @@ public sealed partial class TelegramCardService(
     {
         var s = ctx.State;
         s.Note = null;
+        s.ConfirmWrite = false;   // a "Write anyway" lasts until the next press
         if (NeedsControlFor(s.Kind, op) && !ctx.CanControl) return NeedsControl;
         switch (op)
         {
+            case "write" or "wsec" when await SkippedChaptersAsync(ctx) is { } skipped:
+                s.ConfirmWrite = true;
+                s.Note = $"⚠️ {skipped} not written yet. Write this one first anyway?";
+                return null;
+            case "write!":
+                return await StartRunAsync(ctx, "write");
+            case "wsec!":
+                return await StartSectionRunAsync(ctx, write: true);
             case "ed":   // ✏️ a field: the next reply fills it (choices also offer buttons)
                 s.Awaiting = arg;
                 s.View = "main";
@@ -720,6 +729,22 @@ public sealed partial class TelegramCardService(
     }
 
     // ── Runs and files ────────────────────────────────────────────────────────
+
+    /// <summary>
+    /// The unwritten chapters before the card's chapter (or before the first chapter of the card's section) — "Chapters
+    /// 2 and 3 are" — or null when nothing would be skipped.
+    /// </summary>
+    private async Task<string?> SkippedChaptersAsync(Ctx ctx)
+    {
+        if (ctx.State.ItemId is not int itemId) return null;
+        var chapters = (await repo.GetChaptersAsync(ctx.Book!.Id)).Where(c => !c.IsArchived).ToList();
+        var first = ctx.State.Kind == "section"
+            ? chapters.Where(c => c.SectionId == itemId).OrderBy(c => c.Number).FirstOrDefault()
+            : chapters.FirstOrDefault(c => c.Id == itemId);
+        if (first is null) return null;
+        var skipped = BookContentService.UnwrittenBefore(chapters, first.Number);
+        return skipped.Count == 0 ? null : BookContentService.ChapterList(skipped);
+    }
 
     private async Task<string?> StartRunAsync(Ctx ctx, string what)
     {

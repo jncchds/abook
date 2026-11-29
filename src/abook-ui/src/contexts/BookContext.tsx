@@ -6,6 +6,7 @@ import {
   getBook, getMessages, postAnswer, getAgentStatus,
   startPlanning, completePlanningPhase, reopenPlanningPhase, clearPlanningPhase,
   startWorkflow, stopWorkflow, startWriting, startEditing, startContinuityCheck, startSectionWriting,
+  writeChapterInChat, writeSectionInChat,
   getTokenUsage, clearMessages, clearTokenUsage,
   getStoryBible, getCharacters, getPlotThreads, getChapters, getChapter, getSections,
   getIllustrations, planIllustrations, renderIllustrations, getClarifications,
@@ -602,16 +603,45 @@ export function BookContextProvider({ bookId, children }: { bookId: number; chil
   const handleRenderIllustrations = useCallback((scope: RenderScope, targetId?: number, reroll = false) =>
     startReportedRun(() => renderIllustrations(bookId, scope, targetId, reroll), 'Illustrator'), [startReportedRun, bookId])
 
-  const handleChapterRun = useCallback((kind: 'write' | 'edit' | 'check', chapterId: number) =>
-    kind === 'write' ? startReportedRun(() => startWriting(bookId, chapterId), 'Writer')
-      : kind === 'edit' ? startReportedRun(() => startEditing(bookId, chapterId), 'Editor')
-      : startReportedRun(() => startContinuityCheck(bookId, { chapterId }), 'ContinuityChecker'),
-  [startReportedRun, bookId])
+  /**
+   * Writing a chapter while chapters before it have no prose skips them: ask first. `firstNumber` is the chapter
+   * written (or the first chapter of the section written). True = go ahead.
+   */
+  const confirmSkipping = useCallback((firstNumber: number | undefined) => {
+    if (firstNumber === undefined) return true
+    const skipped = (bookRef.current?.chapters ?? [])
+      .filter(c => !c.isArchived && c.number < firstNumber && !c.content?.trim())
+      .sort((a, b) => a.number - b.number)
+    if (skipped.length === 0) return true
+    const list = skipped.length === 1
+      ? `Chapter ${skipped[0].number} is`
+      : `Chapters ${skipped.slice(0, -1).map(c => c.number).join(', ')} and ${skipped[skipped.length - 1].number} are`
+    return confirm(`${list} not written yet. Write Chapter ${firstNumber} first anyway?`)
+  }, [])
 
-  const handleSectionRun = useCallback((kind: 'write' | 'check', sectionId: number) =>
-    kind === 'write' ? startReportedRun(() => startSectionWriting(bookId, sectionId), 'Writer')
-      : startReportedRun(() => startContinuityCheck(bookId, { sectionId }), 'ContinuityChecker'),
-  [startReportedRun, bookId])
+  // Interactive books write in the book chat (a Write suggestion applied at once); Autonomous books run the Writer.
+  const handleChapterRun = useCallback((kind: 'write' | 'edit' | 'check', chapterId: number) => {
+    if (kind === 'write') {
+      if (!confirmSkipping(bookRef.current?.chapters?.find(c => c.id === chapterId)?.number)) return Promise.resolve()
+      return bookRef.current?.mode === 'Interactive'
+        ? startReportedRun(() => writeChapterInChat(bookId, chapterId), 'BookChat')
+        : startReportedRun(() => startWriting(bookId, chapterId), 'Writer')
+    }
+    return kind === 'edit' ? startReportedRun(() => startEditing(bookId, chapterId), 'Editor')
+      : startReportedRun(() => startContinuityCheck(bookId, { chapterId }), 'ContinuityChecker')
+  }, [startReportedRun, confirmSkipping, bookId])
+
+  const handleSectionRun = useCallback((kind: 'write' | 'check', sectionId: number) => {
+    if (kind === 'write') {
+      const first = (bookRef.current?.chapters ?? []).filter(c => c.sectionId === sectionId && !c.isArchived)
+        .sort((a, b) => a.number - b.number)[0]
+      if (!confirmSkipping(first?.number)) return Promise.resolve()
+      return bookRef.current?.mode === 'Interactive'
+        ? startReportedRun(() => writeSectionInChat(bookId, sectionId), 'BookChat')
+        : startReportedRun(() => startSectionWriting(bookId, sectionId), 'Writer')
+    }
+    return startReportedRun(() => startContinuityCheck(bookId, { sectionId }), 'ContinuityChecker')
+  }, [startReportedRun, confirmSkipping, bookId])
 
   const handleStop = async () => {
     try { await stopWorkflow(bookId) } catch { /* ignore */ }

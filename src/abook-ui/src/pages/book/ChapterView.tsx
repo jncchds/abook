@@ -265,11 +265,15 @@ export default function ChapterView() {
               <span className="phase-status-badge" style={{ background: chapter.status === 'Done' ? 'rgba(34,197,94,0.15)' : statusColor(chapter.status) + '22', color: chapter.status === 'Done' ? '#22c55e' : statusColor(chapter.status) }}>{chapter.status}</span>
             )}
             {chapter.isArchived && <span className="history-source-badge">archived</span>}
-            {autonomous && !isRunning && !chapter.isArchived && (
+            {!isRunning && !chapter.isArchived && (
               <button className="btn-icon" onClick={() => {
                 if (hasText && !confirm('Write this chapter again from its outline? The current text stays in its version history.')) return
                 handleChapterRun('write', chapter.id)
-              }} title="Have the Writer write this chapter from its outline">{hasText ? '✍️ Rewrite' : '✍️ Write'}</button>
+              }} title={autonomous
+                ? 'Have the Writer write this chapter from its outline'
+                : 'Write this chapter in the book chat from its outline; it is checked and the fixes are offered as suggestions'}>
+                {hasText ? '✍️ Rewrite' : '✍️ Write'}
+              </button>
             )}
             {autonomous && !isRunning && !chapter.isArchived && hasText && (
               <button className="btn-icon" onClick={() => handleChapterRun('edit', chapter.id)}
