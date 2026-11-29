@@ -121,9 +121,11 @@ export default function PlotThreads() {
     <div>
       <div className="page-header">
         <h2>Plot Threads ({activeThreads.length}{archivedThreads.length > 0 ? ' + ' + archivedThreads.length + ' archived' : ''})</h2>
-        <button className="btn-sm" onClick={() => { setForm({}); setAddingThread(true); setEditingId(null) }}>+ Add</button>
+        <div className="page-header-actions">
+          <button className="btn-sm" onClick={() => { setForm({}); setAddingThread(true); setEditingId(null) }}>+ Add</button>
+          <PhaseActionBar phase="plotthreads" onClear={() => setPlotThreads([])} onHistory={handleOpenHistory} />
+        </div>
       </div>
-      <PhaseActionBar phase="plotthreads" onClear={() => setPlotThreads([])} onHistory={handleOpenHistory} style={{ marginBottom: '1rem' }} />
 
       {addingThread && (
         <div className="card" style={{ maxWidth: 560, marginBottom: '1rem' }}>

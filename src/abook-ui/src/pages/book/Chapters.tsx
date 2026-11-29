@@ -249,18 +249,14 @@ export default function Chapters() {
           Chapters ({activeChapters.length}{archivedCount > 0 ? ' + ' + archivedCount + ' archived' : ''})
           {anyMulti && <span className="hint" style={{ fontWeight: 'normal', marginLeft: '0.5rem' }}>in {activeSectionCount} sections</span>}
         </h2>
-        {canEdit && <button className="btn-sm" onClick={() => setAddingAt({ kind: 'end' })}>+ Add</button>}
-        {canEdit && visible.length > 0 && (
-          <ActionMenu groups={[[{ label: '＋ Insert a section at the start', onClick: () => setAddingAt({ kind: 'start' }) }]]} />
-        )}
+        <div className="page-header-actions">
+          {canEdit && <button className="btn-sm" onClick={() => setAddingAt({ kind: 'end' })}>+ Add</button>}
+          {canEdit && visible.length > 0 && (
+            <ActionMenu groups={[[{ label: '＋ Insert a section at the start', onClick: () => setAddingAt({ kind: 'start' }) }]]} />
+          )}
+          <PhaseActionBar phase="chapters" onClear={() => { reloadStructure().catch(() => {}) }} clearLabel="🗑 Clear All" />
+        </div>
       </div>
-
-      <PhaseActionBar
-        phase="chapters"
-        onClear={() => { reloadStructure().catch(() => {}) }}
-        clearLabel="🗑 Clear All"
-        style={{ marginBottom: '1rem' }}
-      />
 
       <p className="hint">
         The plan is made of <strong>sections</strong>; each starts with one chapter. A section can hold several chapters —

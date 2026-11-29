@@ -124,9 +124,11 @@ export default function Characters() {
     <div>
       <div className="page-header">
         <h2>Characters ({activeChars.length}{archivedChars.length > 0 ? ' + ' + archivedChars.length + ' archived' : ''})</h2>
-        <button className="btn-sm" onClick={() => { setCharForm({}); setAddingChar(true); setEditingCharId(null) }}>+ Add</button>
+        <div className="page-header-actions">
+          <button className="btn-sm" onClick={() => { setCharForm({}); setAddingChar(true); setEditingCharId(null) }}>+ Add</button>
+          <PhaseActionBar phase="characters" onClear={() => setCharacters([])} onHistory={handleOpenHistory} />
+        </div>
       </div>
-      <PhaseActionBar phase="characters" onClear={() => setCharacters([])} onHistory={handleOpenHistory} style={{ marginBottom: '1rem' }} />
       {!isRunning && activeChars.length > 0 && (book.illustrationsEnabled || illustrations.length > 0) && (
         <div style={{ marginBottom: '1rem' }}>
           <button className="btn-sm btn-secondary" onClick={() => {

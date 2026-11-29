@@ -146,14 +146,11 @@ export default function Clarifications() {
     <div>
       <div className="page-header">
         <h2>Clarifications ({answered.length}{open.length > 0 ? ` + ${open.length} open` : ''}{archived.length > 0 ? ` + ${archived.length} archived` : ''})</h2>
-        <button className="btn-sm" onClick={() => startEdit(null)}>+ Add</button>
+        <div className="page-header-actions">
+          <button className="btn-sm" onClick={() => startEdit(null)}>+ Add</button>
+          <PhaseActionBar phase="clarifications" clearLabel="🗄 Archive all" onClear={() => { refreshClarifications() }} />
+        </div>
       </div>
-      <PhaseActionBar
-        phase="clarifications"
-        clearLabel="🗄 Archive all"
-        onClear={() => { refreshClarifications() }}
-        style={{ marginBottom: '0.75rem' }}
-      />
       <p className="empty" style={{ marginBottom: '1rem' }}>
         The planner's questions and your answers, plus your notes between planning phases. Every answered
         clarification is added to the premise whenever an agent uses it; archived ones are ignored. Once the

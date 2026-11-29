@@ -108,17 +108,18 @@ export default function StoryBiblePage() {
         <div className="bible-view">
           <div className="page-header">
             <h2>Story Bible</h2>
-            {locked
-              ? <button className="btn-sm btn-ghost" onClick={handleOpenHistory}>📜 History</button>
-              : <button className="btn-edit-book" onClick={() => { setBibleForm(storyBible ?? {}); setEditingBible(true) }}>✎ Edit</button>}
+            <div className="page-header-actions">
+              {!locked && <button className="btn-edit-book" onClick={() => { setBibleForm(storyBible ?? {}); setEditingBible(true) }}>✎ Edit</button>}
+              {/* The phase bar has its own History; Interactive books have no phase bar. */}
+              {book.mode !== 'Interactive'
+                ? <PhaseActionBar phase="storybible" onClear={() => setStoryBible(null)} onHistory={handleOpenHistory} />
+                : locked && <button className="btn-sm btn-ghost" onClick={handleOpenHistory}>📜 History</button>}
+            </div>
           </div>
           {locked && (
             <div className="locked-banner">
               🔒 Locked since writing started — the premise and Story Bible are fixed canon. Unlock them in Book Settings to change them.
             </div>
-          )}
-          {book.mode !== 'Interactive' && (
-            <PhaseActionBar phase="storybible" onClear={() => setStoryBible(null)} onHistory={handleOpenHistory} />
           )}
           {(() => {
             const preview = storyBibleStream ? parseStoryBibleStream(storyBibleStream) : null
