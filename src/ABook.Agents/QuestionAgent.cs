@@ -30,7 +30,7 @@ public class QuestionAgent : AgentBase
 
         var (client, config) = await GetChatClientAsync(bookId);
         var messages = new List<LlmChatMessage>();
-        messages.Add(new LlmChatMessage(LlmChatRole.System, PromptTemplates.QuestionGatheringSystem(language)));
+        messages.Add(new LlmChatMessage(LlmChatRole.System, Prompts.Current.QuestionGatheringSystem(language)));
         messages.Add(new LlmChatMessage(LlmChatRole.User, bookContext));
 
         string response;

@@ -48,7 +48,7 @@ public class PlannerAgent : AgentBase
             : InterpolateSystemPrompt(DefaultPrompts.ChapterOutlines, book, bible);
         messages.Add(new LlmChatMessage(LlmChatRole.System, systemPrompt));
         messages.Add(new LlmChatMessage(LlmChatRole.User,
-            PromptTemplates.ChapterOutlinesUser(book, bible, characters, threads, ancestorReference, BuildExistingBlock(existing, existingChapters))));
+            Prompts.Current.ChapterOutlinesUser(book, bible, characters, threads, ancestorReference, BuildExistingBlock(existing, existingChapters))));
 
         var (chapterRaw, failure) = await StreamJsonResponseAsync(
             client, config, messages, bookId, null, AgentRole.ChaptersAgent, JsonSchemas.ChapterOutlines, ct);
@@ -116,7 +116,7 @@ public class PlannerAgent : AgentBase
             alreadyWritten = chapters.Any(c => c.SectionId == s.Id && !string.IsNullOrWhiteSpace(c.Content)),
         }));
 
-        return PromptTemplates.ExistingChapterOutlines(json);
+        return Prompts.Current.ExistingChapterOutlines(json);
     }
 
     // ── Section breakdown ───────────────────────────────────────────────────────
@@ -163,8 +163,8 @@ public class PlannerAgent : AgentBase
         var sections = await Repo.GetSectionsAsync(bookId);
         var messages = new List<LlmChatMessage>
         {
-            new(LlmChatRole.System, PromptTemplates.SectionBreakdownSystem),
-            new(LlmChatRole.User, PromptTemplates.SectionBreakdownUser(book, bible, characters, sections, section,
+            new(LlmChatRole.System, Prompts.Current.SectionBreakdownSystem),
+            new(LlmChatRole.User, Prompts.Current.SectionBreakdownUser(book, bible, characters, sections, section,
                 chapterCount, await BuildAncestorReferenceAsync(bookId, ct))),
         };
         var (raw, failure) = await StreamJsonResponseAsync(

@@ -25,7 +25,7 @@ public class BookChatNotesTests
     {
         Assert.Equal([new BookChatNote(3, 1, "Past tense."), new BookChatNote(7, 2, "No swearing.")], BookChatNote.Of(Clarifications));
 
-        var digest = PromptTemplates.BookChatDigest(
+        var digest = Prompts.Current.BookChatDigest(
             new Book { Title = "B", Premise = "P", Clarifications = [.. Clarifications] }, false, null, [], [], [], []);
         Assert.Contains("[N1] Q: Q3 A: Past tense.", digest);
         Assert.Contains("[N2] Q: Q7 A: No swearing.", digest);

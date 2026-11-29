@@ -9,7 +9,7 @@ public class BookChatReviseTests
     [Fact]
     public void ReviseTurn_CarriesEverySuggestionInFull_AndTheNote()
     {
-        var turn = PromptTemplates.BookChatReviseTurn("", "Here is what I propose.",
+        var turn = Prompts.Current.BookChatReviseTurn("", "Here is what I propose.",
         [
             ("Pending", "upsert_character", "Make Mortimer crueler", """{"type":"upsert_character","name":"Mortimer"}""", null),
             ("Applied", "add_note", "Remember the storm", """{"type":"add_note","text":"storm"}""", null),

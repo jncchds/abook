@@ -430,7 +430,7 @@ public abstract class AgentBase
 
             var ancestryIds = await Repo.GetAncestryBookIdsAsync(bookId, ct);
             var chunks = await VectorStore.SearchAsync(bookId, embedding, topK, ancestryIds, ct);
-            return PromptTemplates.RagPassages(chunks.Select(c => (c.ChapterNumber, c.Text)));
+            return Prompts.Current.RagPassages(chunks.Select(c => (c.ChapterNumber, c.Text)));
         }
         catch (OperationCanceledException ex)
         {
@@ -474,7 +474,7 @@ public abstract class AgentBase
 
     /// <summary>Established facts of the earlier books in the series; empty for a book with no base book.</summary>
     protected async Task<string> BuildAncestorReferenceAsync(int bookId, CancellationToken ct) =>
-        PromptTemplates.AncestorReference(await Repo.GetAncestorPlanningContextAsync(bookId, ct));
+        Prompts.Current.AncestorReference(await Repo.GetAncestorPlanningContextAsync(bookId, ct));
 
     /// <summary>Parses a chapter's JSON list of names (characters involved / plot threads); malformed JSON yields an empty list.</summary>
     protected internal static List<string> ParseNameList(string? json)
@@ -494,8 +494,10 @@ public abstract class AgentBase
             if (string.IsNullOrWhiteSpace(stripped)) { lines.RemoveAt(0); continue; }
 
             var chapterPrefix = $"chapter {number}";
+            var localPrefix = $"{Prompts.Current.ChapterHeadingWord} {number}";
             bool looksLikeHeading =
                 stripped.StartsWith(chapterPrefix, StringComparison.OrdinalIgnoreCase) ||
+                stripped.StartsWith(localPrefix, StringComparison.OrdinalIgnoreCase) ||
                 string.Equals(stripped, title, StringComparison.OrdinalIgnoreCase) ||
                 System.Text.RegularExpressions.Regex.IsMatch(stripped,
                     @"^chapter\s+(one|two|three|four|five|six|seven|eight|nine|ten|\d+)\b",
@@ -515,9 +517,9 @@ public abstract class AgentBase
         var result = prompt
             .Replace(PromptPlaceholders.Title, book.Title ?? "")
             .Replace(PromptPlaceholders.Genre, book.Genre ?? "")
-            .Replace(PromptPlaceholders.Premise, PromptTemplates.Premise(book))
+            .Replace(PromptPlaceholders.Premise, Prompts.Current.Premise(book))
             .Replace(PromptPlaceholders.Language, book.Language ?? "English")
-            .Replace(PromptPlaceholders.ChapterCount, PromptTemplates.ChapterCount(book));
+            .Replace(PromptPlaceholders.ChapterCount, Prompts.Current.ChapterCount(book));
 
         if (bible is not null)
         {
@@ -568,7 +570,7 @@ public abstract class AgentBase
                 .Where(p => !string.IsNullOrWhiteSpace(p))
                 .ToArray();
 
-            return PromptTemplates.PreviousChapterEnding(prev, paras.TakeLast(paragraphCount));
+            return Prompts.Current.PreviousChapterEnding(prev, paras.TakeLast(paragraphCount));
         }
         catch { return string.Empty; }
     }

@@ -36,7 +36,7 @@ public class StoryBibleAgent : AgentBase
 
         messages.Add(new LlmChatMessage(LlmChatRole.System, systemPrompt));
         messages.Add(new LlmChatMessage(LlmChatRole.User,
-            PromptTemplates.StoryBibleUser(book, ancestorReference)));
+            Prompts.Current.StoryBibleUser(book, ancestorReference)));
 
         var raw = await StreamResponseAsync(client, config, messages, bookId, null, AgentRole.StoryBibleAgent, ct, jsonSchema: JsonSchemas.StoryBible);
 

@@ -1,6 +1,7 @@
 using ABook.Api.Auth;
 using ABook.Api.Services;
 using ABook.Core.Interfaces;
+using ABook.Core.Localization;
 using ABook.Core.Models;
 using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Identity;
@@ -106,7 +107,8 @@ public class AuthController : ControllerBase
             id = userId,
             username = user.Username,
             displayName = user.DisplayName ?? user.Username,
-            isAdmin = User.IsInRole("Admin")
+            isAdmin = User.IsInRole("Admin"),
+            language = user.Language
         });
     }
 
@@ -122,6 +124,22 @@ public class AuthController : ControllerBase
         user.DisplayName = string.IsNullOrEmpty(name) ? null : name;
         await _users.UpdateAsync(user);
         return Ok(new { displayName = user.DisplayName ?? user.Username });
+    }
+
+    /// <summary>Sets the user's UI language (a supported language code), or clears it (null) to follow the browser.</summary>
+    [HttpPut("language")]
+    [Authorize]
+    public async Task<IActionResult> UpdateLanguage([FromBody] UpdateLanguageRequest req)
+    {
+        var userId = int.Parse(User.FindFirstValue(ClaimTypes.NameIdentifier)!);
+        var user = await _users.GetByIdAsync(userId);
+        if (user is null) return Unauthorized();
+        var code = SupportedLanguages.NormalizeCode(req.Language);
+        if (code is null && !string.IsNullOrWhiteSpace(req.Language))
+            return BadRequest(new { message = $"Unsupported language: {req.Language}." });
+        user.Language = code;
+        await _users.UpdateAsync(user);
+        return Ok(new { language = user.Language });
     }
 
     [HttpGet("api-token")]
@@ -160,3 +178,4 @@ public class AuthController : ControllerBase
 
 public record AuthRequest(string Username, string Password);
 public record UpdateProfileRequest(string? DisplayName);
+public record UpdateLanguageRequest(string? Language);

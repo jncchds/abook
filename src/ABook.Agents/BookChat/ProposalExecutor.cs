@@ -366,7 +366,7 @@ public class ProposalExecutor(
             else if (added.Type == BookChatActions.UpdateChapterOutline)
             {
                 actions.Add(Raw(BookChatActions.ReviseChapter, $"Revise {name} to follow its new outline", chapter: chapter.Number,
-                    instructions: PromptTemplates.BookChatReviseToOutline));
+                    instructions: Prompts.Current.BookChatReviseToOutline));
                 lines.Add($"{name} is already written — revise it to follow the new outline, or keep it as it is.");
             }
         }
@@ -772,7 +772,7 @@ public class ProposalExecutor(
                 originalText: issue.OriginalText, replacementText: issue.ReplacementText));
         if (rewrites.Count > 0)
             actions.Add(Raw(BookChatActions.ReviseChapter, $"Revise Chapter {chapter.Number} for {rewrites.Count} issue(s)",
-                chapter: chapter.Number, instructions: PromptTemplates.RewriteInstructions(rewrites, null)));
+                chapter: chapter.Number, instructions: Prompts.Current.RewriteInstructions(rewrites, null)));
         return patches.Length + rewrites.Count == 0
             ? "The continuity check found no issues."
             : $"The continuity check found {patches.Length + rewrites.Count} issue(s): {result.Summary}";

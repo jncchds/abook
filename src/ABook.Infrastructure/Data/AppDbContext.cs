@@ -66,6 +66,7 @@ public partial class AppDbContext : DbContext
             // One Telegram account per abook user and the other way round (nulls — not linked — don't count).
             u.HasIndex(x => x.TelegramUserId).IsUnique();
             u.Property(x => x.TelegramUsername).HasMaxLength(100);
+            u.Property(x => x.Language).HasMaxLength(10);
             u.Property(x => x.PasswordHash).IsRequired();
             u.HasOne(x => x.DefaultPreset)
              .WithMany()

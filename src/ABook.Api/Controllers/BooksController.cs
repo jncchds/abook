@@ -1,5 +1,6 @@
 using ABook.Agents;
 using ABook.Core.Interfaces;
+using ABook.Core.Localization;
 using ABook.Core.Models;
 using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
@@ -34,6 +35,13 @@ public class BooksController : ControllerBase
             ? int.Parse(User.FindFirst(System.Security.Claims.ClaimTypes.NameIdentifier)!.Value)
             : (int?)null;
 
+    /// <summary>A new book without a language starts in its author's UI language (English when they have none).</summary>
+    private async Task<string> DefaultBookLanguageAsync(IUserRepository users)
+    {
+        var user = CurrentUserId is int id ? await users.GetByIdAsync(id) : null;
+        return (SupportedLanguages.Find(user?.Language) ?? SupportedLanguages.English).EnglishName;
+    }
+
     private static string NormalizeGenre(string g) =>
         string.Join(", ", g.Split(',').Select(x => x.Trim()).Where(x => x.Length > 0));
 
@@ -52,7 +60,7 @@ public class BooksController : ControllerBase
     }
 
     [HttpPost]
-    public async Task<IActionResult> Create([FromBody] CreateBookRequest req)
+    public async Task<IActionResult> Create([FromBody] CreateBookRequest req, [FromServices] IUserRepository users)
     {
         Book? baseBook = null;
         if (req.BaseBookId is int baseBookId)
@@ -73,7 +81,7 @@ public class BooksController : ControllerBase
             Premise = req.Premise,
             Genre = NormalizeGenre(req.Genre),
             TargetChapterCount = Math.Max(0, target),
-            Language = baseBook?.Language ?? req.Language ?? "English",
+            Language = baseBook?.Language ?? (string.IsNullOrWhiteSpace(req.Language) ? await DefaultBookLanguageAsync(users) : req.Language.Trim()),
             Mode = mode,
             UserId = CurrentUserId
         };
@@ -203,9 +211,12 @@ public class BooksController : ControllerBase
     {
         var ownershipError = await ControllerExtensions.RequireBookOwnershipAsync(this, id, _repo);
         if (ownershipError is not null) return ownershipError;
+        var book = await _repo.GetByIdAsync(id);
+        using var _ = Prompts.Use(book?.Language);
 
         return Ok(new
         {
+            promptLanguage = Prompts.IsTranslated(book?.Language) ? SupportedLanguages.Find(book?.Language)!.Code : SupportedLanguages.English.Code,
             storyBibleSystemPrompt = DefaultPrompts.StoryBible,
             charactersSystemPrompt = DefaultPrompts.Characters,
             plotThreadsSystemPrompt = DefaultPrompts.PlotThreads,
@@ -298,7 +309,7 @@ public record CreateBookRequest(
     string Premise,
     string Genre,
     int? TargetChapterCount = null,
-    string? Language = "English",
+    string? Language = null,
     BookMode? Mode = null,
     int? BaseBookId = null);
 

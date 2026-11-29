@@ -21,6 +21,11 @@ public class AppUser
     /// <summary>The linked Telegram account's display name (@username or name), for the web UI.</summary>
     public string? TelegramUsername { get; set; }
     public DateTime? TelegramLinkedAt { get; set; }
+    /// <summary>
+    /// The UI language the user chose (a <see cref="ABook.Core.Localization.SupportedLanguages"/> code), or null to follow
+    /// the browser. It is also the language new books start in.
+    /// </summary>
+    public string? Language { get; set; }
 
     [JsonIgnore] public LlmPreset? DefaultPreset { get; set; }
 

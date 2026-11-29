@@ -213,7 +213,7 @@ public class EditorAgent : AgentBase
         var messages = new List<LlmChatMessage>
         {
             new(LlmChatRole.System, EditorSystemPrompt(book, bible)),
-            new(LlmChatRole.User, PromptTemplates.EditorPolishUser(chapter, synopsesBlock, rag, humanAttentionPoints)),
+            new(LlmChatRole.User, Prompts.Current.EditorPolishUser(chapter, synopsesBlock, rag, humanAttentionPoints)),
         };
 
         var edited = await StreamResponseAsync(client, config, messages, bookId, chapterId, AgentRole.Editor, ct,
@@ -275,7 +275,7 @@ public class EditorAgent : AgentBase
         var messages = new List<LlmChatMessage>
         {
             new(LlmChatRole.System, EditorSystemPrompt(book, bible)),
-            new(LlmChatRole.User, PromptTemplates.EditorRewriteUser(chapter, synopsesBlock, rag, rewrites, authorNotes)),
+            new(LlmChatRole.User, Prompts.Current.EditorRewriteUser(chapter, synopsesBlock, rag, rewrites, authorNotes)),
         };
 
         var edited = await StreamResponseAsync(client, config, messages, bookId, chapterId, AgentRole.Editor, ct,

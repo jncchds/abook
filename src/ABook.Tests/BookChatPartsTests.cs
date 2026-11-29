@@ -38,8 +38,8 @@ public class BookChatPartsTests
     public void SystemPrompt_ExplainsParts_OnlyWhenTheyMayBeAskedFor()
     {
         var book = new Book { Title = "B", Genre = "G", Language = "English" };
-        var on = PromptTemplates.BookChatSystem(book, false, BookChatActions.Available(false), partRequests: true);
-        var off = PromptTemplates.BookChatSystem(book, false, BookChatActions.Available(false));
+        var on = Prompts.Current.BookChatSystem(book, false, BookChatActions.Available(false), partRequests: true);
+        var off = Prompts.Current.BookChatSystem(book, false, BookChatActions.Available(false));
 
         Assert.Contains("\"parts\"", on);
         Assert.Contains("chapter_text", on);
@@ -72,13 +72,13 @@ public class BookChatPartsTests
         Assert.Contains("outline: Planned.", parts[1].Body);
         Assert.Contains("personality: Wry", parts[2].Body);
         // Chapter 3 is cut to the room left.
-        Assert.EndsWith(PromptTemplates.BookChatPartCut, parts[4].Body);
-        Assert.True(parts.Sum(p => p.Body.Length) <= 6000 + PromptTemplates.BookChatPartCut.Length);
+        Assert.EndsWith(Prompts.Current.BookChatPartCut, parts[4].Body);
+        Assert.True(parts.Sum(p => p.Body.Length) <= 6000 + Prompts.Current.BookChatPartCut.Length);
         Assert.Equal(4, missing.Count);   // chapter 2 not written, unknown thread, no chapter 9, unknown kind
         Assert.Contains(missing, m => m.StartsWith("chapter_text 2:"));
         Assert.Contains(missing, m => m.StartsWith("section 1:"));
 
-        var turn = PromptTemplates.BookChatPartsTurn(parts, missing);
+        var turn = Prompts.Current.BookChatPartsTurn(parts, missing);
         Assert.Contains("## Chapter 1: One — full text", turn);
         Assert.Contains("Not available:", turn);
     }

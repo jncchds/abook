@@ -59,7 +59,7 @@ public class BookChatService(
         var message = await repo.AddChatMessageAsync(new BookChatMessage
         {
             BookId = bookId, Role = BookChatRole.Author, Status = BookChatMessageStatus.Pending, Origin = origin,
-            Content = string.IsNullOrWhiteSpace(text) ? PromptTemplates.BookChatReviseDefault : text.Trim(),
+            Content = string.IsNullOrWhiteSpace(text) ? Prompts.For((await repo.GetByIdAsync(bookId))?.Language).BookChatReviseDefault : text.Trim(),
             RevisesMessageId = revised.Id,
         });
         return await StartReplyAsync(repo, scope, bookId, message);
@@ -191,7 +191,7 @@ public class BookChatService(
             if (chapter is not { IsArchived: false }) return Refuse("That chapter isn't in the book any more.");
             return Propose("🖋 The author asked to edit the prose of this chapter.",
                 Action(BookChatActions.ReviseChapter, $"Edit the prose of Chapter {chapter.Number}", chapter.Number,
-                    instructions: Trimmed(instructions) ?? PromptTemplates.BookChatEditProse));
+                    instructions: Trimmed(instructions) ?? Prompts.For((await repo.GetByIdAsync(bookId))?.Language).BookChatEditProse));
         });
 
     /// <summary>🔍 Checks written chapters (one, or each written one of a section); the fixes come back as suggestions.</summary>

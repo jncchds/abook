@@ -17,13 +17,13 @@ public class ClarificationPromptTests
     [Fact]
     public void Premise_WithoutClarifications_IsUnchanged()
     {
-        Assert.Equal("A lighthouse keeper vanishes.", PromptTemplates.Premise(BookWith()));
+        Assert.Equal("A lighthouse keeper vanishes.", Prompts.Current.Premise(BookWith()));
     }
 
     [Fact]
     public void Premise_AppendsActiveClarificationsInOrder_AndSkipsArchivedAndBlank()
     {
-        var premise = PromptTemplates.Premise(BookWith(
+        var premise = Prompts.Current.Premise(BookWith(
             C("Who narrates?", "His daughter.", minute: 2),
             C("Is it supernatural?", "No.", minute: 1),
             C("Old question", "Dropped answer", archived: true),
@@ -41,8 +41,8 @@ public class ClarificationPromptTests
     {
         var book = BookWith(C("Is it supernatural?", "No."));
 
-        Assert.Contains("A: No.", PromptTemplates.StoryBibleUser(book, ""));
-        Assert.Contains("A: No.", PromptTemplates.QuestionGatheringUser(book, ""));
+        Assert.Contains("A: No.", Prompts.Current.StoryBibleUser(book, ""));
+        Assert.Contains("A: No.", Prompts.Current.QuestionGatheringUser(book, ""));
         Assert.Contains("A: No.", AgentBase.InterpolateSystemPrompt(DefaultPrompts.Writer, book));
     }
 }

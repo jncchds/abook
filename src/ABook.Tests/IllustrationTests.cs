@@ -165,16 +165,16 @@ public class IllustrationPlannerParseTests
         var cards = new[] { new CharacterCard { Id = 2, Name = "Boris", VisualPrompt = "a stocky man" } };
         var assets = new[] { new VisualAsset { Name = "Boris — usual outfit", CharacterCardId = 2, Description = "wearing a coat" } };
         Assert.Equal("- Boris: a stocky man (usual outfit: asset \"Boris — usual outfit\")",
-            PromptTemplates.CharacterVisuals(cards, assets));
+            Prompts.Current.CharacterVisuals(cards, assets));
     }
 
     [Fact]
     public void ChapterIllustrationsUser_UsesConfiguredBaseCountAndListsAssets()
     {
-        var text = PromptTemplates.ChapterIllustrationsUser(
+        var text = Prompts.Current.ChapterIllustrationsUser(
             new Book { Title = "T", Language = "English" }, new Chapter { Number = 1, Title = "C" }, ["One."],
             "(none)", "(none)", imagesPerChapter: 3,
-            visualAssets: PromptTemplates.VisualAssets([new VisualAsset { Name = "the lamp", Kind = VisualAssetKind.Object, Description = "a brass lamp" }]));
+            visualAssets: Prompts.Current.VisualAssets([new VisualAsset { Name = "the lamp", Kind = VisualAssetKind.Object, Description = "a brass lamp" }]));
         Assert.Contains("Plan 3 illustrations", text);
         Assert.Contains("not a hard limit", text);
         Assert.Contains("- \"the lamp\" (object): a brass lamp", text);
@@ -198,11 +198,11 @@ public class IllustrationPlannerParseTests
     {
         var book = new Book { Title = "Fog", Genre = "Mystery" };
         var atCfg1 = AgentBase.InterpolateSystemPrompt(DefaultPrompts.Illustrator, book, new StoryBible(),
-            visualStyle: "ink", negativePrompts: PromptTemplates.NegativePromptSupport(1.0));
+            visualStyle: "ink", negativePrompts: Prompts.Current.NegativePromptSupport(1.0));
         Assert.Contains("ignores them", atCfg1);
         Assert.Contains("Never rely on the negative prompt", atCfg1);
         Assert.DoesNotContain("{NEGATIVE_PROMPTS}", atCfg1);
-        Assert.Contains("applies them", PromptTemplates.NegativePromptSupport(2.0));
+        Assert.Contains("applies them", Prompts.Current.NegativePromptSupport(2.0));
     }
 
     [Fact]
@@ -212,10 +212,10 @@ public class IllustrationPlannerParseTests
         var chapter = new Chapter { Number = 1, Title = "Gate" };
         string[] requests =
         [
-            PromptTemplates.CharacterVisualsUser(book, [new CharacterCard { Name = "Anna" }], "(none)"),
-            PromptTemplates.StyleSheetUser(book, null, "ink wash"),
-            PromptTemplates.ChapterIllustrationsUser(book, chapter, ["One."], "(none)", "(none)"),
-            PromptTemplates.CoverUser(book, null, "", "(none)"),
+            Prompts.Current.CharacterVisualsUser(book, [new CharacterCard { Name = "Anna" }], "(none)"),
+            Prompts.Current.StyleSheetUser(book, null, "ink wash"),
+            Prompts.Current.ChapterIllustrationsUser(book, chapter, ["One."], "(none)", "(none)"),
+            Prompts.Current.CoverUser(book, null, "", "(none)"),
         ];
         Assert.All(requests, r => Assert.Contains("Do not rely on negative prompts", r));
     }

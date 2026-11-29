@@ -1,4 +1,5 @@
 using System.Text;
+using ABook.Core.Localization;
 using ABook.Core.Models;
 
 namespace ABook.Agents;
@@ -6,9 +7,12 @@ namespace ABook.Agents;
 // ─────────────────────────────────────────────────────────────────────────────
 // Single home for every piece of text sent to an LLM (and for the RAG search queries).
 //   • PromptPlaceholders — tokens usable in per-book system prompt overrides
-//   • DefaultPrompts     — overridable system prompts, one per agent
-//   • PromptTemplates    — fixed system prompts, user-message templates and context blocks
-//   • RagQueries         — embedding search queries used to retrieve prior-chapter passages
+//   • Prompts            — picks the prompt set for a book's language (Prompts.Current during a run)
+//   • PromptTemplates    — the English prompt set: default system prompts, fixed system prompts,
+//                          user-message templates and context blocks, RAG queries. Each other language
+//                          is a subclass in Prompts/ that overrides the text (anything it leaves out
+//                          stays English).
+//   • DefaultPrompts / RagQueries — shortcuts to the current set's overridable prompts and queries
 // Agents gather data and call into these; they must not build prompt text themselves.
 // ─────────────────────────────────────────────────────────────────────────────
 
@@ -70,13 +74,122 @@ public static class PromptPlaceholders
 }
 
 /// <summary>
-/// Default system prompt templates for every agent.
+/// The prompt sets, one per supported language (<see cref="SupportedLanguages"/>), and the one in use.
+/// A book whose language has no set gets the English one. To add a language: subclass
+/// <see cref="PromptTemplates"/> in Prompts/ and add it to <see cref="Sets"/>.
+/// </summary>
+public static class Prompts
+{
+    public static readonly PromptTemplates English = new();
+
+    private static readonly IReadOnlyDictionary<string, PromptTemplates> Sets = new Dictionary<string, PromptTemplates>
+    {
+        [SupportedLanguages.English.Code] = English,
+        [SupportedLanguages.Ukrainian.Code] = new UkrainianPrompts(),
+        [SupportedLanguages.Russian.Code] = new RussianPrompts(),
+        [SupportedLanguages.Polish.Code] = new PolishPrompts(),
+        [SupportedLanguages.German.Code] = new GermanPrompts(),
+    };
+
+    private static readonly AsyncLocal<PromptTemplates?> Scope = new();
+
+    /// <summary>The set for a book's (free-form) language: its translation when abook has one, otherwise English.</summary>
+    public static PromptTemplates For(string? language) =>
+        SupportedLanguages.Find(language) is { } l && Sets.TryGetValue(l.Code, out var set) ? set : English;
+
+    /// <summary>Whether prompts are translated into this language (otherwise the English ones are used).</summary>
+    public static bool IsTranslated(string? language) =>
+        SupportedLanguages.Find(language) is { } l && Sets.ContainsKey(l.Code);
+
+    /// <summary>The set in use in this async flow — the run's book language (see <see cref="Use"/>), English outside one.</summary>
+    public static PromptTemplates Current => Scope.Value ?? English;
+
+    /// <summary>Makes the set for <paramref name="language"/> current for this async flow until disposed.</summary>
+    public static IDisposable Use(string? language)
+    {
+        var previous = Scope.Value;
+        Scope.Value = For(language);
+        return new Restore(previous);
+    }
+
+    private sealed class Restore(PromptTemplates? previous) : IDisposable
+    {
+        public void Dispose() => Scope.Value = previous;
+    }
+}
+
+/// <summary>
+/// Default system prompt templates for every agent, in the current prompt language (<see cref="Prompts.Current"/>).
 /// All prompts use <see cref="PromptPlaceholders"/> tokens which are substituted
 /// at runtime via <c>AgentBase.InterpolateSystemPrompt</c>.
 /// </summary>
 public static class DefaultPrompts
 {
-    public static readonly string StoryBible =
+    public static string StoryBible => Prompts.Current.StoryBibleSystem;
+    public static string Characters => Prompts.Current.CharactersSystem;
+    public static string PlotThreads => Prompts.Current.PlotThreadsSystem;
+    public static string ChapterOutlines => Prompts.Current.ChapterOutlinesSystem;
+    public static string Writer => Prompts.Current.WriterSystemDefault;
+    public static string Illustrator => Prompts.Current.IllustratorSystem;
+    public static string Editor => Prompts.Current.EditorSystem;
+    public static string ContinuityCheckerPerChapter => Prompts.Current.CheckerPerChapterSystem;
+    public static string ContinuityCheckerFull => Prompts.Current.CheckerFullSystem;
+}
+
+/// <summary>Embedding search queries used to retrieve prior-chapter passages (RAG), in the current prompt language.</summary>
+public static class RagQueries
+{
+    public static string Characters(IReadOnlyList<string> characterNames) => Prompts.Current.RagCharacters(characterNames);
+    public static string Locations(string outline) => Prompts.Current.RagLocations(outline);
+    public static string Threads(IReadOnlyList<string> threadNames, string outline) => Prompts.Current.RagThreads(threadNames, outline);
+    public static string RepeatedPhrases => Prompts.Current.RagRepeatedPhrases;
+    /// <summary>Queries the quality checker runs to find passages that commonly hold contradictions.</summary>
+    public static IReadOnlyList<string> Checker => Prompts.Current.RagChecker;
+}
+
+/// <summary>
+/// The English prompt set: every text sent to an LLM. Static members are language-neutral (limits, formatting);
+/// virtual members are text, which a language subclass overrides. Methods take already-loaded data and only format it.
+/// Parsed reply markers ("None", <see cref="PreWriteNoIssuesMarker"/>, "## Editorial Notes") and JSON keys and enum
+/// values stay English in every language.
+/// </summary>
+public class PromptTemplates
+{
+    // ══ Labels shared by the templates ═════════════════════════════════════════
+
+    public virtual string TitleLabel => "Title";
+    public virtual string BookTitleLabel => "Book title";
+    public virtual string GenreLabel => "Genre";
+    public virtual string PremiseLabel => "Premise";
+    public virtual string TargetChaptersLabel => "Target chapters";
+    public virtual string TargetSectionsLabel => "Target section count (parts of the story, most told in one chapter)";
+    public virtual string StoryBibleLabel => "Story Bible";
+    public virtual string SettingLabel => "Setting";
+    public virtual string TimePeriodLabel => "Time period";
+    public virtual string ThemesLabel => "Themes";
+    public virtual string ToneLabel => "Tone & style";
+    public virtual string WorldRulesLabel => "World rules";
+    public virtual string CharactersLabel => "Characters";
+    public virtual string PlotThreadsLabel => "Plot Threads";
+    public virtual string AppearanceLabel => "Appearance";
+    public virtual string PersonalityLabel => "Personality";
+    public virtual string BackstoryLabel => "Backstory";
+    public virtual string GoalLabel => "Goal/motivation";
+    public virtual string ArcLabel => "Arc";
+    public virtual string NotesLabel => "Notes";
+    public virtual string OutlineLabel => "Outline";
+    public virtual string PovLabel => "Point of view";
+    public virtual string NoneYet => "(none yet)";
+    public virtual string NoneLabel => "(none)";
+    public virtual string Chapter(int number) => $"Chapter {number}";
+    public virtual string ChapterShort(int number) => $"Ch.{number}";
+    public virtual string Section(int number) => $"Section {number}";
+    /// <summary>The word a model may start a chapter with as a heading ("Chapter 3"), which the writer's output is stripped of.</summary>
+    public virtual string ChapterHeadingWord => "chapter";
+
+    // ══ Default (overridable) system prompts ═══════════════════════════════════
+
+    public virtual string StoryBibleSystem =>
         $"""
         You are a world-building expert. Your task is to create a Story Bible for a book project.
         Return a JSON object with these exact fields:
@@ -87,7 +200,7 @@ public static class DefaultPrompts
         Do not include any text, explanation, or markdown outside the JSON.
         """;
 
-    public static readonly string Characters =
+    public virtual string CharactersSystem =>
         $"""
         You are a character development expert. Your task is to create character profiles for the main
         and significant supporting characters in a book.
@@ -103,7 +216,7 @@ public static class DefaultPrompts
         Do not wrap the array in an object. Do not include any text, explanation, or markdown outside the JSON array.
         """;
 
-    public static readonly string PlotThreads =
+    public virtual string PlotThreadsSystem =>
         $"""
         You are a story structure expert. Your task is to map all major and minor plot threads
         for a book, including foreshadowing and payoff relationships.
@@ -119,7 +232,7 @@ public static class DefaultPrompts
         Do not wrap the array in an object. Do not include any text, explanation, or markdown outside the JSON array.
         """;
 
-    public static readonly string ChapterOutlines =
+    public virtual string ChapterOutlinesSystem =>
         $"""
         You are a creative writing Planner. Your task is to outline the book section by section, in detail.
         A section is one part of the story, in order. Most sections are told in a single chapter; a section
@@ -139,7 +252,7 @@ public static class DefaultPrompts
         Do not wrap the array in an object. Do not include any text, explanation, or markdown outside the JSON array.
         """;
 
-    public static readonly string Writer =
+    public virtual string WriterSystemDefault =>
         $"""
         You are a creative fiction Writer. Write compelling, immersive prose in markdown.
         Book title: {PromptPlaceholders.Title}
@@ -170,7 +283,7 @@ public static class DefaultPrompts
         - Do NOT change a character's physical or emotional state mid-scene without describing the transition.
         """;
 
-    public static readonly string Illustrator =
+    public virtual string IllustratorSystem =>
         $"""
         You are the art director and illustrator of a book. You write the prompts a text-to-image model
         renders into the book's illustrations, its cover and reference portraits of its characters.
@@ -199,7 +312,7 @@ public static class DefaultPrompts
         - Negative prompts: {PromptPlaceholders.NegativePrompts}
         """;
 
-    public static readonly string Editor =
+    public virtual string EditorSystem =>
         $"""
         You are a fiction proofreader and fixer. Apply specific corrections to the chapter without
         introducing any changes beyond what is explicitly requested.
@@ -223,7 +336,7 @@ public static class DefaultPrompts
         IMPORTANT: The entire output (prose and editorial notes) must be written in {PromptPlaceholders.Language}.
         """;
 
-    public static readonly string ContinuityCheckerPerChapter =
+    public virtual string CheckerPerChapterSystem =>
         $"""
         You are a quality checker for fiction manuscripts. Review the chapter under review for
         continuity, grammar, repetition, and style issues.
@@ -309,7 +422,7 @@ public static class DefaultPrompts
         IMPORTANT: Write all string values in {PromptPlaceholders.Language}.
         """;
 
-    public static readonly string ContinuityCheckerFull =
+    public virtual string CheckerFullSystem =>
         $"""
         You are a quality checker for fiction manuscripts. Review the complete manuscript across
         ALL chapters for continuity, grammar, repetition, and style issues.
@@ -374,26 +487,21 @@ public static class DefaultPrompts
         Book: {PromptPlaceholders.Title} | Genre: {PromptPlaceholders.Genre}
         IMPORTANT: Write all string values in {PromptPlaceholders.Language}.
         """;
-}
 
-/// <summary>
-/// Fixed (non-overridable) prompt text: user-message templates, context blocks and the system prompts
-/// of the helper calls (question gathering, pre-write outline check). Methods take already-loaded data
-/// and only format it.
-/// </summary>
-public static class PromptTemplates
-{
-    // ── Shared blocks ──────────────────────────────────────────────────────────
+    // ══ Shared blocks ══════════════════════════════════════════════════════════
+
+    public virtual string AuthorClarificationsHeading => "Author clarifications:";
+    public virtual string BookChatNotesHeading => "Author clarifications (notes — refer to them as N1, N2 …):";
 
     /// <summary>
     /// The premise with the author's active clarifications appended. Use it wherever the premise reaches
     /// a prompt, so decisions made in the clarification round are never lost.
     /// </summary>
-    public static string Premise(Book book)
+    public string Premise(Book book)
     {
         var answered = AnsweredClarifications(book.Clarifications);
         if (answered.Count == 0) return book.Premise;
-        return $"{book.Premise}\n\nAuthor clarifications:\n" +
+        return $"{book.Premise}\n\n{AuthorClarificationsHeading}\n" +
                string.Join("\n", answered.Select(c => QuestionAndAnswer(c.Question.Trim(), c.Answer.Trim()).TrimEnd()));
     }
 
@@ -405,16 +513,16 @@ public static class PromptTemplates
             .ToList();
 
     /// <summary>The premise as the book chat sees it: each clarification numbered, so update_note / archive_note can name it.</summary>
-    public static string BookChatPremise(Book book)
+    public string BookChatPremise(Book book)
     {
         var answered = AnsweredClarifications(book.Clarifications);
         if (answered.Count == 0) return book.Premise;
-        return $"{book.Premise}\n\nAuthor clarifications (notes — refer to them as N1, N2 …):\n" +
+        return $"{book.Premise}\n\n{BookChatNotesHeading}\n" +
                string.Join("\n", answered.Select((c, i) =>
                    $"[N{i + 1}] " + QuestionAndAnswer(c.Question.Trim(), c.Answer.Trim()).TrimEnd().Replace("\n", " ")));
     }
 
-    private static string Ancestor(string ancestorReference) =>
+    protected static string Ancestor(string ancestorReference) =>
         ancestorReference.Length > 0 ? $"\n{ancestorReference}" : "";
 
     /// <summary>One line per chapter: "N. **Title** — gist". Used for the synopsis spine.</summary>
@@ -428,96 +536,104 @@ public static class PromptTemplates
     public static string Gist(Chapter c) =>
         string.IsNullOrWhiteSpace(c.Summary) ? c.Outline : OneLine(c.Summary);
 
-    private static string OneLine(string text) =>
+    protected static string OneLine(string text) =>
         string.Join(' ', text.Split('\n', StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries));
+
+    public virtual string OpenEnded => "open-ended";
 
     /// <summary>
     /// The chapter count as prompts state it: the author's target, or "open-ended" for a book with no
     /// target (Interactive books grow chapter by chapter).
     /// </summary>
-    public static string ChapterCount(Book book) =>
-        book.TargetChapterCount > 0 ? book.TargetChapterCount.ToString() : "open-ended";
+    public string ChapterCount(Book book) =>
+        book.TargetChapterCount > 0 ? book.TargetChapterCount.ToString() : OpenEnded;
 
     /// <summary>The closing paragraphs of the previous chapter, handed to the Writer for continuity.</summary>
-    public static string PreviousChapterEnding(Chapter previous, IEnumerable<string> tailParagraphs) =>
+    public virtual string PreviousChapterEnding(Chapter previous, IEnumerable<string> tailParagraphs) =>
         $"[End of Chapter {previous.Number}: {previous.Title}]\n\n" + string.Join("\n\n", tailParagraphs);
 
     /// <summary>Joins retrieved RAG chunks into one passage block.</summary>
-    public static string RagPassages(IEnumerable<(int ChapterNumber, string Text)> chunks) =>
-        string.Join("\n\n---\n\n", chunks.Select(c => $"[Chapter {c.ChapterNumber}]\n{c.Text}"));
+    public string RagPassages(IEnumerable<(int ChapterNumber, string Text)> chunks) =>
+        string.Join("\n\n---\n\n", chunks.Select(c => $"[{Chapter(c.ChapterNumber)}]\n{c.Text}"));
 
     /// <summary>Joins passage blocks retrieved by separate RAG queries.</summary>
     public static string JoinRagGroups(IEnumerable<string> groups) => string.Join("\n\n===\n\n", groups);
 
     /// <summary>One answered clarifying question, as appended to the premise.</summary>
-    public static string QuestionAndAnswer(string question, string answer) =>
+    public virtual string QuestionAndAnswer(string question, string answer) =>
         $"Q: {question}\nA: {answer}\n";
+
+    public virtual string AncestorHeading => "Continuation context from previous books (reference only — do not copy verbatim):";
+    public virtual string PriorBook(string title, int id) => $"Prior Book: {title} (Id: {id})";
+    public virtual string KeyCharactersLabel => "Key Characters";
+    public virtual string ChapterSynopsesLabel => "Chapter Synopses";
 
     /// <summary>
     /// Established facts of the earlier books in a series, for planning a continuation. Lists are
     /// capped to keep the token budget: 12 characters and threads per book, and all chapter synopses
     /// only for the direct parent (the last 5 for older ancestors).
     /// </summary>
-    public static string AncestorReference(IReadOnlyList<AncestorBookContext> ancestors)
+    public string AncestorReference(IReadOnlyList<AncestorBookContext> ancestors)
     {
         if (ancestors.Count == 0) return string.Empty;
 
         var sb = new StringBuilder();
-        sb.AppendLine("Continuation context from previous books (reference only — do not copy verbatim):");
+        sb.AppendLine(AncestorHeading);
 
         foreach (var a in ancestors)
         {
             sb.AppendLine();
-            sb.AppendLine($"### Prior Book: {a.Book.Title} (Id: {a.Book.Id})");
-            sb.AppendLine($"- Genre: {a.Book.Genre}");
-            sb.AppendLine($"- Premise: {Premise(a.Book)}");
+            sb.AppendLine($"### {PriorBook(a.Book.Title, a.Book.Id)}");
+            sb.AppendLine($"- {GenreLabel}: {a.Book.Genre}");
+            sb.AppendLine($"- {PremiseLabel}: {Premise(a.Book)}");
 
             if (a.Bible is { } bible)
             {
-                sb.AppendLine("- Story Bible:");
-                if (!string.IsNullOrWhiteSpace(bible.SettingDescription)) sb.AppendLine($"  - Setting: {bible.SettingDescription}");
-                if (!string.IsNullOrWhiteSpace(bible.TimePeriod)) sb.AppendLine($"  - Time Period: {bible.TimePeriod}");
-                if (!string.IsNullOrWhiteSpace(bible.Themes)) sb.AppendLine($"  - Themes: {bible.Themes}");
-                if (!string.IsNullOrWhiteSpace(bible.ToneAndStyle)) sb.AppendLine($"  - Tone & Style: {bible.ToneAndStyle}");
-                if (!string.IsNullOrWhiteSpace(bible.WorldRules)) sb.AppendLine($"  - World Rules: {bible.WorldRules}");
+                sb.AppendLine($"- {StoryBibleLabel}:");
+                if (!string.IsNullOrWhiteSpace(bible.SettingDescription)) sb.AppendLine($"  - {SettingLabel}: {bible.SettingDescription}");
+                if (!string.IsNullOrWhiteSpace(bible.TimePeriod)) sb.AppendLine($"  - {TimePeriodLabel}: {bible.TimePeriod}");
+                if (!string.IsNullOrWhiteSpace(bible.Themes)) sb.AppendLine($"  - {ThemesLabel}: {bible.Themes}");
+                if (!string.IsNullOrWhiteSpace(bible.ToneAndStyle)) sb.AppendLine($"  - {ToneLabel}: {bible.ToneAndStyle}");
+                if (!string.IsNullOrWhiteSpace(bible.WorldRules)) sb.AppendLine($"  - {WorldRulesLabel}: {bible.WorldRules}");
             }
 
             if (a.Characters.Count > 0)
             {
-                sb.AppendLine("- Key Characters:");
+                sb.AppendLine($"- {KeyCharactersLabel}:");
                 foreach (var c in a.Characters.Take(12))
                 {
                     sb.Append($"  - {c.Name} ({c.Role})");
                     if (!string.IsNullOrWhiteSpace(c.GoalMotivation)) sb.Append($": {c.GoalMotivation}");
-                    if (!string.IsNullOrWhiteSpace(c.Personality)) sb.Append($" | Personality: {c.Personality}");
-                    if (!string.IsNullOrWhiteSpace(c.Arc)) sb.Append($" | Arc: {c.Arc}");
+                    if (!string.IsNullOrWhiteSpace(c.Personality)) sb.Append($" | {PersonalityLabel}: {c.Personality}");
+                    if (!string.IsNullOrWhiteSpace(c.Arc)) sb.Append($" | {ArcLabel}: {c.Arc}");
                     sb.AppendLine();
                 }
             }
 
             if (a.PlotThreads.Count > 0)
             {
-                sb.AppendLine("- Plot Threads:");
+                sb.AppendLine($"- {PlotThreadsLabel}:");
                 foreach (var t in a.PlotThreads.Take(12))
                     sb.AppendLine($"  - {t.Name} ({t.Type}, {t.Status}): {t.Description}");
             }
 
             if (a.Chapters.Count > 0)
             {
-                sb.AppendLine("- Chapter Synopses:");
+                sb.AppendLine($"- {ChapterSynopsesLabel}:");
                 var chapters = a.IsDirectParent ? a.Chapters : a.Chapters.TakeLast(5);
                 foreach (var ch in chapters)
                     if (!string.IsNullOrWhiteSpace(ch.Outline))
-                        sb.AppendLine($"  - Ch.{ch.Number} \"{ch.Title}\": {ch.Outline}");
+                        sb.AppendLine($"  - {ChapterShort(ch.Number)} \"{ch.Title}\": {ch.Outline}");
             }
         }
 
         return sb.ToString().Trim();
     }
 
-    // ── Question gathering ────────────────────────────────────────────────────
+    // ══ Question gathering ═════════════════════════════════════════════════════
 
-    public static string QuestionGatheringSystem(string language) =>
+    /// <summary>The system prompt of the clarifying-questions call. The reply "None" (no questions) is parsed: keep it English.</summary>
+    public virtual string QuestionGatheringSystem(string language) =>
         $"""
         You are helping plan a book. Given the book premise below, determine if there is anything
         genuinely unclear that an author decision would meaningfully change the story plan.
@@ -525,55 +641,58 @@ public static class PromptTemplates
         IMPORTANT: Ask all questions in {language}.
         Keep the number of questions to an absolute minimum — only ask when truly necessary.
         If everything is clear from the premise, respond with exactly: None.
-        If the premise ends with "Author clarifications", those questions are already answered — never ask
+        If the premise ends with "{AuthorClarificationsHeading.TrimEnd(':')}", those questions are already answered — never ask
         them again, nor anything their answers settle.
 
-        If the premise includes "Continuation context from previous books":
+        If the premise includes "{AncestorHeading.Split(" (")[0]}":
         - Do NOT re-ask worldbuilding questions already established by the prior book.
         - Focus on continuation decisions only: e.g. where this book picks up after the prior book's
           ending, what happened to key characters between books, or what this book's unique focus is.
         - Treat all facts from the prior book as established — only ask about genuine ambiguities.
         """;
 
-    public static string QuestionGatheringUser(Book book, string ancestorReference)
+    public string QuestionGatheringUser(Book book, string ancestorReference)
     {
-        var context = $"Title: {book.Title}\nGenre: {book.Genre}\nPremise: {Premise(book)}\nTarget chapters: {ChapterCount(book)}";
+        var context = $"{TitleLabel}: {book.Title}\n{GenreLabel}: {book.Genre}\n{PremiseLabel}: {Premise(book)}\n{TargetChaptersLabel}: {ChapterCount(book)}";
         return string.IsNullOrEmpty(ancestorReference) ? context : $"{context}\n\n{ancestorReference}";
     }
 
-    // ── Planning phases ───────────────────────────────────────────────────────
+    // ══ Planning phases ════════════════════════════════════════════════════════
 
-    public static string StoryBibleUser(Book book, string ancestorReference) =>
+    /// <summary>Title, genre, premise and target section count — the head of every planning request.</summary>
+    protected string PlanningHead(Book book) =>
+        $"{BookTitleLabel}: {book.Title}\n{GenreLabel}: {book.Genre}\n{PremiseLabel}: {Premise(book)}\n{TargetSectionsLabel}: {ChapterCount(book)}";
+
+    public virtual string CreateStoryBible => "Create the Story Bible for this book.";
+    public virtual string CreateCharacters => "Create detailed character profiles for this book.";
+    public virtual string CreatePlotThreads => "Create the plot thread map for this book.";
+    public virtual string CreateChapterOutlines(int count) => $"Create {count} detailed section outlines for this book.";
+
+    public string StoryBibleUser(Book book, string ancestorReference) =>
         $"""
-        Book title: {book.Title}
-        Genre: {book.Genre}
-        Premise: {Premise(book)}
-        Target section count (parts of the story, most told in one chapter): {ChapterCount(book)}
+        {PlanningHead(book)}
         {Ancestor(ancestorReference)}
 
-        Create the Story Bible for this book.
+        {CreateStoryBible}
         """;
 
-    public static string CharactersUser(Book book, StoryBible bible, string ancestorReference, string existingBlock) =>
+    public string CharactersUser(Book book, StoryBible bible, string ancestorReference, string existingBlock) =>
         $"""
-        Book title: {book.Title}
-        Genre: {book.Genre}
-        Premise: {Premise(book)}
-        Target section count (parts of the story, most told in one chapter): {ChapterCount(book)}
+        {PlanningHead(book)}
 
-        Story Bible:
-        Setting: {bible.SettingDescription}
-        Time period: {bible.TimePeriod}
-        Themes: {bible.Themes}
-        Tone & style: {bible.ToneAndStyle}
-        World rules: {bible.WorldRules}
+        {StoryBibleLabel}:
+        {SettingLabel}: {bible.SettingDescription}
+        {TimePeriodLabel}: {bible.TimePeriod}
+        {ThemesLabel}: {bible.Themes}
+        {ToneLabel}: {bible.ToneAndStyle}
+        {WorldRulesLabel}: {bible.WorldRules}
         {Ancestor(ancestorReference)}
         {existingBlock}
-        Create detailed character profiles for this book.
+        {CreateCharacters}
         """;
 
     /// <summary>Re-run block listing the saved profiles (as JSON) the model must keep, revise or extend.</summary>
-    public static string ExistingCharacters(string json) =>
+    public virtual string ExistingCharacters(string json) =>
         $"""
 
         These character profiles are already saved for this book:
@@ -585,33 +704,30 @@ public static class PromptTemplates
 
         """;
 
-    public static string CharacterSummary(IEnumerable<CharacterCard> characters) =>
-        string.Join("\n", characters.Select(c => $"- {c.Name} ({c.Role}): {c.GoalMotivation}. Arc: {c.Arc}"));
+    public string CharacterSummary(IEnumerable<CharacterCard> characters) =>
+        string.Join("\n", characters.Select(c => $"- {c.Name} ({c.Role}): {c.GoalMotivation}. {ArcLabel}: {c.Arc}"));
 
-    public static string PlotThreadsUser(
+    public string PlotThreadsUser(
         Book book, StoryBible bible, IEnumerable<CharacterCard> characters,
         string ancestorReference, string existingBlock) =>
         $"""
-        Book title: {book.Title}
-        Genre: {book.Genre}
-        Premise: {Premise(book)}
-        Target section count (parts of the story, most told in one chapter): {ChapterCount(book)}
+        {PlanningHead(book)}
 
-        Story Bible:
-        Setting: {bible.SettingDescription}
-        Time period: {bible.TimePeriod}
-        Themes: {bible.Themes}
-        World rules: {bible.WorldRules}
+        {StoryBibleLabel}:
+        {SettingLabel}: {bible.SettingDescription}
+        {TimePeriodLabel}: {bible.TimePeriod}
+        {ThemesLabel}: {bible.Themes}
+        {WorldRulesLabel}: {bible.WorldRules}
 
-        Characters:
+        {CharactersLabel}:
         {CharacterSummary(characters)}
         {Ancestor(ancestorReference)}
         {existingBlock}
-        Create the plot thread map for this book.
+        {CreatePlotThreads}
         """;
 
     /// <summary>Re-run block listing the saved threads (as JSON) the model must keep, revise or extend.</summary>
-    public static string ExistingPlotThreads(string json) =>
+    public virtual string ExistingPlotThreads(string json) =>
         $"""
 
         These plot threads are already saved for this book:
@@ -623,38 +739,37 @@ public static class PromptTemplates
 
         """;
 
-    public static string ChapterOutlinesUser(
+    public virtual string ThreadIntroducedIn(string section) => $"introduced in section {section}";
+
+    public string ChapterOutlinesUser(
         Book book, StoryBible bible, IEnumerable<CharacterCard> characters, IEnumerable<PlotThread> threads,
         string ancestorReference, string existingBlock)
     {
         var threadSummary = string.Join("\n", threads.Select(t =>
-            $"- {t.Name} ({t.Type}, introduced in section {t.IntroducedChapterNumber?.ToString() ?? "?"}): {t.Description}"));
+            $"- {t.Name} ({t.Type}, {ThreadIntroducedIn(t.IntroducedChapterNumber?.ToString() ?? "?")}): {t.Description}"));
         return $"""
-            Book title: {book.Title}
-            Genre: {book.Genre}
-            Premise: {Premise(book)}
-            Target section count (parts of the story, most told in one chapter): {ChapterCount(book)}
+            {PlanningHead(book)}
 
-            Story Bible:
-            Setting: {bible.SettingDescription}
-            Time period: {bible.TimePeriod}
-            Themes: {bible.Themes}
-            Tone & style: {bible.ToneAndStyle}
-            World rules: {bible.WorldRules}
+            {StoryBibleLabel}:
+            {SettingLabel}: {bible.SettingDescription}
+            {TimePeriodLabel}: {bible.TimePeriod}
+            {ThemesLabel}: {bible.Themes}
+            {ToneLabel}: {bible.ToneAndStyle}
+            {WorldRulesLabel}: {bible.WorldRules}
 
-            Characters:
+            {CharactersLabel}:
             {CharacterSummary(characters)}
 
-            Plot Threads:
+            {PlotThreadsLabel}:
             {threadSummary}
             {Ancestor(ancestorReference)}
             {existingBlock}
-            Create {book.TargetChapterCount} detailed section outlines for this book.
+            {CreateChapterOutlines(book.TargetChapterCount)}
             """;
     }
 
     /// <summary>Re-run block listing the saved section outlines (as JSON) the model must keep, revise or extend.</summary>
-    public static string ExistingChapterOutlines(string json) =>
+    public virtual string ExistingChapterOutlines(string json) =>
         $"""
 
         These section outlines are already saved for this book:
@@ -668,9 +783,9 @@ public static class PromptTemplates
 
         """;
 
-    // ── Section breakdown ─────────────────────────────────────────────────────
+    // ══ Section breakdown ══════════════════════════════════════════════════════
 
-    public static readonly string SectionBreakdownSystem =
+    public virtual string SectionBreakdownSystem =>
         """
         You are a creative writing Planner. A section of a book (one part of its story) needs more room than one
         chapter: divide it into consecutive chapters that together tell exactly the section's events, in order,
@@ -685,7 +800,7 @@ public static class PromptTemplates
 
     /// <param name="sections">The book's active sections in order (the one to break down among them).</param>
     /// <param name="chapterCount">How many chapters to make; null = decide (2-4).</param>
-    public static string SectionBreakdownUser(
+    public virtual string SectionBreakdownUser(
         Book book, StoryBible? bible, IEnumerable<CharacterCard> characters, IReadOnlyList<Section> sections,
         Section section, int? chapterCount, string ancestorReference)
     {
@@ -715,7 +830,7 @@ public static class PromptTemplates
             """;
     }
 
-    private static IEnumerable<string> ParseNames(string json)
+    protected static IEnumerable<string> ParseNames(string json)
     {
         try { return System.Text.Json.JsonSerializer.Deserialize<List<string>>(json) ?? []; }
         catch (System.Text.Json.JsonException) { return []; }
@@ -725,23 +840,28 @@ public static class PromptTemplates
     /// Where a chapter of a section with several chapters stands within it: the section's overall plan and its other
     /// chapters, so the chapter tells its own share and hands over to the next. Empty for a one-chapter section.
     /// </summary>
-    public static string SectionContext(Section section, IReadOnlyList<Chapter> sectionChapters, Chapter chapter)
+    public string SectionContext(Section section, IReadOnlyList<Chapter> sectionChapters, Chapter chapter)
     {
         if (sectionChapters.Count < 2) return "";
         var sb = new StringBuilder();
-        sb.AppendLine($"\n## Section {section.Number}: {section.Title}");
-        sb.AppendLine($"This chapter is part {sectionChapters.ToList().FindIndex(c => c.Id == chapter.Id) + 1} of {sectionChapters.Count} of this section. Write only its own share of the section's events.");
-        if (!string.IsNullOrWhiteSpace(section.Outline)) sb.AppendLine($"Section outline: {section.Outline}");
-        sb.AppendLine("Chapters of the section:");
+        sb.AppendLine($"\n## {Section(section.Number)}: {section.Title}");
+        sb.AppendLine(SectionPartOf(sectionChapters.ToList().FindIndex(c => c.Id == chapter.Id) + 1, sectionChapters.Count));
+        if (!string.IsNullOrWhiteSpace(section.Outline)) sb.AppendLine($"{SectionOutlineLabel}: {section.Outline}");
+        sb.AppendLine($"{SectionChaptersLabel}:");
         foreach (var c in sectionChapters)
-            sb.AppendLine($"{(c.Id == chapter.Id ? "→" : "-")} Chapter {c.Number}: {c.Title} — {Gist(c)}");
+            sb.AppendLine($"{(c.Id == chapter.Id ? "→" : "-")} {Chapter(c.Number)}: {c.Title} — {Gist(c)}");
         return sb.ToString();
     }
 
-    // ── Writer ────────────────────────────────────────────────────────────────
+    public virtual string SectionPartOf(int part, int count) =>
+        $"This chapter is part {part} of {count} of this section. Write only its own share of the section's events.";
+    public virtual string SectionOutlineLabel => "Section outline";
+    public virtual string SectionChaptersLabel => "Chapters of the section";
+
+    // ══ Writer ═════════════════════════════════════════════════════════════════
 
     /// <summary>Appends the per-chapter context to the (possibly overridden) Writer system prompt.</summary>
-    public static string WriterSystem(string basePrompt, Book book, Chapter chapter, string contextBlock, string previousEnding) =>
+    public virtual string WriterSystem(string basePrompt, Book book, Chapter chapter, string contextBlock, string previousEnding) =>
         $"""
         {basePrompt}
         Current chapter: {chapter.Number} — "{chapter.Title}"
@@ -749,7 +869,7 @@ public static class PromptTemplates
         {(previousEnding.Length > 0 ? $"\nThe previous chapter ended with:\n{previousEnding}\nContinue the story naturally from this point." : "")}
         """;
 
-    public static string WriterUser(Chapter chapter, string synopsesBlock, string? authorInstructions = null, string sectionContext = "") =>
+    public virtual string WriterUser(Chapter chapter, string synopsesBlock, string? authorInstructions = null, string sectionContext = "") =>
         $"""
         {(synopsesBlock.Length > 0 ? $"## Story So Far — Chapter Synopses\nRefer to this to avoid re-introducing or restating anything already established in prior chapters.\n{synopsesBlock}\n\n" : "")}{(sectionContext.Length > 0 ? sectionContext + "\n" : "")}Write the full content for:
         Chapter {chapter.Number}: {chapter.Title}
@@ -762,63 +882,70 @@ public static class PromptTemplates
         Write at least 1000 words of narrative prose. Output markdown only. Do NOT include a chapter heading.
         """;
 
+    public virtual string CanonicalProfilesHeading => "## Character Profiles (canonical — do not contradict)";
+    public virtual string ActivePlotThreadsHeading => "## Active Plot Threads";
+    public virtual string WriterPassagesHeading => "## Prior Chapter Passages (for consistency — do not re-introduce or restate)";
+    public virtual string WriterRagCharactersHeading => "### Character Details from Prior Chapters";
+    public virtual string WriterRagLocationsHeading => "### Location & Setting Details from Prior Chapters";
+    public virtual string WriterRagThreadsHeading => "### Plot Thread Context from Prior Chapters";
+
     /// <summary>Story Bible, relevant character cards and plot threads, plus retrieved prior-chapter passages.</summary>
-    public static string WriterContext(
+    public string WriterContext(
         StoryBible? bible, IReadOnlyList<CharacterCard> cards, IReadOnlyList<PlotThread> threads, ChapterRag rag)
     {
         var sb = new StringBuilder();
 
         if (bible is not null)
         {
-            sb.AppendLine("\n## Story Bible");
+            sb.AppendLine($"\n## {StoryBibleLabel}");
             if (!string.IsNullOrWhiteSpace(bible.ToneAndStyle))
-                sb.AppendLine($"Tone & style: {bible.ToneAndStyle}");
+                sb.AppendLine($"{ToneLabel}: {bible.ToneAndStyle}");
             if (!string.IsNullOrWhiteSpace(bible.WorldRules))
-                sb.AppendLine($"World rules: {bible.WorldRules}");
+                sb.AppendLine($"{WorldRulesLabel}: {bible.WorldRules}");
             if (!string.IsNullOrWhiteSpace(bible.SettingDescription))
-                sb.AppendLine($"Setting: {bible.SettingDescription}");
+                sb.AppendLine($"{SettingLabel}: {bible.SettingDescription}");
         }
 
         if (cards.Count > 0)
         {
-            sb.AppendLine("\n## Character Profiles (canonical — do not contradict)");
+            sb.AppendLine($"\n{CanonicalProfilesHeading}");
             foreach (var card in cards)
             {
                 sb.AppendLine($"\n**{card.Name}** ({card.Role})");
                 if (!string.IsNullOrWhiteSpace(card.PhysicalDescription))
-                    sb.AppendLine($"  Appearance: {card.PhysicalDescription}");
+                    sb.AppendLine($"  {AppearanceLabel}: {card.PhysicalDescription}");
                 if (!string.IsNullOrWhiteSpace(card.Personality))
-                    sb.AppendLine($"  Personality: {card.Personality}");
+                    sb.AppendLine($"  {PersonalityLabel}: {card.Personality}");
                 if (!string.IsNullOrWhiteSpace(card.GoalMotivation))
-                    sb.AppendLine($"  Goal/motivation: {card.GoalMotivation}");
+                    sb.AppendLine($"  {GoalLabel}: {card.GoalMotivation}");
                 if (!string.IsNullOrWhiteSpace(card.Arc))
-                    sb.AppendLine($"  Arc: {card.Arc}");
+                    sb.AppendLine($"  {ArcLabel}: {card.Arc}");
             }
         }
 
         if (threads.Count > 0)
         {
-            sb.AppendLine("\n## Active Plot Threads");
+            sb.AppendLine($"\n{ActivePlotThreadsHeading}");
             foreach (var t in threads)
                 sb.AppendLine($"- **{t.Name}** ({t.Type}): {t.Description}");
         }
 
         if (rag.HasAny)
         {
-            sb.AppendLine("\n## Prior Chapter Passages (for consistency — do not re-introduce or restate)");
+            sb.AppendLine($"\n{WriterPassagesHeading}");
             if (!string.IsNullOrWhiteSpace(rag.Characters))
             {
-                sb.AppendLine("\n### Character Details from Prior Chapters");
+                sb.AppendLine($"\n{WriterRagCharactersHeading}");
                 sb.AppendLine(rag.Characters);
             }
             if (!string.IsNullOrWhiteSpace(rag.Locations))
             {
-                sb.AppendLine("\n### Location & Setting Details from Prior Chapters");
+                sb.AppendLine($"\n{WriterRagLocationsHeading}");
                 sb.AppendLine(rag.Locations);
             }
             if (!string.IsNullOrWhiteSpace(rag.Threads))
             {
-                sb.AppendLine("\n### Plot Thread Context from Prior Chapters");
+                sb.AppendLine($"\n{WriterRagThreadsHeading}");
                 sb.AppendLine(rag.Threads);
             }
         }
@@ -826,29 +953,35 @@ public static class PromptTemplates
         return sb.ToString();
     }
 
-    // ── Editor ────────────────────────────────────────────────────────────────
+    // ══ Editor ═════════════════════════════════════════════════════════════════
 
-    private static void AppendEditorContext(StringBuilder sb, string synopsesBlock, ChapterRag rag, string passagesHeading)
+    public virtual string StorySoFarHeading => "## Story So Far — Chapter Synopses";
+    public virtual string EditorRagCharactersHeading => "### Character Details";
+    public virtual string EditorRagLocationsHeading => "### Location & Setting Details";
+    public virtual string EditorRagThreadsHeading => "### Plot Thread Context";
+    public virtual string EditorRagPhrasesHeading => "### Potentially Repeated Phrases & Descriptions";
+
+    protected void AppendEditorContext(StringBuilder sb, string synopsesBlock, ChapterRag rag, string passagesHeading)
     {
         if (synopsesBlock.Length > 0)
         {
-            sb.AppendLine("## Story So Far — Chapter Synopses");
+            sb.AppendLine(StorySoFarHeading);
             sb.AppendLine(synopsesBlock);
             sb.AppendLine();
         }
         if (rag.HasAny)
         {
             sb.AppendLine(passagesHeading);
-            if (!string.IsNullOrWhiteSpace(rag.Characters)) { sb.AppendLine("\n### Character Details");                             sb.AppendLine(rag.Characters); }
-            if (!string.IsNullOrWhiteSpace(rag.Locations))  { sb.AppendLine("\n### Location & Setting Details");                    sb.AppendLine(rag.Locations); }
-            if (!string.IsNullOrWhiteSpace(rag.Threads))    { sb.AppendLine("\n### Plot Thread Context");                           sb.AppendLine(rag.Threads); }
-            if (!string.IsNullOrWhiteSpace(rag.Phrases))    { sb.AppendLine("\n### Potentially Repeated Phrases & Descriptions");  sb.AppendLine(rag.Phrases); }
+            if (!string.IsNullOrWhiteSpace(rag.Characters)) { sb.AppendLine($"\n{EditorRagCharactersHeading}"); sb.AppendLine(rag.Characters); }
+            if (!string.IsNullOrWhiteSpace(rag.Locations))  { sb.AppendLine($"\n{EditorRagLocationsHeading}");  sb.AppendLine(rag.Locations); }
+            if (!string.IsNullOrWhiteSpace(rag.Threads))    { sb.AppendLine($"\n{EditorRagThreadsHeading}");    sb.AppendLine(rag.Threads); }
+            if (!string.IsNullOrWhiteSpace(rag.Phrases))    { sb.AppendLine($"\n{EditorRagPhrasesHeading}");    sb.AppendLine(rag.Phrases); }
             sb.AppendLine();
         }
     }
 
     /// <summary>Stand-alone Editor pass: polish the chapter, optionally following the author's attention points.</summary>
-    public static string EditorPolishUser(Chapter chapter, string synopsesBlock, ChapterRag rag, string? attentionPoints)
+    public virtual string EditorPolishUser(Chapter chapter, string synopsesBlock, ChapterRag rag, string? attentionPoints)
     {
         var sb = new StringBuilder();
         AppendEditorContext(sb, synopsesBlock, rag,
@@ -871,7 +1004,7 @@ public static class PromptTemplates
     }
 
     /// <summary>Creative rewrite pass: resolve the checker's rewrite issues and/or the author's instructions.</summary>
-    public static string EditorRewriteUser(
+    public virtual string EditorRewriteUser(
         Chapter chapter, string synopsesBlock, ChapterRag rag, IReadOnlyList<CheckerIssue> rewrites, string? authorNotes)
     {
         var sb = new StringBuilder();
@@ -885,7 +1018,7 @@ public static class PromptTemplates
         return sb.ToString();
     }
 
-    internal static string RewriteInstructions(IReadOnlyList<CheckerIssue> rewrites, string? authorNotes)
+    public virtual string RewriteInstructions(IReadOnlyList<CheckerIssue> rewrites, string? authorNotes)
     {
         var sb = new StringBuilder();
 
@@ -927,7 +1060,7 @@ public static class PromptTemplates
         return sb.ToString();
     }
 
-    // ── Book chat (Interactive books) ─────────────────────────────────────────
+    // ══ Book chat (Interactive books) ══════════════════════════════════════════
 
     /// <summary>Most characters of book digest sent with each chat request; older chapters shrink to fit.</summary>
     public const int BookChatDigestBudget = 24_000;
@@ -939,7 +1072,7 @@ public static class PromptTemplates
     public const int BookChatMemoryBatch = 6;
 
     /// <summary>The question a lasting decision from the book chat is filed under as a clarification.</summary>
-    public const string BookChatNoteQuestion = "Decision from the book chat";
+    public virtual string BookChatNoteQuestion => "Decision from the book chat";
 
     /// <summary>Most parts the book chat may ask for in one reply (two-step replies); the rest are left out.</summary>
     public const int BookChatPartsMax = 6;
@@ -950,7 +1083,7 @@ public static class PromptTemplates
     /// Two-step replies are on (<see cref="Book.ChatPartRequestsEnabled"/>) and this request may ask for parts — the
     /// reply then has a "parts" key. False for the second step, which answers with the parts in hand.
     /// </param>
-    public static string BookChatSystem(Book book, bool bibleLocked, IReadOnlyList<string> actionTypes, bool partRequests = false)
+    public virtual string BookChatSystem(Book book, bool bibleLocked, IReadOnlyList<string> actionTypes, bool partRequests = false)
     {
         var catalogue = string.Join("\n", actionTypes.Select(t => $"  - {t}: {BookChatActionHelp(t)}"));
         var stage = bibleLocked ? BookChatBibleLockedRules : BookChatFoundationRules;
@@ -1022,18 +1155,18 @@ public static class PromptTemplates
             """;
     }
 
-    private const string BookChatExample =
+    protected virtual string BookChatExample =>
         """
         {"message":"Mara is in the cast. Should she appear in Chapter 2?","conflicts":[],"actions":[{"type":"upsert_character","label":"Add Mara, a smuggler","chapter":null,"section":null,"name":"Mara","changes":[{"field":"role","value":"Supporting"},{"field":"personality","value":"Wry, loyal to her crew"}],"instructions":null,"originalText":null,"replacementText":null,"text":null,"option":null}]
         """;
 
-    private const string BookChatPartsExample =
+    protected virtual string BookChatPartsExample =>
         """
         Example of asking for parts:
         {"message":"Let me read Chapter 3 first.","conflicts":[],"actions":[],"parts":[{"kind":"chapter_text","chapter":3,"section":null,"name":null}]}
         """;
 
-    private static string BookChatActionHelp(string type) => type switch
+    protected virtual string BookChatActionHelp(string type) => type switch
     {
         BookChatActions.UpdatePremise => "\"text\" = the new premise.",
         BookChatActions.UpdateStoryBible => "\"changes\" among settingDescription, timePeriod, themes, toneAndStyle, worldRules, notes.",
@@ -1085,7 +1218,7 @@ public static class PromptTemplates
         _ => "",
     };
 
-    private static readonly string BookChatPartsKey =
+    protected virtual string BookChatPartsKey =>
         $$"""
         - "parts": the parts of the book you need to read in full before you can answer, at most {{BookChatPartsMax}} — or [] when
           what you see is enough. You see only summaries of written chapters, one line per character (full cards only for
@@ -1102,7 +1235,7 @@ public static class PromptTemplates
           answer then. Ask only for what this request needs.
         """;
 
-    private const string BookChatFoundationRules =
+    protected virtual string BookChatFoundationRules =>
         """
         - The book is in its foundation stage: settle the premise and the Story Bible with the author (update_premise,
           update_story_bible). When they feel settled, suggest that the author lock them — the "Lock bible & start
@@ -1110,12 +1243,28 @@ public static class PromptTemplates
           they cannot change. Writing the first chapter locks them too.
         """;
 
-    public const string BookChatBibleLockedRules =
+    public virtual string BookChatBibleLockedRules =>
         """
         - The premise and the Story Bible are locked: they are fixed canon and you cannot change them. When a request
           contradicts them, list the conflict (quote the Story Bible in "canon") and offer to adapt the request so it fits.
           If the author insists, tell them the Story Bible can be unlocked in Book Settings.
         """;
+
+    public virtual string DigestHeading => "## The book as it stands";
+    public virtual string DigestNote => "(abook's record of the book, so you know what has happened in it — not something the author sent.)";
+    public virtual string DigestLanguageLabel => "Language";
+    public virtual string DigestStageLabel => "Stage";
+    public virtual string DigestStage(bool bibleLocked) =>
+        bibleLocked ? "writing (premise and Story Bible locked)" : "foundation (premise and Story Bible open)";
+    public virtual string DigestLooksLabel => "Looks";
+    public virtual string DigestCharactersHeading => "## Characters";
+    public virtual string DigestPlotThreadsHeading => "## Plot threads";
+    public virtual string DigestSectionsHeading => "## Sections and chapters";
+    public virtual string DigestSectionsNote => "Chapters are numbered through the whole book; each section lists its chapters under it.";
+    public virtual string DigestChaptersHeading => "## Chapters";
+    public virtual string WrittenTag => "written";
+    public virtual string OutlineOnlyTag => "outline only";
+    public virtual string PlannedLabel => "planned";
 
     /// <summary>
     /// The book as it stands, within <paramref name="budget"/> characters: premise (with the author's notes), Story
@@ -1124,56 +1273,56 @@ public static class PromptTemplates
     /// count, and the overall plan of a section of several chapters). Older chapters shrink to their title when the book
     /// outgrows the budget (and a section whose chapters all shrank loses its plan).
     /// </summary>
-    public static string BookChatDigest(
+    public string BookChatDigest(
         Book book, bool bibleLocked, StoryBible? bible, IReadOnlyList<CharacterCard> characters, IReadOnlyList<PlotThread> threads,
         IReadOnlyList<Chapter> chapters, IReadOnlyCollection<string> focusNames, int budget = BookChatDigestBudget,
         IReadOnlyList<Section>? sections = null)
     {
         var head = new StringBuilder();
-        head.AppendLine("## The book as it stands");
-        head.AppendLine("(abook's record of the book, so you know what has happened in it — not something the author sent.)");
-        head.AppendLine($"Title: {book.Title} | Genre: {book.Genre} | Language: {book.Language}");
-        head.AppendLine($"Stage: {(bibleLocked ? "writing (premise and Story Bible locked)" : "foundation (premise and Story Bible open)")}");
-        head.AppendLine($"Premise: {BookChatPremise(book)}");
+        head.AppendLine(DigestHeading);
+        head.AppendLine(DigestNote);
+        head.AppendLine($"{TitleLabel}: {book.Title} | {GenreLabel}: {book.Genre} | {DigestLanguageLabel}: {book.Language}");
+        head.AppendLine($"{DigestStageLabel}: {DigestStage(bibleLocked)}");
+        head.AppendLine($"{PremiseLabel}: {BookChatPremise(book)}");
 
-        head.AppendLine("\n## Story Bible");
-        if (bible is null) head.AppendLine("(none yet)");
+        head.AppendLine($"\n## {StoryBibleLabel}");
+        if (bible is null) head.AppendLine(NoneYet);
         else
             foreach (var (field, value) in BookContentRender.Fields(bible))
                 if (!string.IsNullOrWhiteSpace(value)) head.AppendLine($"{field}: {value}");
 
-        head.AppendLine("\n## Characters");
-        if (characters.Count == 0) head.AppendLine("(none yet)");
+        head.AppendLine($"\n{DigestCharactersHeading}");
+        if (characters.Count == 0) head.AppendLine(NoneYet);
         var focus = focusNames.ToHashSet(StringComparer.OrdinalIgnoreCase);
         foreach (var c in characters)
         {
             if (focus.Contains(c.Name)) { AppendCharacterCard(c, head); continue; }
             head.Append($"- {c.Name} ({c.Role})");
             if (!string.IsNullOrWhiteSpace(c.GoalMotivation)) head.Append($": {c.GoalMotivation}");
-            if (!string.IsNullOrWhiteSpace(c.PhysicalDescription)) head.Append($" | Looks: {c.PhysicalDescription}");
+            if (!string.IsNullOrWhiteSpace(c.PhysicalDescription)) head.Append($" | {DigestLooksLabel}: {c.PhysicalDescription}");
             head.AppendLine();
         }
 
-        head.AppendLine("\n## Plot threads");
-        if (threads.Count == 0) head.AppendLine("(none yet)");
+        head.AppendLine($"\n{DigestPlotThreadsHeading}");
+        if (threads.Count == 0) head.AppendLine(NoneYet);
         foreach (var t in threads)
             head.AppendLine($"- {t.Name} ({t.Type}, {t.Status}): {t.Description}");
 
         var bySection = sections?.Where(s => !s.IsArchived).ToDictionary(s => s.Id);
         if (bySection is { Count: > 0 })
         {
-            head.AppendLine("\n## Sections and chapters");
-            head.AppendLine("Chapters are numbered through the whole book; each section lists its chapters under it.");
+            head.AppendLine($"\n{DigestSectionsHeading}");
+            head.AppendLine(DigestSectionsNote);
         }
-        else head.AppendLine("\n## Chapters");
-        if (chapters.Count == 0) head.AppendLine("(none yet)");
+        else head.AppendLine($"\n{DigestChaptersHeading}");
+        if (chapters.Count == 0) head.AppendLine(NoneYet);
 
         string Line(Chapter c, bool brief) =>
             brief
-                ? $"{c.Number}. {c.Title} [{(c.Content.Length > 0 ? "written" : "outline only")}]"
+                ? $"{c.Number}. {c.Title} [{(c.Content.Length > 0 ? WrittenTag : OutlineOnlyTag)}]"
                 : c.Content.Length > 0
-                    ? $"{c.Number}. {c.Title} [written] — {Gist(c)}"
-                    : $"{c.Number}. {c.Title} [outline only] — planned: {c.Outline}";
+                    ? $"{c.Number}. {c.Title} [{WrittenTag}] — {Gist(c)}"
+                    : $"{c.Number}. {c.Title} [{OutlineOnlyTag}] — {PlannedLabel}: {c.Outline}";
 
         // Shrink the oldest chapters first; the latest five always keep their full line.
         var ordered = chapters.OrderBy(c => c.Number).ToList();
@@ -1212,7 +1361,7 @@ public static class PromptTemplates
     /// chapter shows no plan of its own (it is that chapter's outline); a section of several shows its overall plan
     /// unless its chapters were shrunk to fit.
     /// </summary>
-    private static string BookChatSectionLine(Section s, int chapterCount, bool brief)
+    protected virtual string BookChatSectionLine(Section s, int chapterCount, bool brief)
     {
         var planned = s.PlannedChapters > chapterCount ? $", planned for {s.PlannedChapters}" : "";
         if (chapterCount <= 1)
@@ -1222,30 +1371,35 @@ public static class PromptTemplates
         return $"Section {s.Number}: {s.Title} ({chapterCount} chapters{planned})" + (brief ? ":" : $" — plan: {OneLine(s.Outline)}");
     }
 
+    public virtual string ProposedLabel => "Proposed";
+    public virtual string ProposalStatus(string status) => status.ToLowerInvariant();
+
     /// <summary>A resent assistant turn: what it said and what became of what it proposed — never the proposals' content.</summary>
-    public static string BookChatPastReply(string message, IEnumerable<(string Label, string Status)> proposals)
+    public string BookChatPastReply(string message, IEnumerable<(string Label, string Status)> proposals)
     {
-        var list = proposals.Select(p => $"{p.Label} ({p.Status.ToLowerInvariant()})").ToList();
-        return list.Count == 0 ? message : $"{message}\n[Proposed: {string.Join("; ", list)}]";
+        var list = proposals.Select(p => $"{p.Label} ({ProposalStatus(p.Status)})").ToList();
+        return list.Count == 0 ? message : $"{message}\n[{ProposedLabel}: {string.Join("; ", list)}]";
     }
 
     /// <summary>A resent book event (bible locked, chapter written …).</summary>
-    public static string BookChatPastEvent(string content) => $"[Book event] {content}";
+    public virtual string BookChatPastEvent(string content) => $"[Book event] {content}";
 
     /// <summary>A resent revision request: the author's note on the suggestions of an earlier reply.</summary>
-    public static string BookChatPastRevision(string content) => $"[Asked to revise the suggestions of your earlier reply] {content}";
+    public virtual string BookChatPastRevision(string content) => $"[Asked to revise the suggestions of your earlier reply] {content}";
+
+    public virtual string ConversationSoFarHeading => "## Our conversation so far (summary of earlier messages)";
 
     /// <summary>The digest and the rolling memory, sent as the first author turn of every request.</summary>
-    public static string BookChatContext(string digest, string memory) =>
+    public string BookChatContext(string digest, string memory) =>
         memory.Trim().Length > 0
-            ? $"{digest}\n\n## Our conversation so far (summary of earlier messages)\n{memory.Trim()}"
+            ? $"{digest}\n\n{ConversationSoFarHeading}\n{memory.Trim()}"
             : digest;
 
     /// <summary>
     /// The author's latest message, after the passages of the written chapters the app looked up for it — marked as the
     /// app's lookup, so the model does not take them for something the author sent ("the pieces you've sent me").
     /// </summary>
-    public static string BookChatTurn(string ragPassages, string authorText) =>
+    public virtual string BookChatTurn(string ragPassages, string authorText) =>
         ragPassages.Trim().Length > 0
             ? $"""
               [Looked up by abook, not written or sent by the author: passages of the written chapters that may bear on the
@@ -1258,13 +1412,13 @@ public static class PromptTemplates
             : authorText;
 
     /// <summary>What a revision request without text asks for.</summary>
-    public const string BookChatReviseDefault = "Look at these suggestions again and fix whatever is wrong with them.";
+    public virtual string BookChatReviseDefault => "Look at these suggestions again and fix whatever is wrong with them.";
 
     /// <summary>
     /// The author's turn of a revision ("Anything else?" on a reply's suggestions): every suggestion of that reply in
     /// full, and the author's note. The answer is the complete corrected list, which replaces the open ones.
     /// </summary>
-    public static string BookChatReviseTurn(
+    public virtual string BookChatReviseTurn(
         string ragPassages, string replyMessage, IEnumerable<(string Status, string Type, string Label, string PayloadJson, string? Note)> suggestions,
         string authorText)
     {
@@ -1287,7 +1441,7 @@ public static class PromptTemplates
     }
 
     /// <summary>What the first reply of a new Interactive book answers instead of an author message.</summary>
-    public const string BookChatKickoff =
+    public virtual string BookChatKickoff =>
         """
         I just created this book. Read the premise, propose a Story Bible for it with update_story_bible (set all six
         fields), and ask me up to three questions about anything the premise leaves open that would change the book.
@@ -1297,17 +1451,17 @@ public static class PromptTemplates
     /// The Editor's instructions for 🖋 Edit prose of an Interactive book when the author gives none — the same polish
     /// as an Autonomous book's stand-alone Editor pass.
     /// </summary>
-    public const string BookChatEditProse =
+    public virtual string BookChatEditProse =>
         "Polish the prose of this chapter: tighten wordy passages, cut repeated words, phrases and descriptions, fix " +
         "awkward phrasing, grammar and tense slips, and smooth the rhythm. Keep every event, fact, character beat and " +
         "line of dialogue's meaning, and the chapter's length roughly as it is.";
 
     /// <summary>The Editor's instructions for the next-step revision offered after a written chapter's outline changed.</summary>
-    public const string BookChatReviseToOutline =
+    public virtual string BookChatReviseToOutline =>
         "The chapter outline was updated after this chapter was written. Revise the chapter so it follows the updated " +
         "outline; keep everything the outline does not change.";
 
-    public static string BookChatRepairRequest(bool partRequests) =>
+    public virtual string BookChatRepairRequest(bool partRequests) =>
         $"""
         Your last reply was not a valid JSON object of the required shape. Give the same answer again as one JSON object
         with exactly the keys {(partRequests ? "\"message\", \"conflicts\", \"actions\" and \"parts\"" : "\"message\", \"conflicts\" and \"actions\"")} — nothing before or after it.
@@ -1317,7 +1471,7 @@ public static class PromptTemplates
     /// Sent once when some of a reply's actions could not be proposed (<paramref name="dropped"/>: "#N label: why"):
     /// asks for the whole reply again with those actions fixed, or left out when they cannot be done.
     /// </summary>
-    public static string BookChatFixActionsRequest(IEnumerable<string> dropped) =>
+    public virtual string BookChatFixActionsRequest(IEnumerable<string> dropped) =>
         $"""
         Some actions of your reply could not be used (#N is the action's place in your "actions" list):
         {string.Join("\n", dropped.Select(d => "- " + d))}
@@ -1330,84 +1484,95 @@ public static class PromptTemplates
     /// <summary>A part of the book the chat asked for (two-step replies), found and rendered.</summary>
     public sealed record BookChatPart(string Heading, string Body);
 
+    public virtual string PartsFound => "[abook looked up the parts you asked for — here they are in full. They are the book's own text, not something the author sent.]";
+    public virtual string PartsNoneFound => "[abook could not find any of the parts you asked for.]";
+    public virtual string PartsNotAvailable => "Not available:";
+    public virtual string PartsAnswerNow =>
+        """
+        ---
+
+        Now answer my message above with these parts in hand, as one JSON object with exactly the keys "message",
+        "conflicts" and "actions". You cannot ask for more parts in this reply. When a patch_chapter quotes the
+        chapter, copy "originalText" exactly from the text above.
+        """;
+
     /// <summary>
     /// The second step of a two-step reply: the parts the chat asked for in full (<paramref name="missing"/>: the
     /// requests that could not be served, and why), then the request to answer the author's message now.
     /// </summary>
-    public static string BookChatPartsTurn(IReadOnlyList<BookChatPart> parts, IReadOnlyList<string> missing)
+    public string BookChatPartsTurn(IReadOnlyList<BookChatPart> parts, IReadOnlyList<string> missing)
     {
         var sb = new StringBuilder();
-        sb.AppendLine(parts.Count > 0
-            ? "[abook looked up the parts you asked for — here they are in full. They are the book's own text, not something the author sent.]"
-            : "[abook could not find any of the parts you asked for.]");
+        sb.AppendLine(parts.Count > 0 ? PartsFound : PartsNoneFound);
         foreach (var p in parts)
             sb.AppendLine().AppendLine($"## {p.Heading}").AppendLine(p.Body.Trim());
         if (missing.Count > 0)
         {
-            sb.AppendLine().AppendLine("Not available:");
+            sb.AppendLine().AppendLine(PartsNotAvailable);
             foreach (var m in missing) sb.AppendLine($"- {m}");
         }
-        sb.AppendLine().Append(
-            """
-            ---
-
-            Now answer my message above with these parts in hand, as one JSON object with exactly the keys "message",
-            "conflicts" and "actions". You cannot ask for more parts in this reply. When a patch_chapter quotes the
-            chapter, copy "originalText" exactly from the text above.
-            """);
+        sb.AppendLine().Append(PartsAnswerNow);
         return sb.ToString();
     }
 
-    public static BookChatPart BookChatChapterTextPart(Chapter c, string text) =>
-        new($"Chapter {c.Number}: {c.Title} — full text", text);
+    public virtual string FullTextLabel => "full text";
+    public virtual string PlanLabel => "plan";
+    public virtual string WrittenSummaryLabel => "summary of the written chapter";
+    public virtual string OneChapterSectionNote => "(a section of one chapter: its plan is that chapter's outline)";
+    public virtual string ChaptersListLabel => "chapters";
+    public virtual string CharacterLabel => "Character";
+    public virtual string PlotThreadLabel => "Plot thread";
 
-    public static BookChatPart BookChatChapterPlanPart(Chapter c)
+    public BookChatPart BookChatChapterTextPart(Chapter c, string text) =>
+        new($"{Chapter(c.Number)}: {c.Title} — {FullTextLabel}", text);
+
+    public BookChatPart BookChatChapterPlanPart(Chapter c)
     {
         var body = FieldLines(BookContentRender.Fields(c).Where(kv => kv.Key != "number"));
-        if (!string.IsNullOrWhiteSpace(c.Summary)) body += $"\nsummary of the written chapter:\n{c.Summary.Trim()}";
-        return new($"Chapter {c.Number}: {c.Title} — plan [{(c.Content.Trim().Length > 0 ? "written" : "outline only")}]", body);
+        if (!string.IsNullOrWhiteSpace(c.Summary)) body += $"\n{WrittenSummaryLabel}:\n{c.Summary.Trim()}";
+        return new($"{Chapter(c.Number)}: {c.Title} — {PlanLabel} [{(c.Content.Trim().Length > 0 ? WrittenTag : OutlineOnlyTag)}]", body);
     }
 
     /// <summary>A section's plan in full: its fields, planned chapter count, and its chapters with what each tells.</summary>
-    public static BookChatPart BookChatSectionPlanPart(Section s, IReadOnlyList<Chapter> chapters)
+    public BookChatPart BookChatSectionPlanPart(Section s, IReadOnlyList<Chapter> chapters)
     {
         var body = new StringBuilder(FieldLines(BookContentRender.PlanFields(s).Where(kv => kv.Key != "number")));
-        if (chapters.Count == 1) body.Append("\n(a section of one chapter: its plan is that chapter's outline)");
-        body.Append("\nchapters:");
+        if (chapters.Count == 1) body.Append($"\n{OneChapterSectionNote}");
+        body.Append($"\n{ChaptersListLabel}:");
         foreach (var c in chapters)
-            body.Append($"\n- Chapter {c.Number}: {c.Title} [{(c.Content.Trim().Length > 0 ? "written" : "outline only")}] — {Gist(c)}");
-        return new($"Section {s.Number}: {s.Title} — plan", body.ToString());
+            body.Append($"\n- {Chapter(c.Number)}: {c.Title} [{(c.Content.Trim().Length > 0 ? WrittenTag : OutlineOnlyTag)}] — {Gist(c)}");
+        return new($"{Section(s.Number)}: {s.Title} — {PlanLabel}", body.ToString());
     }
 
-    public static BookChatPart BookChatCharacterPart(CharacterCard c) =>
-        new($"Character: {c.Name}", FieldLines(BookContentRender.Fields(c).Where(kv => kv.Key != "name")));
+    public BookChatPart BookChatCharacterPart(CharacterCard c) =>
+        new($"{CharacterLabel}: {c.Name}", FieldLines(BookContentRender.Fields(c).Where(kv => kv.Key != "name")));
 
-    public static BookChatPart BookChatThreadPart(PlotThread t) =>
-        new($"Plot thread: {t.Name}", FieldLines(BookContentRender.Fields(t).Where(kv => kv.Key != "name")));
+    public BookChatPart BookChatThreadPart(PlotThread t) =>
+        new($"{PlotThreadLabel}: {t.Name}", FieldLines(BookContentRender.Fields(t).Where(kv => kv.Key != "name")));
 
     /// <summary>Why a requested part was not sent.</summary>
     public static string BookChatPartMissing(string request, string reason) => $"{request}: {reason}";
-    public const string BookChatPartNoChapter = "the book has no such chapter";
-    public const string BookChatPartNoSection = "the book has no such section";
-    public const string BookChatPartNotWritten = "this chapter is not written yet — ask for its chapter_plan";
-    public const string BookChatPartNoCharacter = "there is no character with that name";
-    public const string BookChatPartNoThread = "there is no plot thread with that name";
-    public const string BookChatPartUnknownKind = "unknown kind of part";
-    public static readonly string BookChatPartOverLimit = $"more than {BookChatPartsMax} parts in one reply";
-    public const string BookChatPartOverBudget = "left out — the parts already sent use up the room for this reply";
-    public const string BookChatPartCut = "\n… [cut here: the rest did not fit]";
+    public virtual string BookChatPartNoChapter => "the book has no such chapter";
+    public virtual string BookChatPartNoSection => "the book has no such section";
+    public virtual string BookChatPartNotWritten => "this chapter is not written yet — ask for its chapter_plan";
+    public virtual string BookChatPartNoCharacter => "there is no character with that name";
+    public virtual string BookChatPartNoThread => "there is no plot thread with that name";
+    public virtual string BookChatPartUnknownKind => "unknown kind of part";
+    public virtual string BookChatPartOverLimit => $"more than {BookChatPartsMax} parts in one reply";
+    public virtual string BookChatPartOverBudget => "left out — the parts already sent use up the room for this reply";
+    public virtual string BookChatPartCut => "\n… [cut here: the rest did not fit]";
 
-    private static string FieldLines(IEnumerable<KeyValuePair<string, string>> fields) =>
+    protected static string FieldLines(IEnumerable<KeyValuePair<string, string>> fields) =>
         string.Join("\n", fields.Where(kv => !string.IsNullOrWhiteSpace(kv.Value)).Select(kv => $"{kv.Key}: {kv.Value.Trim()}"));
 
-    public const string BookChatMemorySystem =
+    public virtual string BookChatMemorySystem =>
         """
         You keep the memory of a conversation between an author and their co-author about the book they are writing.
         Rewrite the memory so it also covers the new messages: the author's decisions and preferences, open questions,
         and what was proposed and rejected. At most 200 words, in the language the author writes in. Output only the memory.
         """;
 
-    public static string BookChatMemoryUser(string memory, IEnumerable<string> transcript) =>
+    public virtual string BookChatMemoryUser(string memory, IEnumerable<string> transcript) =>
         $"""
         Current memory:
         {(memory.Trim().Length > 0 ? memory.Trim() : "(empty)")}
@@ -1416,9 +1581,9 @@ public static class PromptTemplates
         {string.Join("\n", transcript)}
         """;
 
-    // ── Chapter summary (what a written chapter actually tells) ───────────────
+    // ══ Chapter summary (what a written chapter actually tells) ════════════════
 
-    public static string ChapterSummarySystem(Book book) =>
+    public virtual string ChapterSummarySystem(Book book) =>
         $"""
         You keep the records of the book "{book.Title}" ({book.Genre}). You read one written chapter and record what
         it actually tells, so later chapters stay consistent with it. Write every value in {book.Language}.
@@ -1434,30 +1599,36 @@ public static class PromptTemplates
         Use empty arrays when there is nothing to report. Output only the JSON object.
         """;
 
-    public static string ChapterSummaryUser(Chapter chapter, IEnumerable<string> characterNames, IEnumerable<string> threadNames)
+    public virtual string KnownCharactersLabel => "Known characters";
+    public virtual string KnownThreadsLabel => "Known plot threads";
+
+    public string ChapterSummaryUser(Chapter chapter, IEnumerable<string> characterNames, IEnumerable<string> threadNames)
     {
         var cast = string.Join(", ", characterNames);
         var threads = string.Join(", ", threadNames);
         return $"""
-            Known characters: {(cast.Length > 0 ? cast : "(none yet)")}
-            Known plot threads: {(threads.Length > 0 ? threads : "(none yet)")}
+            {KnownCharactersLabel}: {(cast.Length > 0 ? cast : NoneYet)}
+            {KnownThreadsLabel}: {(threads.Length > 0 ? threads : NoneYet)}
 
-            Chapter {chapter.Number}: {chapter.Title}
+            {Chapter(chapter.Number)}: {chapter.Title}
             {chapter.Content}
             """;
     }
 
+    public virtual string EstablishedFactsLabel => "Established facts:";
+
     /// <summary>The stored summary: the account of the chapter, then the facts it establishes.</summary>
-    public static string ChapterSummaryText(string summary, IReadOnlyList<string> facts) =>
+    public string ChapterSummaryText(string summary, IReadOnlyList<string> facts) =>
         facts.Count == 0
             ? summary.Trim()
-            : $"{summary.Trim()}\nEstablished facts:\n" + string.Join("\n", facts.Select(f => $"- {f.Trim()}"));
+            : $"{summary.Trim()}\n{EstablishedFactsLabel}\n" + string.Join("\n", facts.Select(f => $"- {f.Trim()}"));
 
-    // ── Pre-write outline check (Continuity Checker) ──────────────────────────
+    // ══ Pre-write outline check (Continuity Checker) ═══════════════════════════
 
+    /// <summary>The reply that means "no contradictions" — parsed, so it is the same (English) in every language.</summary>
     public const string PreWriteNoIssuesMarker = "No issues found";
 
-    public static string PreWriteDetectSystem(Book book) =>
+    public virtual string PreWriteDetectSystem(Book book) =>
         $"""
         You are a story continuity expert. Your task is to evaluate a single chapter outline
         against the established facts of a book and identify any contradictions.
@@ -1467,7 +1638,7 @@ public static class PromptTemplates
         Book: {book.Title} | Genre: {book.Genre} | Language: {book.Language}
         """;
 
-    public static string PreWriteDetectUser(string establishedFacts, Chapter chapter) =>
+    public virtual string PreWriteDetectUser(string establishedFacts, Chapter chapter) =>
         $"""
         ## Established Facts
         {establishedFacts}
@@ -1482,7 +1653,7 @@ public static class PromptTemplates
         Are there any contradictions between this outline and the established facts above?
         """;
 
-    public static string PreWriteFixSystem(Book book) =>
+    public virtual string PreWriteFixSystem(Book book) =>
         $"""
         You are a story editor. Your task is to rewrite a chapter outline to resolve
         all listed contradictions with the established facts, while preserving the
@@ -1491,7 +1662,7 @@ public static class PromptTemplates
         Write in {book.Language}.
         """;
 
-    public static string PreWriteFixUser(string establishedFacts, Chapter chapter, string contradictions) =>
+    public virtual string PreWriteFixUser(string establishedFacts, Chapter chapter, string contradictions) =>
         $"""
         ## Established Facts
         {establishedFacts}
@@ -1506,8 +1677,13 @@ public static class PromptTemplates
         Rewrite the outline to resolve all contradictions above.
         """;
 
+    public virtual string CanonProfilesLabel => "Character Profiles (canonical)";
+    public virtual string PriorSynopsesLabel => "Prior Chapter Synopses";
+    public virtual string IntroducedCh(int n) => $"introduced ch.{n}";
+    public virtual string ResolvedCh(int n) => $"resolved ch.{n}";
+
     /// <summary>World rules, relevant character cards and plot threads, and prior chapter synopses.</summary>
-    public static string EstablishedFacts(
+    public string EstablishedFacts(
         StoryBible? bible, IReadOnlyList<CharacterCard> cards, IReadOnlyList<PlotThread> threads,
         IReadOnlyList<Chapter> priorChapters)
     {
@@ -1515,27 +1691,27 @@ public static class PromptTemplates
 
         if (bible is not null && !string.IsNullOrWhiteSpace(bible.WorldRules))
         {
-            sb.AppendLine("### World Rules");
+            sb.AppendLine($"### {WorldRulesLabel}");
             sb.AppendLine(bible.WorldRules);
         }
 
         if (cards.Count > 0)
         {
-            sb.AppendLine("\n### Character Profiles (canonical)");
+            sb.AppendLine($"\n### {CanonProfilesLabel}");
             foreach (var card in cards)
                 AppendCharacterCard(card, sb);
         }
 
         if (threads.Count > 0)
         {
-            sb.AppendLine("\n### Plot Threads");
+            sb.AppendLine($"\n### {PlotThreadsLabel}");
             foreach (var t in threads)
             {
                 sb.Append($"\n**{t.Name}** ({t.Type}, {t.Status})");
                 if (t.IntroducedChapterNumber.HasValue)
-                    sb.Append($" — introduced ch.{t.IntroducedChapterNumber}");
+                    sb.Append($" — {IntroducedCh(t.IntroducedChapterNumber.Value)}");
                 if (t.ResolvedChapterNumber.HasValue)
-                    sb.Append($", resolved ch.{t.ResolvedChapterNumber}");
+                    sb.Append($", {ResolvedCh(t.ResolvedChapterNumber.Value)}");
                 sb.AppendLine();
                 sb.AppendLine($"  {t.Description}");
             }
@@ -1543,48 +1719,48 @@ public static class PromptTemplates
 
         if (priorChapters.Count > 0)
         {
-            sb.AppendLine("\n### Prior Chapter Synopses");
+            sb.AppendLine($"\n### {PriorSynopsesLabel}");
             foreach (var c in priorChapters)
-                sb.AppendLine($"- Ch.{c.Number} \"{c.Title}\": {Gist(c)}");
+                sb.AppendLine($"- {ChapterShort(c.Number)} \"{c.Title}\": {Gist(c)}");
         }
 
         return sb.ToString();
     }
 
-    // ── Quality check (Continuity Checker) ────────────────────────────────────
+    // ══ Quality check (Continuity Checker) ═════════════════════════════════════
 
     /// <summary>Added to the default per-chapter checker prompt so only issues introduced by this chapter are reported.</summary>
-    public static string CheckerPerChapterFocus(Chapter chapter) =>
+    public virtual string CheckerPerChapterFocus(Chapter chapter) =>
         $"\nIMPORTANT: Do NOT report issues that exist solely between previous chapters. " +
         $"Focus only on continuity or style problems introduced by Chapter {chapter.Number} (\"{chapter.Title}\").";
 
     /// <summary>Story Bible plus every character card and plot thread.</summary>
-    public static string CheckerStructuredContext(
+    public string CheckerStructuredContext(
         StoryBible? bible, IReadOnlyList<CharacterCard> cards, IReadOnlyList<PlotThread> threads)
     {
         var sb = new StringBuilder();
 
         if (bible is not null)
         {
-            sb.AppendLine("## Story Bible");
+            sb.AppendLine($"## {StoryBibleLabel}");
             if (!string.IsNullOrWhiteSpace(bible.SettingDescription))
-                sb.AppendLine($"Setting: {bible.SettingDescription}");
+                sb.AppendLine($"{SettingLabel}: {bible.SettingDescription}");
             if (!string.IsNullOrWhiteSpace(bible.WorldRules))
-                sb.AppendLine($"World rules: {bible.WorldRules}");
+                sb.AppendLine($"{WorldRulesLabel}: {bible.WorldRules}");
             if (!string.IsNullOrWhiteSpace(bible.Themes))
-                sb.AppendLine($"Themes: {bible.Themes}");
+                sb.AppendLine($"{ThemesLabel}: {bible.Themes}");
         }
 
         if (cards.Count > 0)
         {
-            sb.AppendLine("\n## Character Profiles (canonical)");
+            sb.AppendLine($"\n## {CanonProfilesLabel}");
             foreach (var card in cards)
                 AppendCharacterCard(card, sb);
         }
 
         if (threads.Count > 0)
         {
-            sb.AppendLine("\n## Plot Threads");
+            sb.AppendLine($"\n## {PlotThreadsLabel}");
             foreach (var t in threads)
             {
                 sb.AppendLine($"\n**{t.Name}** ({t.Type}, {t.Status})");
@@ -1595,27 +1771,31 @@ public static class PromptTemplates
         return sb.ToString();
     }
 
-    private static string ChapterDigest(Chapter c, int excerptChars) =>
-        (string.IsNullOrWhiteSpace(c.Summary)
-            ? $"Chapter {c.Number}: {c.Title}\nOutline: {c.Outline}\n"
-            : $"Chapter {c.Number}: {c.Title}\nSummary: {c.Summary.Trim()}\n") +
-        $"Content excerpt: {c.Content?[..Math.Min(excerptChars, c.Content?.Length ?? 0)]}...";
+    public virtual string SummaryLabel => "Summary";
+    public virtual string ContentExcerptLabel => "Content excerpt";
+    public virtual string DetailedPassagesHeading => "## Detailed Passages (retrieved for review)";
 
-    private static string CheckerContextSections(string structuredContext, string ragContext)
+    protected string ChapterDigest(Chapter c, int excerptChars) =>
+        (string.IsNullOrWhiteSpace(c.Summary)
+            ? $"{Chapter(c.Number)}: {c.Title}\n{OutlineLabel}: {c.Outline}\n"
+            : $"{Chapter(c.Number)}: {c.Title}\n{SummaryLabel}: {c.Summary.Trim()}\n") +
+        $"{ContentExcerptLabel}: {c.Content?[..Math.Min(excerptChars, c.Content?.Length ?? 0)]}...";
+
+    protected string CheckerContextSections(string structuredContext, string ragContext)
     {
         var sb = new StringBuilder();
         if (!string.IsNullOrWhiteSpace(structuredContext))
             sb.AppendLine(structuredContext);
         if (!string.IsNullOrWhiteSpace(ragContext))
         {
-            sb.AppendLine("\n## Detailed Passages (retrieved for review)");
+            sb.AppendLine($"\n{DetailedPassagesHeading}");
             sb.AppendLine(ragContext);
         }
         return sb.ToString();
     }
 
     /// <summary>Per-chapter check: preceding chapters as established facts, the chapter under review line-numbered.</summary>
-    public static string CheckerChapterUser(
+    public virtual string CheckerChapterUser(
         Chapter current, IReadOnlyList<Chapter> previousChapters, string structuredContext, string ragContext)
     {
         var prevSynopsis = previousChapters.Count > 0
@@ -1641,7 +1821,7 @@ public static class PromptTemplates
     }
 
     /// <summary>Full-manuscript check over digests of every chapter.</summary>
-    public static string CheckerFullUser(IReadOnlyList<Chapter> chapters, string structuredContext, string ragContext)
+    public virtual string CheckerFullUser(IReadOnlyList<Chapter> chapters, string structuredContext, string ragContext)
     {
         var synopsis = string.Join("\n\n", chapters.Select(c => ChapterDigest(c, 800)));
         return $"""
@@ -1659,14 +1839,15 @@ public static class PromptTemplates
         return string.Join("\n", lines.Select((line, i) => $"{i + 1} | {line}"));
     }
 
-    // ── Illustrations ─────────────────────────────────────────────────────────
+    // ══ Illustrations ══════════════════════════════════════════════════════════
+    // Image prompts, visual descriptions and art direction are always written in English (the image model's
+    // language); only captions are in the book's language.
 
-    /// <summary>Stand-in for an unset visual style, so the planner still keeps one style across the book.</summary>
     /// <summary>
     /// Repeated in every illustration request (not only the overridable system prompt): the image model may
     /// ignore negative prompts entirely (Z-Image Turbo at CFG 1.0), so nothing may depend on them.
     /// </summary>
-    public const string NoNegativesRule =
+    public virtual string NoNegativesRule =>
         """
         Do not rely on negative prompts — the image model may ignore them entirely. Every prompt must produce
         the right image on its own: describe what IS there instead of what is not ("an empty street at dawn",
@@ -1679,7 +1860,7 @@ public static class PromptTemplates
     /// Repeated in every scene and cover request: the image model takes no reference images, so the only
     /// thing keeping a prop, an outfit or a place identical between images is identical wording.
     /// </summary>
-    public const string VisualContinuityRule =
+    public virtual string VisualContinuityRule =>
         """
         Visual continuity — anything that can appear in more than one image must look exactly the same every time:
         - In "assets", list every recurring prop, outfit, place, creature or vehicle the image shows. For one
@@ -1696,48 +1877,52 @@ public static class PromptTemplates
         """;
 
     /// <summary>Resolves <see cref="PromptPlaceholders.NegativePrompts"/> for the configured CFG.</summary>
-    public static string NegativePromptSupport(double cfg) => cfg <= 1.0
+    public virtual string NegativePromptSupport(double cfg) => cfg <= 1.0
         ? "the image model ignores them at the current settings (CFG 1.0), so they have no effect at all. " +
           "Leave them empty or keep them minimal; everything must be achieved through the prompt."
         : "the image model applies them, but only weakly — use them as an optional extra safeguard.";
 
-    public const string VisualStyleUnset =
+    /// <summary>Stand-in for an unset visual style, so the planner still keeps one style across the book.</summary>
+    public virtual string VisualStyleUnset =>
         "not set — choose one that suits the genre and tone";
+
+    public virtual string NoCharacterVisuals => "(no character visuals yet)";
+    public virtual string UsualOutfitAsset(string name) => $" (usual outfit: asset \"{name}\")";
 
     /// <summary>
     /// The canonical appearance of each character, as the illustrator must repeat it, followed by the name
     /// of their usual-outfit asset (when they have one).
     /// </summary>
-    public static string CharacterVisuals(IEnumerable<CharacterCard> characters, IEnumerable<VisualAsset>? assets = null)
+    public string CharacterVisuals(IEnumerable<CharacterCard> characters, IEnumerable<VisualAsset>? assets = null)
     {
         var outfits = (assets ?? []).Where(a => a.CharacterCardId.HasValue)
             .GroupBy(a => a.CharacterCardId!.Value).ToDictionary(g => g.Key, g => g.First());
         var lines = characters
             .Where(c => !string.IsNullOrWhiteSpace(c.VisualPrompt))
             .Select(c => $"- {c.Name}: {c.VisualPrompt.Trim()}"
-                + (outfits.TryGetValue(c.Id, out var o) ? $" (usual outfit: asset \"{o.Name}\")" : ""))
+                + (outfits.TryGetValue(c.Id, out var o) ? UsualOutfitAsset(o.Name) : ""))
             .ToList();
-        return lines.Count == 0 ? "(no character visuals yet)" : string.Join("\n", lines);
+        return lines.Count == 0 ? NoCharacterVisuals : string.Join("\n", lines);
     }
 
     /// <summary>The book's registered visual assets, each with the description the illustrator must repeat.</summary>
-    public static string VisualAssets(IEnumerable<VisualAsset> assets)
+    public string VisualAssets(IEnumerable<VisualAsset> assets)
     {
         var lines = assets
             .Where(a => !string.IsNullOrWhiteSpace(a.Description))
             .Select(a => $"- \"{a.Name}\" ({a.Kind.ToString().ToLowerInvariant()}): {a.Description.Trim()}")
             .ToList();
-        return lines.Count == 0 ? "(none yet)" : string.Join("\n", lines);
+        return lines.Count == 0 ? NoneYet : string.Join("\n", lines);
     }
 
     /// <summary>Full prompts of the illustrations just before a chapter, so outfits and places carry over.</summary>
-    public static string PreviousIllustrations(IEnumerable<(int ChapterNumber, string Prompt)> illustrations)
+    public string PreviousIllustrations(IEnumerable<(int ChapterNumber, string Prompt)> illustrations)
     {
-        var lines = illustrations.Select(i => $"- Chapter {i.ChapterNumber}: {i.Prompt.Trim()}").ToList();
-        return lines.Count == 0 ? "(none)" : string.Join("\n", lines);
+        var lines = illustrations.Select(i => $"- {Chapter(i.ChapterNumber)}: {i.Prompt.Trim()}").ToList();
+        return lines.Count == 0 ? NoneLabel : string.Join("\n", lines);
     }
 
-    public static string CharacterVisualsUser(Book book, IEnumerable<CharacterCard> characters, string otherVisuals)
+    public virtual string CharacterVisualsUser(Book book, IEnumerable<CharacterCard> characters, string otherVisuals)
     {
         var sb = new StringBuilder();
         foreach (var c in characters)
@@ -1773,7 +1958,7 @@ public static class PromptTemplates
     }
 
     /// <summary>Asks for the book's art direction, written once and added to every image.</summary>
-    public static string StyleSheetUser(Book book, StoryBible? bible, string brief) =>
+    public virtual string StyleSheetUser(Book book, StoryBible? bible, string brief) =>
         $"""
         Write the art direction for all illustrations of "{book.Title}" ({book.Genre}).
         Premise: {Premise(book)}
@@ -1797,10 +1982,10 @@ public static class PromptTemplates
     public static string NumberParagraphs(IReadOnlyList<string> paragraphs) =>
         string.Join("\n\n", paragraphs.Select((p, i) => $"[{i + 1}] {p}"));
 
-    public static string ChapterIllustrationsUser(
+    public virtual string ChapterIllustrationsUser(
         Book book, Chapter chapter, IReadOnlyList<string> paragraphs, string characterVisuals, string otherIllustrations,
-        int imagesPerChapter = ImageGenDefaults.ImagesPerChapter, string visualAssets = "(none yet)",
-        string previousIllustrations = "(none)") =>
+        int imagesPerChapter = ImageGenDefaults.ImagesPerChapter, string? visualAssets = null,
+        string? previousIllustrations = null) =>
         $"""
         Plan the illustrations for Chapter {chapter.Number}: "{chapter.Title}" of "{book.Title}".
         Plan {imagesPerChapter} illustration{(imagesPerChapter == 1 ? "" : "s")} for this chapter, choosing its most striking, pivotal moments.
@@ -1814,11 +1999,11 @@ public static class PromptTemplates
 
         Registered visual assets — recurring props, outfits, places, creatures and vehicles (copy name and
         description word for word whenever an image shows one):
-        {visualAssets}
+        {visualAssets ?? NoneYet}
 
         The most recent illustrations before this chapter (keep outfits, objects and places continuous with them
         unless the story has changed them):
-        {previousIllustrations}
+        {previousIllustrations ?? NoneLabel}
 
         Illustrations already planned for other chapters (avoid repeating the same image):
         {otherIllustrations}
@@ -1842,14 +2027,14 @@ public static class PromptTemplates
         IMPORTANT: Output ONLY the raw JSON object. No markdown fences, no explanation outside the JSON.
         """;
 
-    public static string OtherIllustrations(IEnumerable<(int ChapterNumber, string Caption)> illustrations)
+    public string OtherIllustrations(IEnumerable<(int ChapterNumber, string Caption)> illustrations)
     {
-        var lines = illustrations.Select(i => $"- Chapter {i.ChapterNumber}: {i.Caption}").ToList();
-        return lines.Count == 0 ? "(none)" : string.Join("\n", lines);
+        var lines = illustrations.Select(i => $"- {Chapter(i.ChapterNumber)}: {i.Caption}").ToList();
+        return lines.Count == 0 ? NoneLabel : string.Join("\n", lines);
     }
 
-    public static string CoverUser(Book book, StoryBible? bible, string synopses, string characterVisuals,
-        string visualAssets = "(none yet)") =>
+    public virtual string CoverUser(Book book, StoryBible? bible, string synopses, string characterVisuals,
+        string? visualAssets = null) =>
         $"""
         Design the cover illustration of "{book.Title}" ({book.Genre}).
         Premise: {Premise(book)}
@@ -1863,7 +2048,7 @@ public static class PromptTemplates
 
         Registered visual assets — recurring props, outfits, places, creatures and vehicles (copy name and
         description word for word whenever the cover shows one):
-        {visualAssets}
+        {visualAssets ?? NoneYet}
 
         Whether the cover shows the title lettering is your choice; if it does, spell it exactly "{book.Title}".
         Return a JSON object with these exact fields, in this order:
@@ -1878,20 +2063,45 @@ public static class PromptTemplates
         IMPORTANT: Output ONLY the raw JSON object. No markdown fences, no explanation outside the JSON.
         """;
 
-    private static void AppendCharacterCard(CharacterCard card, StringBuilder sb)
+    protected void AppendCharacterCard(CharacterCard card, StringBuilder sb)
     {
         sb.AppendLine($"\n**{card.Name}** ({card.Role})");
         if (!string.IsNullOrWhiteSpace(card.PhysicalDescription))
-            sb.AppendLine($"  Appearance: {card.PhysicalDescription}");
+            sb.AppendLine($"  {AppearanceLabel}: {card.PhysicalDescription}");
         if (!string.IsNullOrWhiteSpace(card.Personality))
-            sb.AppendLine($"  Personality: {card.Personality}");
+            sb.AppendLine($"  {PersonalityLabel}: {card.Personality}");
         if (!string.IsNullOrWhiteSpace(card.Backstory))
-            sb.AppendLine($"  Backstory: {card.Backstory}");
+            sb.AppendLine($"  {BackstoryLabel}: {card.Backstory}");
         if (!string.IsNullOrWhiteSpace(card.GoalMotivation))
-            sb.AppendLine($"  Goal/motivation: {card.GoalMotivation}");
+            sb.AppendLine($"  {GoalLabel}: {card.GoalMotivation}");
         if (!string.IsNullOrWhiteSpace(card.Arc))
-            sb.AppendLine($"  Arc: {card.Arc}");
+            sb.AppendLine($"  {ArcLabel}: {card.Arc}");
     }
+
+    // ══ RAG queries ════════════════════════════════════════════════════════════
+    // Chunks are in the book's language, so the queries are too.
+
+    public virtual string RagCharacters(IReadOnlyList<string> characterNames) =>
+        characterNames.Count > 0
+            ? $"character appearance description personality {string.Join(' ', characterNames)}"
+            : "character appearance description personality backstory";
+
+    public virtual string RagLocations(string outline) =>
+        $"location place setting description {outline}";
+
+    public virtual string RagThreads(IReadOnlyList<string> threadNames, string outline) =>
+        threadNames.Count > 0
+            ? $"plot thread events foreshadowing {string.Join(' ', threadNames)}"
+            : $"plot events sequence foreshadowing {outline}";
+
+    public virtual string RagRepeatedPhrases => "repeated descriptions recurring phrases re-introduction established facts";
+
+    public virtual IReadOnlyList<string> RagChecker =>
+    [
+        "character physical description appearance age name backstory",
+        "timeline dates past future sequence of events",
+        "location place setting description",
+    ];
 }
 
 /// <summary>Passages retrieved from prior chapters for one chapter, grouped by what they were searched for.</summary>
@@ -1902,31 +2112,4 @@ public sealed record ChapterRag(string Characters, string Locations, string Thre
     public bool HasAny =>
         !string.IsNullOrWhiteSpace(Characters) || !string.IsNullOrWhiteSpace(Locations)
         || !string.IsNullOrWhiteSpace(Threads) || !string.IsNullOrWhiteSpace(Phrases);
-}
-
-/// <summary>Embedding search queries used to retrieve prior-chapter passages (RAG).</summary>
-public static class RagQueries
-{
-    public static string Characters(IReadOnlyList<string> characterNames) =>
-        characterNames.Count > 0
-            ? $"character appearance description personality {string.Join(' ', characterNames)}"
-            : "character appearance description personality backstory";
-
-    public static string Locations(string outline) =>
-        $"location place setting description {outline}";
-
-    public static string Threads(IReadOnlyList<string> threadNames, string outline) =>
-        threadNames.Count > 0
-            ? $"plot thread events foreshadowing {string.Join(' ', threadNames)}"
-            : $"plot events sequence foreshadowing {outline}";
-
-    public const string RepeatedPhrases = "repeated descriptions recurring phrases re-introduction established facts";
-
-    /// <summary>Queries the quality checker runs to find passages that commonly hold contradictions.</summary>
-    public static readonly string[] Checker =
-    [
-        "character physical description appearance age name backstory",
-        "timeline dates past future sequence of events",
-        "location place setting description",
-    ];
 }

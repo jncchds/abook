@@ -163,17 +163,17 @@ public class BookChatAgent : AgentBase
         var threads = (await Repo.GetPlotThreadsAsync(bookId)).ToList();
         var chapters = (await Repo.GetChaptersAsync(bookId)).ToList();
         var sections = (await Repo.GetSectionsAsync(bookId)).ToList();
-        var authorText = author?.Content ?? PromptTemplates.BookChatKickoff;
+        var authorText = author?.Content ?? Prompts.Current.BookChatKickoff;
 
         var focus = characters.Select(c => c.Name)
             .Where(n => authorText.Contains(n, StringComparison.OrdinalIgnoreCase))
             .ToList();
-        var digest = PromptTemplates.BookChatDigest(book, locked, bible, characters, threads, chapters, focus, sections: sections);
+        var digest = Prompts.Current.BookChatDigest(book, locked, bible, characters, threads, chapters, focus, sections: sections);
         // Two-step replies: the model may first name the parts it needs in full. Not for the opening reply — the
         // new book has nothing to read yet.
         var twoStep = book.ChatPartRequestsEnabled && author is not null;
-        var system = PromptTemplates.BookChatSystem(book, locked, BookChatActions.Available(locked), twoStep) + "\n\n" +
-                     PromptTemplates.BookChatContext(digest, book.ChatMemory);
+        var system = Prompts.Current.BookChatSystem(book, locked, BookChatActions.Available(locked), twoStep) + "\n\n" +
+                     Prompts.Current.BookChatContext(digest, book.ChatMemory);
 
         var (client, config) = await GetChatClientAsync(bookId);
         var rag = author is null || !chapters.Any(c => c.Content.Length > 0)
@@ -183,8 +183,8 @@ public class BookChatAgent : AgentBase
         var history = author is null ? [] : await HistoryAsync(bookId, author.Id);
         var revised = author?.RevisesMessageId is int revisedId ? await Repo.GetChatMessageAsync(bookId, revisedId) : null;
         var turn = revised is null
-            ? PromptTemplates.BookChatTurn(rag, authorText)
-            : PromptTemplates.BookChatReviseTurn(rag, StripNotes(revised.Content),
+            ? Prompts.Current.BookChatTurn(rag, authorText)
+            : Prompts.Current.BookChatReviseTurn(rag, StripNotes(revised.Content),
                 revised.Proposals.OrderBy(p => p.Ordinal)
                     .Select(p => (p.Status.ToString(), p.Type, p.Label, p.PayloadJson, p.ConflictNote ?? (IsRevisable(p) ? p.ResultNote : null))),
                 authorText);
@@ -201,7 +201,7 @@ public class BookChatAgent : AgentBase
             var repair = new List<LlmChatMessage>(request)
             {
                 new(LlmChatRole.Assistant, raw),
-                new(LlmChatRole.User, PromptTemplates.BookChatRepairRequest(partRequests)),
+                new(LlmChatRole.User, Prompts.Current.BookChatRepairRequest(partRequests)),
             };
             var repaired = await StreamResponseAsync(client, config, repair, bookId, null, AgentRole.BookChat, ct,
                 suspiciousThreshold: 0, jsonSchema: schema, forwardToUi: false);
@@ -222,7 +222,7 @@ public class BookChatAgent : AgentBase
             var second = new List<LlmChatMessage>(messages)
             {
                 new(LlmChatRole.Assistant, raw),
-                new(LlmChatRole.User, PromptTemplates.BookChatPartsTurn(resolved.Parts, resolved.Missing)),
+                new(LlmChatRole.User, Prompts.Current.BookChatPartsTurn(resolved.Parts, resolved.Missing)),
             };
             (raw, parsed) = await CallAsync(second, false);
             request = second;
@@ -246,7 +246,7 @@ public class BookChatAgent : AgentBase
             var fix = new List<LlmChatMessage>(request)
             {
                 new(LlmChatRole.Assistant, raw),
-                new(LlmChatRole.User, PromptTemplates.BookChatFixActionsRequest(dropped)),
+                new(LlmChatRole.User, Prompts.Current.BookChatFixActionsRequest(dropped)),
             };
             var fixedRaw = await StreamResponseAsync(client, config, fix, bookId, null, AgentRole.BookChat, ct,
                 suspiciousThreshold: 0, jsonSchema: BookChatActions.ReplySchema(locked), forwardToUi: false);
@@ -414,7 +414,7 @@ public class BookChatAgent : AgentBase
             if (!seen.Add(request.ToLowerInvariant())) continue;
             if (parts.Count >= PromptTemplates.BookChatPartsMax)
             {
-                missing.Add(PromptTemplates.BookChatPartMissing(request, PromptTemplates.BookChatPartOverLimit));
+                missing.Add(PromptTemplates.BookChatPartMissing(request, Prompts.Current.BookChatPartOverLimit));
                 continue;
             }
 
@@ -425,19 +425,19 @@ public class BookChatAgent : AgentBase
                 case BookChatActions.PartChapterText or BookChatActions.PartChapterPlan:
                 {
                     var chapter = r.Chapter is int number ? chapters.FirstOrDefault(c => c.Number == number) : null;
-                    if (chapter is null) reason = PromptTemplates.BookChatPartNoChapter;
+                    if (chapter is null) reason = Prompts.Current.BookChatPartNoChapter;
                     else if (r.Kind == BookChatActions.PartChapterPlan)
-                        (part, label) = (PromptTemplates.BookChatChapterPlanPart(chapter), $"the plan of Chapter {chapter.Number}");
-                    else if (chapter.Content.Trim().Length == 0) reason = PromptTemplates.BookChatPartNotWritten;
+                        (part, label) = (Prompts.Current.BookChatChapterPlanPart(chapter), $"the plan of Chapter {chapter.Number}");
+                    else if (chapter.Content.Trim().Length == 0) reason = Prompts.Current.BookChatPartNotWritten;
                     else
                     {
                         var room = budget - used;
                         var text = chapter.Content.Trim();
-                        if (text.Length > room && room < 2_000) reason = PromptTemplates.BookChatPartOverBudget;
+                        if (text.Length > room && room < 2_000) reason = Prompts.Current.BookChatPartOverBudget;
                         else
                         {
-                            if (text.Length > room) text = text[..room] + PromptTemplates.BookChatPartCut;
-                            (part, label) = (PromptTemplates.BookChatChapterTextPart(chapter, text), $"Chapter {chapter.Number}");
+                            if (text.Length > room) text = text[..room] + Prompts.Current.BookChatPartCut;
+                            (part, label) = (Prompts.Current.BookChatChapterTextPart(chapter, text), $"Chapter {chapter.Number}");
                         }
                     }
                     break;
@@ -447,35 +447,35 @@ public class BookChatAgent : AgentBase
                     var section = sectionNumber is int number
                         ? sections?.FirstOrDefault(x => !x.IsArchived && x.Number == number)
                         : null;
-                    if (section is null) reason = PromptTemplates.BookChatPartNoSection;
-                    else (part, label) = (PromptTemplates.BookChatSectionPlanPart(section, chapters.Where(c => c.SectionId == section.Id).ToList()),
+                    if (section is null) reason = Prompts.Current.BookChatPartNoSection;
+                    else (part, label) = (Prompts.Current.BookChatSectionPlanPart(section, chapters.Where(c => c.SectionId == section.Id).ToList()),
                         $"the plan of Section {section.Number}");
                     break;
                 }
                 case BookChatActions.PartCharacter:
                 {
                     var card = characters.FirstOrDefault(c => c.Name.Equals(r.Name?.Trim(), StringComparison.OrdinalIgnoreCase));
-                    if (card is null) reason = PromptTemplates.BookChatPartNoCharacter;
-                    else (part, label) = (PromptTemplates.BookChatCharacterPart(card), card.Name);
+                    if (card is null) reason = Prompts.Current.BookChatPartNoCharacter;
+                    else (part, label) = (Prompts.Current.BookChatCharacterPart(card), card.Name);
                     break;
                 }
                 case BookChatActions.PartPlotThread:
                 {
                     var thread = threads.FirstOrDefault(t => t.Name.Equals(r.Name?.Trim(), StringComparison.OrdinalIgnoreCase));
-                    if (thread is null) reason = PromptTemplates.BookChatPartNoThread;
-                    else (part, label) = (PromptTemplates.BookChatThreadPart(thread), $"the thread {thread.Name}");
+                    if (thread is null) reason = Prompts.Current.BookChatPartNoThread;
+                    else (part, label) = (Prompts.Current.BookChatThreadPart(thread), $"the thread {thread.Name}");
                     break;
                 }
                 default:
-                    reason = PromptTemplates.BookChatPartUnknownKind;
+                    reason = Prompts.Current.BookChatPartUnknownKind;
                     break;
             }
 
             if (part is not null && used + part.Body.Length > budget && r.Kind != BookChatActions.PartChapterText)
-                (part, reason) = (null, PromptTemplates.BookChatPartOverBudget);
+                (part, reason) = (null, Prompts.Current.BookChatPartOverBudget);
             if (part is null)
             {
-                missing.Add(PromptTemplates.BookChatPartMissing(request, reason ?? PromptTemplates.BookChatPartUnknownKind));
+                missing.Add(PromptTemplates.BookChatPartMissing(request, reason ?? Prompts.Current.BookChatPartUnknownKind));
                 continue;
             }
             parts.Add(part);
@@ -489,10 +489,10 @@ public class BookChatAgent : AgentBase
     {
         var content = m.Role switch
         {
-            BookChatRole.Assistant => PromptTemplates.BookChatPastReply(StripNotes(m.Content),
+            BookChatRole.Assistant => Prompts.Current.BookChatPastReply(StripNotes(m.Content),
                 m.Proposals.OrderBy(p => p.Ordinal).Select(p => (p.Label, p.Status.ToString()))),
-            BookChatRole.Event => PromptTemplates.BookChatPastEvent(m.Content),
-            BookChatRole.Author when m.RevisesMessageId is not null => PromptTemplates.BookChatPastRevision(m.Content),
+            BookChatRole.Event => Prompts.Current.BookChatPastEvent(m.Content),
+            BookChatRole.Author when m.RevisesMessageId is not null => Prompts.Current.BookChatPastRevision(m.Content),
             _ => m.Content,
         };
         if (content.Length > PromptTemplates.BookChatHistoryMessageChars)
@@ -547,8 +547,8 @@ public class BookChatAgent : AgentBase
         var (client, config) = await GetChatClientAsync(bookId);
         var memory = await StreamResponseAsync(client, config,
             [
-                new(LlmChatRole.System, PromptTemplates.BookChatMemorySystem),
-                new(LlmChatRole.User, PromptTemplates.BookChatMemoryUser(book.ChatMemory, transcript)),
+                new(LlmChatRole.System, Prompts.Current.BookChatMemorySystem),
+                new(LlmChatRole.User, Prompts.Current.BookChatMemoryUser(book.ChatMemory, transcript)),
             ],
             bookId, null, AgentRole.BookChat, ct, suspiciousThreshold: 0, forwardToUi: false);
         if (memory.Trim().Length == 0) return;

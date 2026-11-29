@@ -55,7 +55,7 @@ public class IllustrationPlannerAgent : AgentBase
         var (client, config, messages) = await StartConversationAsync(book);
         var others = cards.Except(stale);
         messages.Add(new LlmChatMessage(LlmChatRole.User,
-            PromptTemplates.CharacterVisualsUser(book, stale, PromptTemplates.CharacterVisuals(others))));
+            Prompts.Current.CharacterVisualsUser(book, stale, Prompts.Current.CharacterVisuals(others))));
 
         var (raw, failure) = await StreamJsonResponseAsync(
             client, config, messages, bookId, null, AgentRole.IllustrationPlanner, JsonSchemas.CharacterVisuals, ct,
@@ -136,10 +136,10 @@ public class IllustrationPlannerAgent : AgentBase
         await Notifier.NotifyWorkflowProgressAsync(bookId, "Writing the book's art direction…", false, ct);
         // Written from the brief, never from the art direction it replaces.
         var (client, llmConfig, messages) = await StartConversationAsync(book,
-            styleOverride: brief.Length > 0 ? brief : PromptTemplates.VisualStyleUnset);
+            styleOverride: brief.Length > 0 ? brief : Prompts.Current.VisualStyleUnset);
         var bible = await Repo.GetStoryBibleAsync(bookId);
         messages.Add(new LlmChatMessage(LlmChatRole.User,
-            PromptTemplates.StyleSheetUser(book, bible, brief.Length > 0 ? brief : PromptTemplates.VisualStyleUnset)));
+            Prompts.Current.StyleSheetUser(book, bible, brief.Length > 0 ? brief : Prompts.Current.VisualStyleUnset)));
 
         var (raw, failure) = await StreamJsonResponseAsync(
             client, llmConfig, messages, bookId, null, AgentRole.IllustrationPlanner, JsonSchemas.StyleSheet, ct,
@@ -241,9 +241,9 @@ public class IllustrationPlannerAgent : AgentBase
         var previous = await PreviousScenesAsync(bookId, chapter.Number);
 
         var (client, config, messages) = await StartConversationAsync(book);
-        messages.Add(new LlmChatMessage(LlmChatRole.User, PromptTemplates.ChapterIllustrationsUser(
-            book, chapter, paragraphs, PromptTemplates.CharacterVisuals(cards, assets.All), others,
-            config.ImagesPerChapterOrDefault(), PromptTemplates.VisualAssets(assets.All), previous)));
+        messages.Add(new LlmChatMessage(LlmChatRole.User, Prompts.Current.ChapterIllustrationsUser(
+            book, chapter, paragraphs, Prompts.Current.CharacterVisuals(cards, assets.All), others,
+            config.ImagesPerChapterOrDefault(), Prompts.Current.VisualAssets(assets.All), previous)));
 
         // Each illustration is saved the moment its JSON element finishes streaming, so the author sees
         // them appear one by one and an interrupted call keeps everything that arrived.
@@ -315,8 +315,8 @@ public class IllustrationPlannerAgent : AgentBase
 
         var (client, config, messages) = await StartConversationAsync(book);
         messages.Add(new LlmChatMessage(LlmChatRole.User,
-            PromptTemplates.CoverUser(book, bible, synopses, PromptTemplates.CharacterVisuals(cards, assets.All),
-                PromptTemplates.VisualAssets(assets.All))));
+            Prompts.Current.CoverUser(book, bible, synopses, Prompts.Current.CharacterVisuals(cards, assets.All),
+                Prompts.Current.VisualAssets(assets.All))));
 
         var (raw, failure) = await StreamJsonResponseAsync(
             client, config, messages, bookId, null, AgentRole.IllustrationPlanner, JsonSchemas.Cover, ct,
@@ -423,13 +423,13 @@ public class IllustrationPlannerAgent : AgentBase
         var style = styleOverride is not null ? styleOverride
             : !string.IsNullOrWhiteSpace(book.IllustrationStyle) ? book.IllustrationStyle.Trim()
             : !string.IsNullOrWhiteSpace(config.ImageVisualStyle) ? config.ImageVisualStyle.Trim()
-            : PromptTemplates.VisualStyleUnset;
+            : Prompts.Current.VisualStyleUnset;
         var template = !string.IsNullOrWhiteSpace(book.IllustratorSystemPrompt)
             ? book.IllustratorSystemPrompt
             : DefaultPrompts.Illustrator;
         var cfg = config.ImageCfg is > 0 ? config.ImageCfg.Value : ImageGenDefaults.Cfg;
         var system = InterpolateSystemPrompt(template, book, bible, visualStyle: style,
-            negativePrompts: PromptTemplates.NegativePromptSupport(cfg));
+            negativePrompts: Prompts.Current.NegativePromptSupport(cfg));
         return (client, config, [new LlmChatMessage(LlmChatRole.System, system)]);
     }
 
@@ -440,7 +440,7 @@ public class IllustrationPlannerAgent : AgentBase
             .Where(i => i.ChapterId is int id && id != chapterId && chapters.ContainsKey(id))
             .Select(i => (chapters[i.ChapterId!.Value], string.IsNullOrWhiteSpace(i.Caption) ? i.AnchorText : i.Caption))
             .OrderBy(x => x.Item1);
-        return PromptTemplates.OtherIllustrations(scenes);
+        return Prompts.Current.OtherIllustrations(scenes);
     }
 
     /// <summary>
@@ -457,7 +457,7 @@ public class IllustrationPlannerAgent : AgentBase
             .Take(count)
             .Reverse()
             .Select(i => (chapters[i.ChapterId!.Value], i.Prompt));
-        return PromptTemplates.PreviousIllustrations(scenes);
+        return Prompts.Current.PreviousIllustrations(scenes);
     }
 
     /// <summary>The book's visual assets by name, kept current as a plan registers new ones.</summary>

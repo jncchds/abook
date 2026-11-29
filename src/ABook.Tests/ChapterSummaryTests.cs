@@ -43,8 +43,8 @@ public class ChapterSummaryTests
     [Fact]
     public void ChapterCount_ZeroIsOpenEnded()
     {
-        Assert.Equal("open-ended", PromptTemplates.ChapterCount(new Book { TargetChapterCount = 0 }));
-        Assert.Equal("12", PromptTemplates.ChapterCount(new Book { TargetChapterCount = 12 }));
+        Assert.Equal("open-ended", Prompts.Current.ChapterCount(new Book { TargetChapterCount = 0 }));
+        Assert.Equal("12", Prompts.Current.ChapterCount(new Book { TargetChapterCount = 12 }));
     }
 
     [Fact]
@@ -53,8 +53,8 @@ public class ChapterSummaryTests
         // The target counts sections, and a section may have several chapters: no "4 of 9".
         var chapter = new Chapter { Number = 4, Title = "Ash" };
         Assert.Contains("Current chapter: 4 — \"Ash\"",
-            PromptTemplates.WriterSystem("base", new Book { TargetChapterCount = 0 }, chapter, "", ""));
+            Prompts.Current.WriterSystem("base", new Book { TargetChapterCount = 0 }, chapter, "", ""));
         Assert.Contains("Current chapter: 4 — \"Ash\"",
-            PromptTemplates.WriterSystem("base", new Book { TargetChapterCount = 9 }, chapter, "", ""));
+            Prompts.Current.WriterSystem("base", new Book { TargetChapterCount = 9 }, chapter, "", ""));
     }
 }

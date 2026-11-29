@@ -163,7 +163,7 @@ public class PromptTemplatesTests
     [Fact]
     public void AncestorReference_NoAncestors_IsEmpty()
     {
-        Assert.Equal(string.Empty, PromptTemplates.AncestorReference([]));
+        Assert.Equal(string.Empty, Prompts.Current.AncestorReference([]));
     }
 
     [Fact]
@@ -177,7 +177,7 @@ public class PromptTemplatesTests
             new AncestorBookContext(NewBook(1, "Grandparent"), null, [], [], chapters, IsDirectParent: false),
         };
 
-        var text = PromptTemplates.AncestorReference(ancestors);
+        var text = Prompts.Current.AncestorReference(ancestors);
         var grandparentPart = text[text.IndexOf("Grandparent", StringComparison.Ordinal)..];
 
         Assert.Contains("Ch.1 \"T1\"", text[..text.IndexOf("Grandparent", StringComparison.Ordinal)]);
@@ -189,7 +189,7 @@ public class PromptTemplatesTests
     public void WriterUser_OmitsEmptyOptionalFields()
     {
         var chapter = new Chapter { Number = 2, Title = "Storm", Outline = "It rains." };
-        var text = PromptTemplates.WriterUser(chapter, synopsesBlock: "");
+        var text = Prompts.Current.WriterUser(chapter, synopsesBlock: "");
         Assert.Contains("Chapter 2: Storm", text);
         Assert.DoesNotContain("Point of view:", text);
         Assert.DoesNotContain("Story So Far", text);

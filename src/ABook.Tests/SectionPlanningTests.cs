@@ -28,9 +28,9 @@ public class SectionPlanningTests
         var one = new Chapter { Id = 1, Number = 3, Title = "Gate", Outline = "At the gate." };
         var two = new Chapter { Id = 2, Number = 4, Title = "Road", Outline = "On the road." };
 
-        Assert.Equal("", PromptTemplates.SectionContext(section, [one], one));
+        Assert.Equal("", Prompts.Current.SectionContext(section, [one], one));
 
-        var text = PromptTemplates.SectionContext(section, [one, two], two);
+        var text = Prompts.Current.SectionContext(section, [one, two], two);
         Assert.Contains("Section 2: The Flight", text);
         Assert.Contains("part 2 of 2", text);
         Assert.Contains("They escape the city.", text);
@@ -45,11 +45,11 @@ public class SectionPlanningTests
         var a = new Section { Id = 1, Number = 1, Title = "One", Outline = "first" };
         var b = new Section { Id = 2, Number = 2, Title = "Two", Outline = "second" };
 
-        var fixedCount = PromptTemplates.SectionBreakdownUser(book, null, [], [a, b], b, 3, "");
+        var fixedCount = Prompts.Current.SectionBreakdownUser(book, null, [], [a, b], b, 3, "");
         Assert.Contains("→ Section 2: Two", fixedCount);
         Assert.Contains("  Section 1: One", fixedCount);
         Assert.Contains("exactly 3 chapters", fixedCount);
 
-        Assert.Contains("2 to 4", PromptTemplates.SectionBreakdownUser(book, null, [], [a, b], b, null, ""));
+        Assert.Contains("2 to 4", Prompts.Current.SectionBreakdownUser(book, null, [], [a, b], b, null, ""));
     }
 }

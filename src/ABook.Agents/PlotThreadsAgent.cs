@@ -46,7 +46,7 @@ public class PlotThreadsAgent : AgentBase
 
         messages.Add(new LlmChatMessage(LlmChatRole.System, systemPrompt));
         messages.Add(new LlmChatMessage(LlmChatRole.User,
-            PromptTemplates.PlotThreadsUser(book, bible, characters, ancestorReference, BuildExistingBlock(existing))));
+            Prompts.Current.PlotThreadsUser(book, bible, characters, ancestorReference, BuildExistingBlock(existing))));
 
         var (raw, failure) = await StreamJsonResponseAsync(
             client, config, messages, bookId, null, AgentRole.PlotThreadsAgent, JsonSchemas.PlotThreads, ct);
@@ -135,7 +135,7 @@ public class PlotThreadsAgent : AgentBase
             status = t.Status.ToString(),
         }));
 
-        return PromptTemplates.ExistingPlotThreads(json);
+        return Prompts.Current.ExistingPlotThreads(json);
     }
 
     /// <summary>

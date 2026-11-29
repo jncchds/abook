@@ -43,7 +43,7 @@ public class CharactersAgent : AgentBase
 
         messages.Add(new LlmChatMessage(LlmChatRole.System, systemPrompt));
         messages.Add(new LlmChatMessage(LlmChatRole.User,
-            PromptTemplates.CharactersUser(book, bible, ancestorReference, BuildExistingBlock(existing))));
+            Prompts.Current.CharactersUser(book, bible, ancestorReference, BuildExistingBlock(existing))));
 
         var (raw, failure) = await StreamJsonResponseAsync(
             client, config, messages, bookId, null, AgentRole.CharactersAgent, JsonSchemas.Characters, ct);
@@ -135,7 +135,7 @@ public class CharactersAgent : AgentBase
             notes = c.Notes,
         }));
 
-        return PromptTemplates.ExistingCharacters(json);
+        return Prompts.Current.ExistingCharacters(json);
     }
 
     /// <summary>

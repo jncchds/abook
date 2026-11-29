@@ -46,8 +46,8 @@ public class ChapterSummarizer : AgentBase
         var (client, config) = await GetChatClientAsync(bookId);
         var messages = new List<LlmChatMessage>
         {
-            new(LlmChatRole.System, PromptTemplates.ChapterSummarySystem(book)),
-            new(LlmChatRole.User, PromptTemplates.ChapterSummaryUser(chapter, characters, threads)),
+            new(LlmChatRole.System, Prompts.Current.ChapterSummarySystem(book)),
+            new(LlmChatRole.User, Prompts.Current.ChapterSummaryUser(chapter, characters, threads)),
         };
         var raw = await StreamResponseAsync(client, config, messages, bookId, chapterId, AgentRole.ChapterSummarizer, ct,
             suspiciousThreshold: 0, jsonSchema: JsonSchemas.ChapterSummary, forwardToUi: false);
@@ -118,7 +118,7 @@ public class ChapterSummarizer : AgentBase
             .DistinctBy(t => t.Name, StringComparer.OrdinalIgnoreCase)
             .ToList();
 
-        return new ChapterSummaryResult(PromptTemplates.ChapterSummaryText(summary, facts), newCharacters, threadChanges);
+        return new ChapterSummaryResult(Prompts.Current.ChapterSummaryText(summary, facts), newCharacters, threadChanges);
     }
 
     private static IEnumerable<JsonElement> Items(JsonElement root, string key) =>

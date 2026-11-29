@@ -758,7 +758,7 @@ public class BookContentService : AgentBase
         {
             BookId = bookId,
             Source = ClarificationSource.ChatNote,
-            Question = PromptTemplates.BookChatNoteQuestion,
+            Question = Prompts.Current.BookChatNoteQuestion,
             Answer = text.Trim(),
         }, AgentCreatedBy.BookChat);
         await Notifier.NotifyMessagesUpdatedAsync(bookId);   // the UI re-reads clarifications on this event

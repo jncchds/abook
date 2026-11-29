@@ -40,8 +40,8 @@ public class WriterAgent : AgentBase
             : InterpolateSystemPrompt(DefaultPrompts.Writer, book, bible);
         var messages = new List<LlmChatMessage>
         {
-            new(LlmChatRole.System, PromptTemplates.WriterSystem(basePrompt, book, chapter, contextBlock, prevEnding)),
-            new(LlmChatRole.User, PromptTemplates.WriterUser(chapter, synopsesBlock, authorInstructions, sectionContext)),
+            new(LlmChatRole.System, Prompts.Current.WriterSystem(basePrompt, book, chapter, contextBlock, prevEnding)),
+            new(LlmChatRole.User, Prompts.Current.WriterUser(chapter, synopsesBlock, authorInstructions, sectionContext)),
         };
 
         var content = await StreamResponseAsync(client, config, messages, bookId, chapterId, AgentRole.Writer, ct);
@@ -66,7 +66,7 @@ public class WriterAgent : AgentBase
     {
         if (chapter.SectionId is not int sid || await Repo.GetSectionAsync(bookId, sid) is not { } section) return "";
         var sectionChapters = (await Repo.GetChaptersAsync(bookId)).Where(c => c.SectionId == sid).ToList();
-        return PromptTemplates.SectionContext(section, sectionChapters, chapter);
+        return Prompts.Current.SectionContext(section, sectionChapters, chapter);
     }
 
     /// <summary>Loads the cards, threads and prior-chapter passages relevant to this chapter and formats them.</summary>
@@ -91,6 +91,6 @@ public class WriterAgent : AgentBase
 
         var rag = await GetChapterRagAsync(bookId, chapter, config, includeRepeatedPhrases: false, ct);
 
-        return PromptTemplates.WriterContext(bible, cards, threads, rag);
+        return Prompts.Current.WriterContext(bible, cards, threads, rag);
     }
 }

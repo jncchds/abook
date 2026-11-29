@@ -71,8 +71,8 @@ public class ContinuityCheckerAgent : AgentBase
         // ── Step 1: Detect ────────────────────────────────────────────────────
         var detectHistory = new List<LlmChatMessage>
         {
-            new(LlmChatRole.System, PromptTemplates.PreWriteDetectSystem(book)),
-            new(LlmChatRole.User, PromptTemplates.PreWriteDetectUser(establishedFacts, chapter)),
+            new(LlmChatRole.System, Prompts.Current.PreWriteDetectSystem(book)),
+            new(LlmChatRole.User, Prompts.Current.PreWriteDetectUser(establishedFacts, chapter)),
         };
 
         var detectResponse = (await StreamResponseAsync(client, config, detectHistory, bookId, chapterId, AgentRole.ContinuityChecker, ct,
@@ -88,8 +88,8 @@ public class ContinuityCheckerAgent : AgentBase
         // ── Step 2: Fix ───────────────────────────────────────────────────────
         var fixHistory = new List<LlmChatMessage>
         {
-            new(LlmChatRole.System, PromptTemplates.PreWriteFixSystem(book)),
-            new(LlmChatRole.User, PromptTemplates.PreWriteFixUser(establishedFacts, chapter, detectResponse)),
+            new(LlmChatRole.System, Prompts.Current.PreWriteFixSystem(book)),
+            new(LlmChatRole.User, Prompts.Current.PreWriteFixUser(establishedFacts, chapter, detectResponse)),
         };
 
         var fixedOutline = (await StreamResponseAsync(client, config, fixHistory, bookId, chapterId, AgentRole.ContinuityChecker, ct,
@@ -152,13 +152,13 @@ public class ContinuityCheckerAgent : AgentBase
             systemPrompt = InterpolateSystemPrompt(book.ContinuityCheckerSystemPrompt, book, bible);
         else if (currentChapter != null)
             systemPrompt = InterpolateSystemPrompt(DefaultPrompts.ContinuityCheckerPerChapter, book, bible)
-                + PromptTemplates.CheckerPerChapterFocus(currentChapter);
+                + Prompts.Current.CheckerPerChapterFocus(currentChapter);
         else
             systemPrompt = InterpolateSystemPrompt(DefaultPrompts.ContinuityCheckerFull, book, bible);
 
         var userMessage = currentChapter != null
-            ? PromptTemplates.CheckerChapterUser(currentChapter, previousChapters, structuredContext, ragContext)
-            : PromptTemplates.CheckerFullUser(chaptersToSummarise, structuredContext, ragContext);
+            ? Prompts.Current.CheckerChapterUser(currentChapter, previousChapters, structuredContext, ragContext)
+            : Prompts.Current.CheckerFullUser(chaptersToSummarise, structuredContext, ragContext);
 
         var messages = new List<LlmChatMessage>
         {
@@ -341,7 +341,7 @@ public class ContinuityCheckerAgent : AgentBase
             .OrderBy(c => c.Number)
             .ToList();
 
-        return PromptTemplates.EstablishedFacts(bible, cards, threads, priorChapters);
+        return Prompts.Current.EstablishedFacts(bible, cards, threads, priorChapters);
     }
 
     /// <summary>
@@ -353,6 +353,6 @@ public class ContinuityCheckerAgent : AgentBase
         var bible = await Repo.GetStoryBibleAsync(bookId);
         var cards = (await Repo.GetCharacterCardsAsync(bookId)).ToList();
         var threads = (await Repo.GetPlotThreadsAsync(bookId)).ToList();
-        return (PromptTemplates.CheckerStructuredContext(bible, cards, threads), bible);
+        return (Prompts.Current.CheckerStructuredContext(bible, cards, threads), bible);
     }
 }

@@ -611,8 +611,8 @@ public class AgentOrchestrator : IAgentOrchestrator
             }
             else
             {
-                var ancestorRef = PromptTemplates.AncestorReference(await _repo.GetAncestorPlanningContextAsync(bookId, ct));
-                var bkCtx = PromptTemplates.QuestionGatheringUser(book, ancestorRef);
+                var ancestorRef = Prompts.Current.AncestorReference(await _repo.GetAncestorPlanningContextAsync(bookId, ct));
+                var bkCtx = Prompts.Current.QuestionGatheringUser(book, ancestorRef);
                 var questions = await _questions.GatherQuestionsAsync(bookId, bkCtx, book.Language, ct);
                 roundComplete = questions.Count == 0 || await _questions.AskQuestionsAsync(bookId, questions, ct);
             }

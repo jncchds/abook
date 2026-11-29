@@ -230,7 +230,7 @@ public class BookChatTests
         var chapters = Enumerable.Range(1, 40)
             .Select(n => new Chapter { Number = n, Title = $"T{n}", Content = "x", Summary = new string('s', 400) })
             .ToList();
-        var digest = PromptTemplates.BookChatDigest(new Book { Title = "B", Premise = "P" }, false, null, [], [], chapters, [], budget: 6000);
+        var digest = Prompts.Current.BookChatDigest(new Book { Title = "B", Premise = "P" }, false, null, [], [], chapters, [], budget: 6000);
 
         Assert.True(digest.Length <= 6002);
         Assert.Contains("1. T1 [written]", digest);
