@@ -46,6 +46,12 @@ A self-hosted web application that uses AI agents to collaboratively write books
 - **Public Library** — browse and read published books without logging in (when public mode is enabled); each chapter has its own URL for bookmarking and sharing
 - **Telegram bot** — connect a book to a Telegram chat, group topic or channel: a pinned status card with Start / Continue / Stop, the planner's questions (reply to answer), a file after each chapter edit, the finished book, illustrations, live drafts while a chapter is written, and the book chat of Interactive books. Whoever can post in the chat gets the access you choose — see [Telegram Bot](#telegram-bot)
 
+### Languages
+- **Five languages: English, Українська, Русский, Polski, Deutsch** — the interface follows your choice (Settings → Language, or the picker under the sign-in form); on *Automatic* it follows the browser, and falls back to English
+- **Each book has its own language** — type it freely (suggestions list every supported language under its name in all five languages, e.g. *German*, *Deutsch*, *Німецька*). The agents get their instructions in the book's language and write the book in it; a language abook has no prompts for still works, with English instructions (the field warns you). New books start in your interface language
+- **The agents talk to you in your language** — chat replies, conflict notes and suggestion labels, checker findings, the Editor's notes and the planner's questions are in your interface language, while everything that goes into the book stays in the book's language
+- **Adding a language** — one entry in `SupportedLanguages`, a prompt set in `src/ABook.Agents/Prompts/` and a UI locale in `src/abook-ui/src/i18n/locales/` (the compiler lists every text still missing)
+
 ### Infrastructure
 - **Pluggable LLM backend** — Ollama (default, local), OpenAI (or any OpenAI-compatible API), or Google AI Studio; settings kept as presets (your default is copied into each new book) and per book
 - **Real-time streaming** — watch chapters being written token by token via SignalR; planning phases stream with live progressive JSON previews. Only book content streams — a reasoning model's thinking is saved to the chat as one "💭 Thinking" message when each step finishes (even when it fails), and the live view reconnects by itself after a network drop. Live updates are numbered, so after a drop the page gets exactly the updates it missed replayed; a heartbeat every 15 seconds notices a connection that died silently and reconnects it

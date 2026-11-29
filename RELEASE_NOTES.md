@@ -1,5 +1,15 @@
 # Release Notes
 
+## v0.7.0 — 2026-11-29
+
+- feat(i18n): **the interface in five languages — English, Українська, Русский, Polski, Deutsch**. Pick yours in Settings → Language (saved to your account) or under the sign-in form; *Automatic* follows the browser and falls back to English. Dates and numbers follow the language too
+- feat(i18n): **agent prompts in the book's language** — every prompt (all agents, the book chat, checks, summaries, illustration planning) is written in each supported language, and a book whose language is one of them gets its prompts in it; any other language still works with the English prompts. Book Settings → Load Defaults shows the defaults in the book's language
+- feat(i18n): **the agents talk to you in your language, the book stays in its own** — book-chat replies, conflict notes and suggestion labels, checker findings and fixes, the Editor's notes, outline-check contradictions and the planner's questions are in your interface language; prose, outlines, the Story Bible, characters, plot threads, summaries and captions stay in the book's language. New placeholder `{AUTHOR_LANGUAGE}` for custom prompts
+- feat(i18n): **book language field with suggestions** — new books start in your interface language; the field (new book, Book Settings) suggests every supported language under its name in all five languages (*German*, *Deutsch*, *Німецька*, *Немецкий*, *Niemiecki* …) and warns when the language you type has no prompts (the agents then get English instructions). Telegram's new-book card and MCP `create_book` / `update_book` accept the same names
+- change(db): **existing books' languages are normalised** — a migration stores any of the 25 recognised names (or a code such as `de`) under its listed spelling, so those books get prompts in their language; other values are left as they are
+- fix(ui): the plot-thread form offered types and statuses the server does not know (Main, Open, Abandoned …); it now lists the real ones (Main plot, Subplot … / Active, Resolved, Dormant)
+- Not yet translated: messages the server writes itself (agent progress notes, error messages, rewind moment labels) and the Telegram bot
+
 ## v0.6.0 — 2026-11-29
 
 - feat(ui): **one chapter menu everywhere** — every chapter card on the Chapters page and the chapter page show the same actions: ✍️ Write / Rewrite on screen, and a **⋯** menu with 🖋 Edit prose, 🔍 Check, ⋔ Break down, 🎨 Plan / ▶ Render illustrations, ✎ Edit text and outline, 📜 Version history, ✂ Split in two, ↑ / ↓ Move, ＋ New section after, ＋ Chapter in this section, ↺ Clear text and 🗄 Archive. Before, the chapter page had no moves, inserts or breakdown, and the Chapters page had no Edit prose, history or illustrations. Sections of several chapters get ✍️ Write section plus a ⋯ menu (Check section, Edit the section plan, moves, Archive); the start-of-book insert moved into the ⋯ next to **+ Add**. Clearing asks the same question on both pages

@@ -78,7 +78,7 @@ React is built at image-build time and served from `wwwroot/` — there is no se
 
 **Starting runs** — always through `AgentRunnerService.TryStart`, which atomically claims the book + a concurrency slot and creates the run's cancellation token (`AgentRunStateService.TryStartRun`) before starting the orchestrator in the background. Never call orchestrator run methods directly.
 
-**Prompts** — every piece of text sent to an LLM lives in `src/ABook.Agents/AgentPrompts.cs` (`DefaultPrompts`, `PromptTemplates`, `RagQueries`). Agents gather data and call the templates; do not build prompt text anywhere else.
+**Prompts** — every piece of text sent to an LLM lives in `src/ABook.Agents/AgentPrompts.cs` (`PromptTemplates`, the English set; `DefaultPrompts`, `RagQueries`) and its translations in `src/ABook.Agents/Prompts/` (one `PromptTemplates` subclass per language — change a text in every language, `PromptLanguageTests` fails when a translation misses a member). Agents gather data and call `Prompts.Current.X(...)` (the run's book language); do not build prompt text anywhere else. Book content is asked for in the book's language, text for the author in `{AUTHOR_LANGUAGE}` (the owner's UI language). See AGENTS.md "Languages".
 
 **Streaming** — only book content (story bible, characters, plot threads, chapter outlines, chapter prose) is streamed to the UI. Reasoning/thinking output is never streamed; it is saved as a "💭 Thinking" chat message when each LLM call ends. Pass `forwardToUi: false` to `StreamResponseAsync` for any call whose output is not content.
 
@@ -104,6 +104,7 @@ React is built at image-build time and served from `wwwroot/` — there is no se
 - `src/abook-ui/src/pages/book/` — per-book sub-pages (`Overview`, `Clarifications`, `StoryBible`, `Characters`, `PlotThreads`, `Chapters`, `ChapterView`, `Illustrations`, `BookChat` at `/studio`, `ChatPage` = Agent Messages, `TokenStatsPage`, `Rewind`, `BookSettings`)
 - `src/abook-ui/src/hooks/useBookHub.ts` — SignalR hook
 - `src/abook-ui/src/api.ts` — all REST calls via axios
+- `src/abook-ui/src/i18n/` — UI localisation: `t()` / `useT()`, `Rich`, `locales/*.ts` (`en.ts` defines the keys; the others are typed against it). Every user-facing string goes through `t()` — add the key to all five locales
 - `src/abook-ui/src/utils/streamParsers.ts` — streaming JSON parsers for planning agents
 
 ### MCP server

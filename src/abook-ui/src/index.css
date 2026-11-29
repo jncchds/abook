@@ -550,6 +550,11 @@ details[open] .msg-content { display: block; }
 .settings-form { display: flex; flex-direction: column; gap: 0; }
 .saved-msg { color: var(--success); font-size: 0.85rem; margin-top: 0.5rem; }
 .hint { font-size: 0.78rem; color: var(--text-muted); margin-bottom: 0.75rem; }
+/* A book language the agents have no prompts in (they fall back to English). */
+.hint.warning-hint { color: var(--warning); }
+/* The UI language picker under the sign-in form. */
+.language-picker-compact { display: flex; align-items: center; gap: 0.4rem; margin-top: 1rem; font-size: 0.85rem; color: var(--text-muted); }
+.language-picker-compact select { width: auto; margin: 0; }
 .lineage-hint { font-size: 0.84rem; color: var(--text-muted); margin-bottom: 0.6rem; }
 .prompt-placeholders { background: var(--input-bg); color: var(--text); border: 1px solid var(--border); border-radius: 4px; padding: 0.5rem 0.75rem; margin-bottom: 0.75rem; line-height: 1.7; }
 .prompt-placeholders code { background: var(--surface); border-radius: 3px; padding: 0 4px; font-size: 0.82rem; color: var(--accent); }
