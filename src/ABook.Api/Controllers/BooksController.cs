@@ -291,23 +291,6 @@ public class BooksController : ControllerBase
         }
     }
 
-    [HttpGet("{id:int}/history")]
-    public async Task<IActionResult> GetHistory(int id)
-    {
-        var ownershipError = await ControllerExtensions.RequireBookOwnershipAsync(this, id, _repo);
-        if (ownershipError is not null) return ownershipError;
-
-        return Ok(await _repo.GetBookSnapshotsAsync(id));
-    }
-
-    [HttpGet("{id:int}/history/{snapshotId:int}")]
-    public async Task<IActionResult> GetHistorySnapshot(int id, int snapshotId)
-    {
-        var ownershipError = await ControllerExtensions.RequireBookOwnershipAsync(this, id, _repo);
-        if (ownershipError is not null) return ownershipError;
-        var snapshot = await _repo.GetBookSnapshotAsync(id, snapshotId);
-        return snapshot is null ? NotFound() : Ok(snapshot);
-    }
 }
 
 public record CreateBookRequest(

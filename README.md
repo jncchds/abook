@@ -20,7 +20,7 @@ A self-hosted web application that uses AI agents to collaboratively write books
 - **Guided planning Q&A** — before planning, the planner posts its clarifying questions to the book's **Clarifications** page and waits; answer each one there (or skip it), and submitting the last answer completes the round and planning carries on. Answers are kept as **clarifications** and added to the premise in every prompt, so nothing is lost if planning is interrupted, and the round isn't repeated once it's done. Edit, add, archive or restore them on the same page, or reopen the round to be asked again
 - **Two ways to write a book** — **Interactive**: write it in a chat with the LLM, in any order, approving every change; **Autonomous**: the LLM plans the whole book and writes it on its own
 - **Book chat (Interactive books)** — say what you want (a character, a plot thread, a chapter, a change); the LLM answers, flags **conflicts** with what the book already establishes, and proposes changes as cards with a diff — nothing changes until you **Apply** them, and every applied change can be **Undone**. No chapter count, no up-front outline: chapters and sections are added as you go, and each written chapter is summarized and checked, with the fixes proposed back in the chat. The premise and Story Bible are settled first and then **locked** while you write (only you can unlock them). Works on a phone; also available over MCP
-- **Flexible workflow controls** — **Plan Book** and **Write Book** (both pick up where the book left off), **Illustrate Book**, **✍️ Write / Rewrite** on every chapter (Chapters page and chapter page) and **✍️ Write section** for a section of several chapters — one button each, everywhere (web, Telegram, MCP): Autonomous books run Write Book's cycle for it (pre-check → write → check → fixes), Interactive books write it in the book chat; **🔍 Check** checks each written chapter of a section, and the chapter page has **🖋 Edit prose** and **🔍 Check**; **Stop** cancels any running agent cleanly
+- **Flexible workflow controls** — **Plan Book** and **Write Book** (both pick up where the book left off), **Illustrate Book**, **✍️ Write / Rewrite** on every chapter (Chapters page and chapter page) and **✍️ Write section** for a section of several chapters — one button each, everywhere (web, Telegram, MCP): Autonomous books run Write Book's cycle for it (pre-check → write → check → fixes), Interactive books write it in the book chat; **🖋 Edit prose**, **🔍 Check** and **⋔ Break down** work the same way in both modes (the book chat runs them for Interactive books); every chapter has the same **⋯** menu on the Chapters page and the chapter page; **Stop** cancels any running agent cleanly
 - **Refresh-safe progress** — reloading the page (or losing the connection) mid-run keeps the current step, the latest progress message and everything streamed so far; new text continues where it left off
 - **Interrupted runs keep their output** — if a Characters, Plot Threads, or Chapter Outlines run times out, drops, or is stopped part-way, everything that finished streaming is saved instead of discarded; run the phase again to pick up where it left off
 - **Re-runs build on what exists** — regenerating a planning phase sends the current characters, plot threads, or outlines back to the model to refine and extend, rather than starting from a blank page; archived items stay out of it and are never overwritten
@@ -242,7 +242,7 @@ ABook includes a built-in [Model Context Protocol](https://modelcontextprotocol.
 | Area | Tools |
 |---|---|
 | Account & LLM | `get_current_user`, `get_llm_config`, `set_llm_config`, `list_presets`, `apply_preset` |
-| Books | `list_books`, `get_book`, `create_book`, `update_book`, `delete_book`, `generate_book`, `export_book` (html / fb2 / epub / metadata, or one chapter), `get_agent_messages`, `get_agent_status`, `get_token_usage` |
+| Books | `list_books`, `get_book`, `create_book`, `update_book`, `delete_book`, `export_book` (html / fb2 / epub / metadata, or one chapter), `get_agent_messages`, `get_agent_status`, `get_token_usage` |
 | Planning | `list_clarifications`, `add_clarification`, `update_clarification`, `complete_planning_phase`, `reopen_planning_phase`, `clear_planning_phase` |
 | Content | `get_story_bible`, `update_story_bible`, `list_characters`, `create_character`, `update_character`, `delete_character`, `list_plot_threads`, `create_plot_thread`, `update_plot_thread`, `delete_plot_thread` |
 | Sections & chapters | `list_sections`, `update_section`, `move_section`, `archive_section`, `restore_section`, `list_chapters`, `get_chapter`, `create_chapter`, `update_chapter`, `move_chapter`, `move_chapter_to_section`, `split_chapter`, `archive_chapter`, `restore_chapter` |
@@ -390,8 +390,10 @@ Agents stream tokens via SignalR as they write.
 | **Illustrate Book** | Renders the planned illustrations (shown when illustrations are enabled) |
 | **✍️ Write / Rewrite** (Chapters page and chapter page) | One chapter as Write Book writes it: pre-check → write → check → fixes (a written chapter is rewritten from its outline). In Interactive books: written in the book chat |
 | **✍️ Write section** (Chapters page, sections of several chapters) | The section's chapters not Done, one after another, each through that cycle (broken down first when the planner expects several chapters). In Interactive books: in the book chat |
-| **🔍 Check** (Chapters page) | Checks each written chapter of the section, one at a time; findings arrive in Agent Messages |
-| **🖋 Edit prose**, **🔍 Check** (chapter page) | One agent on one chapter: the Editor on the prose, or a continuity check of that chapter |
+| **⋯** (every chapter, on the Chapters page and the chapter page alike) | The chapter's other actions: 🖋 Edit prose, 🔍 Check, ⋔ Break down (a one-chapter section), 🎨 Plan / ▶ Render illustrations, ✎ Edit text and outline, 📜 Version history, ✂ Split in two, ↑ / ↓ Move, ＋ New section after, ＋ Chapter in this section, ↺ Clear text, 🗄 Archive. On a phone it opens as a sheet from the bottom of the screen |
+| **🖋 Edit prose** | Autonomous books: the Editor polishes the prose. Interactive books: a revision in the book chat (a polish), checked afterwards and undoable |
+| **🔍 Check** (a chapter, or **Check section** in a section's ⋯) | Checks written chapters against the Story Bible, characters and the chapters before them. Autonomous books: fixes applied, findings in Agent Messages. Interactive books: the fixes come as book-chat suggestions |
+| **⋔ Break down** | The planner divides a section none of whose chapters is written into chapters. Interactive books get them as suggestions to apply together |
 | **Stop** | Cancels any running agent cleanly |
 
 Interactive books have none of these: their chapters are written, edited and checked from the book chat.
@@ -481,7 +483,7 @@ Set `LLM_DEBUG_LOGGING=true` to print the full chat history and LLM responses to
 | Vector store | pgvector (in-DB, `Pgvector.EntityFrameworkCore`) |
 | Real-time | SignalR |
 | Auth | JWT (JwtBearer) + rotating refresh tokens, `IPasswordHasher<T>`, Bearer API token for MCP |
-| MCP | `ModelContextProtocol.AspNetCore` 2.4.0 — HTTP/SSE transport, 56 tools |
+| MCP | `ModelContextProtocol.AspNetCore` 2.4.0 — HTTP/SSE transport, 88 tools |
 | Container | Docker, Docker Compose |
 
 ---

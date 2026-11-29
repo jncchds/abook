@@ -275,7 +275,6 @@ public interface IBookRepository
     /// <summary>Overwrites a snapshot with <paramref name="values"/>, dated now (a manual edit amending a manual snapshot).</summary>
     Task AmendBookSnapshotAsync(int snapshotId, BookSnapshot values);
     Task<IEnumerable<BookSnapshot>> GetBookSnapshotsAsync(int bookId);
-    Task<BookSnapshot?> GetBookSnapshotAsync(int bookId, int snapshotId);
 
     // Public library
     Task<(List<PublicBookItemDto> Items, int TotalCount)> GetPublicBooksAsync(PublicBookFilter filter);

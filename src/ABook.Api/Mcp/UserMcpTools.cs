@@ -10,26 +10,18 @@ using System.Text.Json;
 
 namespace ABook.Api.Mcp;
 
-/// <summary>MCP tools for user-level operations: profile, LLM configuration, presets, and book generation.</summary>
+/// <summary>MCP tools for user-level operations: profile, LLM configuration and presets.</summary>
 public class UserMcpTools : McpToolBase
 {
     private readonly IBookRepository _repo;
     private readonly IUserRepository _users;
-    private readonly AgentRunnerService _runner;
 
-    public UserMcpTools(
-        IBookRepository repo,
-        IUserRepository users,
-        AgentRunnerService runner,
-        IHttpContextAccessor http)
+    public UserMcpTools(IBookRepository repo, IUserRepository users, IHttpContextAccessor http)
         : base(http)
     {
         _repo = repo;
         _users = users;
-        _runner = runner;
     }
-
-
 
     // ── User profile ─────────────────────────────────────────────────────────
 
@@ -281,50 +273,4 @@ public class UserMcpTools : McpToolBase
             preset.ModelName
         }, JsonOptions);
     }
-
-    // ── Generate book ─────────────────────────────────────────────────────────
-
-    [McpServerTool(Name = "generate_book")]
-    [Description("Create a new book project and immediately start the full autonomous writing workflow: Story Bible → Characters → Plot Threads → Chapter Outlines → Write each chapter → Continuity check → Edit each chapter. The planner may ask clarifying questions first — when get_agent_status shows WaitingForInput, answer the open ones from list_clarifications with update_clarification (the last answer resumes planning); other pauses are answered with answer_agent_question. Returns the new book ID to use with other tools.")]
-    public async Task<string> GenerateBook(
-        [Description("The book title.")] string title,
-        [Description("A concise synopsis of the book's premise and plot.")] string premise,
-        [Description("The genre (e.g. Fantasy, Thriller, Romance, Sci-Fi).")] string genre,
-        [Description("Target number of chapters.")] int targetChapterCount,
-        [Description("Language for the book text (e.g. English, Spanish). Defaults to English.")] string language = "English")
-    {
-        var userId = CurrentUserId();
-        if (await _repo.GetDefaultPresetAsync(userId) is null)
-            throw new McpException("You have no default preset, so a new book would have no LLM settings. Pick one with apply_preset or create one with set_llm_config first.");
-
-        // Create the book
-        var book = await _repo.AddAsync(new Book
-        {
-            Title = title,
-            Premise = premise,
-            Genre = genre,
-            TargetChapterCount = targetChapterCount,
-            Language = language,
-            UserId = userId
-        });
-
-        // Start the full workflow in background (a brand-new book can only be refused for capacity)
-        var start = _runner.TryStart(book.Id, AgentRole.Planner, null, (o, c) => o.StartWorkflowAsync(book.Id, c));
-        var workflowStarted = start == RunStartResult.Success;
-
-        return JsonSerializer.Serialize(new
-        {
-            book.Id,
-            book.Title,
-            book.Genre,
-            book.Premise,
-            book.Language,
-            book.TargetChapterCount,
-            workflowStarted,
-            message = workflowStarted
-                ? $"Book created with ID {book.Id}. Full workflow started. Use get_agent_status with bookId={book.Id} to monitor progress. The agent will pause at WaitingForInput state when it needs clarification — answer the open questions from list_clarifications with update_clarification."
-                : $"Book created with ID {book.Id}, but the workflow was not started: {start.ToMessage()} Start it later with start_workflow."
-        }, JsonOptions);
-    }
-
 }

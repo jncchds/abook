@@ -143,13 +143,6 @@ public class PlotThreadsController : ControllerBase
         return Ok(await _repo.GetPlotThreadVersionsAsync(bookId, threadId));
     }
 
-    [HttpGet("{threadId:int}/history/{versionId:int}")]
-    public async Task<IActionResult> GetItemVersion(int bookId, int threadId, int versionId)
-    {
-        var version = await _repo.GetPlotThreadVersionAsync(bookId, threadId, versionId);
-        return version is null ? NotFound() : Ok(version);
-    }
-
     [HttpPost("{threadId:int}/history/{versionId:int}/restore")]
     public async Task<IActionResult> RestoreItemVersion(int bookId, int threadId, int versionId)
     {

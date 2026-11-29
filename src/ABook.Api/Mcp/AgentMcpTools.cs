@@ -73,7 +73,7 @@ public class AgentMcpTools : McpToolBase
     // ── Full workflow ─────────────────────────────────────────────────────────
 
     [McpServerTool(Name = "start_workflow")]
-    [Description("Start the full autonomous book-writing workflow: Plan (Story Bible + Characters + Plot Threads + Outlines) → Write each chapter → Continuity check → Edit each chapter. This is a long-running operation. Monitor with get_agent_status and respond to questions with answer_agent_question.")]
+    [Description("Start the full autonomous book-writing workflow (Write Book): plan what is not planned yet (Story Bible, characters, plot threads, sections), break down the sections that need several chapters, then write each chapter not Done (pre-write check → Writer → continuity check → fixes) and finish with a check of the whole manuscript. Autonomous books only; to make a new book and write it, call create_book then this. Long-running: monitor with get_agent_status; the planner's questions are answered with update_clarification, other pauses with answer_agent_question.")]
     public async Task<string> StartWorkflow(
         [Description("The book ID to run the full workflow for.")] int bookId)
     {

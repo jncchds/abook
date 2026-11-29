@@ -1826,9 +1826,6 @@ public class BookRepository : IBookRepository
     public async Task<IEnumerable<BookSnapshot>> GetBookSnapshotsAsync(int bookId) =>
         await _db.BookSnapshots.Where(s => s.BookId == bookId).OrderByDescending(s => s.CreatedAt).ToListAsync();
 
-    public async Task<BookSnapshot?> GetBookSnapshotAsync(int bookId, int snapshotId) =>
-        await _db.BookSnapshots.FirstOrDefaultAsync(s => s.BookId == bookId && s.Id == snapshotId);
-
     // ── Public library ───────────────────────────────────────────────────────
 
     public async Task<(List<ABook.Core.Interfaces.PublicBookItemDto> Items, int TotalCount)> GetPublicBooksAsync(ABook.Core.Interfaces.PublicBookFilter filter)

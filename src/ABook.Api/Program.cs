@@ -154,7 +154,8 @@ builder.Services.AddScoped<ABook.Api.Services.ClarificationService>();
 builder.Services.AddScoped<ABook.Api.Services.PlanningPhaseService>();
 builder.Services.AddScoped<ABook.Api.Services.UserProvisioningService>();
 // ── API ───────────────────────────────────────────────────────────────────────
-builder.Services.AddControllers()
+// Every {bookId} route is the owner's only (BookOwnershipFilter), whether or not the action checks it itself.
+builder.Services.AddControllers(o => o.Filters.Add<ABook.Api.Auth.BookOwnershipFilter>())
     .AddJsonOptions(o => ConfigureJsonSerializer(o.JsonSerializerOptions));
 
 // ── Health (for container orchestration / uptime checks) ──────────────────────

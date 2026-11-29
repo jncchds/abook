@@ -59,10 +59,6 @@ public class AgentController : ControllerBase
     public Task<IActionResult> Plan(int bookId) =>
         StartAutonomousAsync(bookId, AgentRole.Planner, (o, c) => o.StartPlanningAsync(bookId, c));
 
-    [HttpPost("plan/continue")]
-    public Task<IActionResult> ContinuePlanning(int bookId) =>
-        StartAutonomousAsync(bookId, AgentRole.Planner, (o, c) => o.ContinuePlanningAsync(bookId, c));
-
     /// <summary>
     /// ✍️ Write (or rewrite) one chapter — Interactive books in the book chat, Autonomous books through Write Book's
     /// cycle (see <see cref="ChapterRunService"/>). Optional <c>{message}</c> = instructions for the writer (Interactive).
@@ -103,10 +99,6 @@ public class AgentController : ControllerBase
     [HttpPost("workflow/start")]
     public Task<IActionResult> StartWorkflow(int bookId) =>
         StartAutonomousAsync(bookId, AgentRole.Planner, (o, c) => o.StartWorkflowAsync(bookId, c));
-
-    [HttpPost("workflow/continue")]
-    public Task<IActionResult> ContinueWorkflow(int bookId) =>
-        StartAutonomousAsync(bookId, AgentRole.Writer, (o, c) => o.ContinueWorkflowAsync(bookId, c));
 
     [HttpPost("workflow/stop")]
     public async Task<IActionResult> StopWorkflow(int bookId)

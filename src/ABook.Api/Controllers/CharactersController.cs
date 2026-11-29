@@ -158,13 +158,6 @@ public class CharactersController : ControllerBase
         return Ok(await _repo.GetCharacterVersionsAsync(bookId, cardId));
     }
 
-    [HttpGet("{cardId:int}/history/{versionId:int}")]
-    public async Task<IActionResult> GetItemVersion(int bookId, int cardId, int versionId)
-    {
-        var version = await _repo.GetCharacterVersionAsync(bookId, cardId, versionId);
-        return version is null ? NotFound() : Ok(version);
-    }
-
     [HttpPost("{cardId:int}/history/{versionId:int}/restore")]
     public async Task<IActionResult> RestoreItemVersion(int bookId, int cardId, int versionId)
     {
