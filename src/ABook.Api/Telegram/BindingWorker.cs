@@ -18,6 +18,8 @@ public sealed class BindingWorker
 {
     private static readonly TimeSpan IdleChapterDebounce = TimeSpan.FromSeconds(90);
     private static readonly TimeSpan RunChapterDelay = TimeSpan.FromSeconds(3);
+    private static readonly TimeSpan OwnMessageGrace = TimeSpan.FromSeconds(10);
+    private static readonly TimeSpan OtherThreadEchoWindow = TimeSpan.FromMinutes(10);
     private static readonly TimeSpan DraftInterval = TimeSpan.FromSeconds(1.5);
     private static readonly TimeSpan ClarificationRecheck = TimeSpan.FromSeconds(20);
 
@@ -851,9 +853,19 @@ public sealed class BindingWorker
         if (link is null)
         {
             var messageId = 0;
-            // Typed in the web UI (or over MCP): show it so the thread reads as the whole conversation.
-            if (m.Origin is null || !m.Origin.StartsWith("Telegram", StringComparison.Ordinal))
-                messageId = (await SendTextAsync($"✍️ <b>{H(m.Origin ?? Texts.T("tg.worker.authorWeb"))}</b>\n{H(Clip(m.Content, 3500))}", silent: true)).MessageId;
+            // Typed in the web UI, over MCP or in another Telegram thread: show it so the thread reads as the whole
+            // conversation. The thread a Telegram message was typed in links it to that message right after it is
+            // saved, so a Telegram message waits a moment before it counts as typed elsewhere.
+            var fromTelegram = m.Origin?.StartsWith("Telegram", StringComparison.Ordinal) == true;
+            var age = DateTime.UtcNow - m.CreatedAt;
+            if (fromTelegram && age < OwnMessageGrace)
+            {
+                _chatSyncAt = Min(_chatSyncAt, m.CreatedAt + OwnMessageGrace);
+                return;
+            }
+            // Older Telegram messages (from before other threads were shown them, or a long downtime) are only recorded.
+            if (!fromTelegram || age < OtherThreadEchoWindow)
+                messageId =(await SendTextAsync($"✍️ <b>{H(m.Origin ?? Texts.T("tg.worker.authorWeb"))}</b>\n{H(Clip(m.Content, 3500))}", silent: true)).MessageId;
             link = await tg.AddLinkAsync(new TelegramMessageLink
             {
                 BindingId = _b.Id, Kind = TelegramLinkKind.ChatMessage, RefId = m.Id, MessageId = messageId,

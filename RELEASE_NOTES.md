@@ -1,5 +1,9 @@
 # Release Notes
 
+## v0.7.2 — 2026-11-30
+
+- fix(telegram): **book-chat messages typed in one Telegram chat now appear in the book's other chats** — like messages typed on the web, they are posted with who wrote them and where (only the web's were shown before). The chat they were typed in doesn't get them back
+
 ## v0.7.1 — 2026-11-30
 
 - fix(telegram): **a rewritten chapter's file no longer carries its old summary** — the file is still sent at once, without a summary, and its caption gets the new summary when the book chat writes it (it used to show the previous version's summary, and when the check found no issues that file was never replaced). A summary written from another version is never shown in a caption
