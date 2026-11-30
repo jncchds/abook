@@ -1,5 +1,9 @@
 # Release Notes
 
+## v0.7.1 — 2026-11-30
+
+- fix(telegram): **a rewritten chapter's file no longer carries its old summary** — in an interactive book the bot now waits for the book chat to re-summarize the chapter before sending its file (it used to send at once with the previous version's summary, and when the check found no issues that file was never replaced). A summary written from another version is never shown in a caption
+
 ## v0.7.0 — 2026-11-30
 
 - feat(i18n): **the interface in five languages — English, Українська, Русский, Polski, Deutsch**. Pick yours in Settings → Language (saved to your account) or under the sign-in form; *Automatic* follows the browser and falls back to English. Dates and numbers follow the language too
