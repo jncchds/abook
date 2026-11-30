@@ -1,6 +1,6 @@
 # Release Notes
 
-## v0.7.0 — 2026-11-29
+## v0.7.0 — 2026-11-30
 
 - feat(i18n): **the interface in five languages — English, Українська, Русский, Polski, Deutsch**. Pick yours in Settings → Language (saved to your account) or under the sign-in form; *Automatic* follows the browser and falls back to English. Dates and numbers follow the language too
 - feat(i18n): **agent prompts in the book's language** — every prompt (all agents, the book chat, checks, summaries, illustration planning) is written in each supported language, and a book whose language is one of them gets its prompts in it; any other language still works with the English prompts. Book Settings → Load Defaults shows the defaults in the book's language
