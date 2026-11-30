@@ -196,6 +196,16 @@ public sealed class TelegramApi
             reply_markup = Keyboard(keyboard ?? []),
         }, ct);
 
+    /// <summary>Replaces a file's (or photo's) HTML caption.</summary>
+    public Task<JsonElement> EditMessageCaptionAsync(long chatId, int messageId, string captionHtml, CancellationToken ct = default) =>
+        CallAsync<JsonElement>("editMessageCaption", new
+        {
+            chat_id = chatId,
+            message_id = messageId,
+            caption = captionHtml,
+            parse_mode = "HTML",
+        }, ct);
+
     /// <summary>Sends a file with an HTML caption (at most 1024 characters).</summary>
     public Task<TgMessage> SendDocumentAsync(
         long chatId, int? threadId, string fileName, byte[] data, string contentType, string captionHtml,

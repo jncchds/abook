@@ -18,7 +18,6 @@ public sealed class BindingWorker
 {
     private static readonly TimeSpan IdleChapterDebounce = TimeSpan.FromSeconds(90);
     private static readonly TimeSpan RunChapterDelay = TimeSpan.FromSeconds(3);
-    private static readonly TimeSpan SummaryWaitRetry = TimeSpan.FromSeconds(10);
     private static readonly TimeSpan DraftInterval = TimeSpan.FromSeconds(1.5);
     private static readonly TimeSpan ClarificationRecheck = TimeSpan.FromSeconds(20);
 
@@ -40,6 +39,13 @@ public sealed class BindingWorker
     private DateTime? _chapterSyncAt, _illustrationSyncAt, _chatSyncAt;
     /// <summary>Last chapter text sent per chapter (loaded from the links once), so a sync costs one query.</summary>
     private Dictionary<int, string?>? _sentChapterHashes;
+    /// <summary>
+    /// Chapter files sent before their summary was written (a rewrite is summarized after it is saved): the
+    /// caption gets the summary once it arrives. Kept in memory only — after a restart the file stays as sent.
+    /// </summary>
+    private readonly Dictionary<int, AwaitingSummary> _awaitingSummary = [];
+
+    private sealed record AwaitingSummary(int MessageId, string Hash, string Head, string? NoticeTail);
 
     // Run state seen through events
     private string? _lastStep;
@@ -589,12 +595,25 @@ public sealed class BindingWorker
         _sentChapterHashes ??= (await tg.GetLinksAsync(_b.Id, TelegramLinkKind.ChapterFile))
             .GroupBy(l => l.RefId).ToDictionary(g => g.Key, g => g.Last().ContentHash);
         IReadOnlyDictionary<int, int>? activeVersions = null;
-        bool? holdForSummary = null;
-        var deferred = false;
 
         foreach (var chapter in chapters.Where(c => c.Status == ChapterStatus.Done && !string.IsNullOrWhiteSpace(c.Content)))
         {
             var hash = ChapterHash(chapter);
+            // A summary written from another version describes the old prose: it is left out until a new one is.
+            activeVersions ??= await repo.GetActiveChapterVersionIdsAsync(_b.BookId);
+            var summaryFresh = !string.IsNullOrWhiteSpace(chapter.Summary)
+                               && (chapter.SummaryVersionId ?? 0) == activeVersions.GetValueOrDefault(chapter.Id);
+
+            if (_awaitingSummary.TryGetValue(chapter.Id, out var waiting))
+            {
+                if (waiting.Hash != hash) _awaitingSummary.Remove(chapter.Id); // the text changed again: a new file follows
+                else if (summaryFresh)
+                {
+                    _awaitingSummary.Remove(chapter.Id);
+                    await AddSummaryToCaptionAsync(waiting, chapter.Summary);
+                }
+            }
+
             if (_sentChapterHashes.GetValueOrDefault(chapter.Id) == hash) continue;
             var last = await tg.GetLatestLinkAsync(_b.Id, TelegramLinkKind.ChapterFile, chapter.Id);
             if (last?.ContentHash == hash)
@@ -603,29 +622,13 @@ public sealed class BindingWorker
                 continue;
             }
 
-            // A summary written from another version describes the old prose. In an interactive book the run
-            // that wrote the chapter summarizes it next, so the file waits for that while the run lasts.
-            activeVersions ??= await repo.GetActiveChapterVersionIdsAsync(_b.BookId);
-            var summaryFresh = !string.IsNullOrWhiteSpace(chapter.Summary)
-                               && (chapter.SummaryVersionId ?? 0) == activeVersions.GetValueOrDefault(chapter.Id);
-            if (!summaryFresh)
-            {
-                holdForSummary ??= _d.RunState.GetStatus(_b.BookId) is { IsActive: true }
-                                   && (await repo.GetByIdAsync(_b.BookId))?.Mode == BookMode.Interactive;
-                if (holdForSummary == true)
-                {
-                    deferred = true;
-                    continue;
-                }
-            }
-
             var version = (last?.Version ?? 0) + 1;
             var (bytes, contentType, fileName) = await exporter.ExportChapterAsync(_b.BookId, chapter.Id, _b.FileFormat);
-            var caption = (chapter.Title.Length > 0
-                              ? Texts.T("tg.worker.chapterCaptionTitled", new { n = chapter.Number, title = H(Clip(chapter.Title, 150)) })
-                              : Texts.T("tg.worker.chapterCaption", new { n = chapter.Number })) + "\n" +
-                          $"v{version}{(_rewound ? Texts.T("tg.worker.rewoundTag") : "")} · {Texts.T("tg.worker.words", new { count = CountWords(chapter.Content) })}" +
-                          (summaryFresh ? $"\n\n{H(Clip(chapter.Summary, 650))}" : "");
+            var head = (chapter.Title.Length > 0
+                           ? Texts.T("tg.worker.chapterCaptionTitled", new { n = chapter.Number, title = H(Clip(chapter.Title, 150)) })
+                           : Texts.T("tg.worker.chapterCaption", new { n = chapter.Number })) + "\n" +
+                       $"v{version}{(_rewound ? Texts.T("tg.worker.rewoundTag") : "")} · {Texts.T("tg.worker.words", new { count = CountWords(chapter.Content) })}";
+            var caption = head + (summaryFresh ? SummaryPart(chapter.Summary) : "");
             var replyTo = last is { MessageId: > 0 } ? last.MessageId : (int?)null;
             var messageId = await SendFileOrNoticeAsync(fileName, bytes, contentType, caption, replyTo);
             await tg.AddLinkAsync(new TelegramMessageLink
@@ -634,11 +637,12 @@ public sealed class BindingWorker
                 MessageId = messageId, ContentHash = hash, Version = version,
             });
             _sentChapterHashes[chapter.Id] = hash;
+            if (!summaryFresh)
+                _awaitingSummary[chapter.Id] = new AwaitingSummary(messageId, hash, head,
+                    bytes.Length > _d.Options.MaxUploadBytes ? TooLargeNotice(bytes.Length) : null);
         }
 
-        // Held files are tried again shortly: the summary's save also triggers a sync, but it may fail.
-        if (deferred) _chapterSyncAt = Min(_chapterSyncAt, DateTime.UtcNow + SummaryWaitRetry);
-        else _rewound = false;
+        _rewound = false;
         if (_planningRunSeen) await SendPlanningIfCompleteAsync(sp, chapters);
         if (_bookCheck)
         {
@@ -652,13 +656,30 @@ public sealed class BindingWorker
         var max = _d.Options.MaxUploadBytes;
         if (bytes.Length > max)
         {
-            var notice = await SendTextAsync(caption + "\n\n" +
-                Texts.T("tg.worker.tooLarge", new { size = bytes.Length / (1024 * 1024), max = max / (1024 * 1024) }),
-                replyTo: replyTo);
+            var notice = await SendTextAsync(caption + TooLargeNotice(bytes.Length), replyTo: replyTo);
             return notice.MessageId;
         }
         var sent = await SendDocumentAsync(fileName, bytes, contentType, caption, replyTo);
         return sent.MessageId;
+    }
+
+    private string TooLargeNotice(int size) =>
+        "\n\n" + Texts.T("tg.worker.tooLarge", new { size = size / (1024 * 1024), max = _d.Options.MaxUploadBytes / (1024 * 1024) });
+
+    private static string SummaryPart(string summary) => $"\n\n{H(Clip(summary, 650))}";
+
+    /// <summary>Adds the summary written after the file was sent to its caption (or, for a too-large notice, its text).</summary>
+    private async Task AddSummaryToCaptionAsync(AwaitingSummary sent, string summary)
+    {
+        if (sent.MessageId <= 0) return;
+        var caption = sent.Head + SummaryPart(summary);
+        if (sent.NoticeTail is not null)
+        {
+            await EditQuietlyAsync(sent.MessageId, caption + sent.NoticeTail, null);
+            return;
+        }
+        try { await SendAsync(chat => _d.Api.EditMessageCaptionAsync(chat, sent.MessageId, caption, _cts.Token)); }
+        catch (TelegramApiException ex) when (!ex.ChatGone) { } // too old to edit, or already the same
     }
 
     public static string ChapterHash(Chapter c) => Hash(c.Title + "\n" + c.Content);

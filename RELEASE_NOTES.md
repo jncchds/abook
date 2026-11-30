@@ -2,7 +2,7 @@
 
 ## v0.7.1 — 2026-11-30
 
-- fix(telegram): **a rewritten chapter's file no longer carries its old summary** — in an interactive book the bot now waits for the book chat to re-summarize the chapter before sending its file (it used to send at once with the previous version's summary, and when the check found no issues that file was never replaced). A summary written from another version is never shown in a caption
+- fix(telegram): **a rewritten chapter's file no longer carries its old summary** — the file is still sent at once, without a summary, and its caption gets the new summary when the book chat writes it (it used to show the previous version's summary, and when the check found no issues that file was never replaced). A summary written from another version is never shown in a caption
 
 ## v0.7.0 — 2026-11-30
 
