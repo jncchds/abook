@@ -1,8 +1,8 @@
 {
   "tgfmt": {
     "level": {
-      "Read": "lesen: Status, Hinweise und Dateien",
-      "Participate": "mitwirken: zusätzlich Fragen beantworten, exportieren, Notizen hinzufügen, im Buch-Chat schreiben und seine Vorschläge übernehmen",
+      "Read": "lesen: Status, Hinweise, Dateien und Export",
+      "Participate": "mitwirken: zusätzlich Fragen beantworten, Notizen hinzufügen, im Buch-Chat schreiben und seine Vorschläge übernehmen",
       "Control": "steuern: zusätzlich Läufe starten, fortsetzen und anhalten, zurückspulen und trennen"
     },
     "row": {

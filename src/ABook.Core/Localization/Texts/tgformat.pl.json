@@ -1,8 +1,8 @@
 {
   "tgfmt": {
     "level": {
-      "Read": "odczyt: stan, powiadomienia i pliki",
-      "Participate": "udział: także odpowiadanie na pytania, eksport, dodawanie notatek, pisanie na czacie książki i stosowanie jego propozycji",
+      "Read": "odczyt: stan, powiadomienia, pliki i eksport",
+      "Participate": "udział: także odpowiadanie na pytania, dodawanie notatek, pisanie na czacie książki i stosowanie jego propozycji",
       "Control": "sterowanie: także uruchamianie, kontynuowanie i zatrzymywanie przebiegów, cofanie i odłączanie"
     },
     "row": {

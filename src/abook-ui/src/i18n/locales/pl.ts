@@ -591,8 +591,8 @@ const pl: Messages = {
     newChatAccess: 'Dostęp dla nowego czatu',
     level: { Read: 'Odczyt', Participate: 'Udział', Control: 'Sterowanie' },
     levelHint: {
-      Read: 'stan, powiadomienia i pliki',
-      Participate: 'także odpowiadanie na pytania, eksport, dodawanie notatek, pisanie na czacie książki i stosowanie jego propozycji',
+      Read: 'stan, powiadomienia, pliki i eksport',
+      Participate: 'także odpowiadanie na pytania, dodawanie notatek, pisanie na czacie książki i stosowanie jego propozycji',
       Control: 'także uruchamianie, kontynuowanie i zatrzymywanie przebiegów, cofanie i odłączanie',
     },
     controlWarning: 'Ze „Sterowaniem” każdy na czacie może uruchamiać agentów — używają one ustawień LLM tej książki i wydają jej tokeny. W grupach można to ograniczyć do administratorów czatu po połączeniu.',

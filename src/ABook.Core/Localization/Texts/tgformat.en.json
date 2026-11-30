@@ -1,8 +1,8 @@
 {
   "tgfmt": {
     "level": {
-      "Read": "read: status, notices and files",
-      "Participate": "participate: also answer questions, export, add notes, and write in the book chat and apply what it suggests",
+      "Read": "read: status, notices, files and export",
+      "Participate": "participate: also answer questions, add notes, and write in the book chat and apply what it suggests",
       "Control": "control: also start, continue and stop runs, rewind and disconnect"
     },
     "row": {

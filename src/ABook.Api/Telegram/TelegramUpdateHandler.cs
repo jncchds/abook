@@ -317,7 +317,6 @@ public sealed class TelegramUpdateHandler(
                 if (worker is not null) dispatcher.Enqueue(binding.Id, w => WithScopeAsync(s => w.PostStatusCardAsync(s)));
                 break;
             case "export":
-                if (!await RequireAsync(binding, TelegramAccessLevel.Participate, message.From, message)) return;
                 var format = args.Trim().ToLowerInvariant();
                 dispatcher.Enqueue(binding.Id, w => WithScopeAsync(s => w.SendExportAsync(s, format.Length > 0 ? format : null, origin)));
                 break;
@@ -442,10 +441,13 @@ public sealed class TelegramUpdateHandler(
                 ? Texts.T("tg.help.interactive")
                 : Texts.T("tg.help.autonomous")).Append("</p>");
 
-        var commands = new List<(string Command, string What)> { ("/status", Texts.T("tg.help.status")) };
+        var commands = new List<(string Command, string What)>
+        {
+            ("/status", Texts.T("tg.help.status")),
+            ("/export [epub|fb2|html|metadata]", Texts.T("tg.help.export")),
+        };
         if (binding.Level >= TelegramAccessLevel.Participate)
         {
-            commands.Add(("/export [epub|fb2|html|metadata]", Texts.T("tg.help.export")));
             commands.Add((Texts.T("tg.help.noteArg"), Texts.T("tg.help.note")));
             commands.Add(("/questions", Texts.T("tg.help.questions")));
             if (interactive) commands.Add(("/lock", Texts.T("tg.help.lock")));
@@ -696,10 +698,10 @@ public sealed class TelegramUpdateHandler(
         var origin = Origin(callback.From, binding);
         var need = action switch
         {
-            "refresh" or "det" or "list" => TelegramAccessLevel.Read,
+            "refresh" or "det" or "list" or "export" => TelegramAccessLevel.Read,
             // Applying, rejecting and undoing book-chat suggestions is how an Interactive book gets written:
             // part of using the book chat, like writing in it.
-            "export" or "skipc" or "retry" or "apply" or "applyf" or "applyall" or "reject" or "undo" or "undof"
+            "skipc" or "retry" or "apply" or "applyf" or "applyall" or "reject" or "undo" or "undof"
                 or "tick" or "aptk" or "aptkf" or "rjtk" or "clrtk" or "rejall" or "opt" or "lock" or "wrch"
                 => TelegramAccessLevel.Participate,
             _ => TelegramAccessLevel.Control,

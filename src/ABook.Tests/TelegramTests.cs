@@ -115,7 +115,7 @@ public class TelegramFormatTests
     public void StatusKeyboard_FollowsTheLevel()
     {
         var running = View(BookMode.Autonomous, new AgentRunStatus(AgentRole.Writer, RunStates.Running, 2));
-        Assert.Equal(["9:refresh"], Buttons(TelegramAccessLevel.Read, running));
+        Assert.Equal(["9:refresh", "9:export"], Buttons(TelegramAccessLevel.Read, running));
         Assert.Equal(["9:refresh", "9:export"], Buttons(TelegramAccessLevel.Participate, running));
         Assert.Equal(["9:stop", "9:refresh", "9:export"], Buttons(TelegramAccessLevel.Control, running));
 

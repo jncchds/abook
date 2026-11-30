@@ -580,8 +580,8 @@ const en = {
     newChatAccess: 'Access for the new chat',
     level: { Read: 'Read', Participate: 'Participate', Control: 'Control' },
     levelHint: {
-      Read: 'status, notices and files',
-      Participate: 'also answer questions, export, add notes, and write in the book chat and apply its suggestions',
+      Read: 'status, notices, files and export',
+      Participate: 'also answer questions, add notes, and write in the book chat and apply its suggestions',
       Control: 'also start, continue and stop runs, rewind and disconnect',
     },
     controlWarning: 'With Control, anyone in the chat can start runs — they use this book\'s LLM settings and spend its tokens. In groups you can limit that to chat admins once connected.',

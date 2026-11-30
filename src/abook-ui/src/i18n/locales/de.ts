@@ -577,8 +577,8 @@ const de: Messages = {
     newChatAccess: 'Zugriff für den neuen Chat',
     level: { Read: 'Lesen', Participate: 'Mitwirken', Control: 'Steuern' },
     levelHint: {
-      Read: 'Status, Hinweise und Dateien',
-      Participate: 'zusätzlich Fragen beantworten, exportieren, Notizen hinzufügen, im Buch-Chat schreiben und seine Vorschläge übernehmen',
+      Read: 'Status, Hinweise, Dateien und Export',
+      Participate: 'zusätzlich Fragen beantworten, Notizen hinzufügen, im Buch-Chat schreiben und seine Vorschläge übernehmen',
       Control: 'zusätzlich Läufe starten, fortsetzen und stoppen, zurückspulen und trennen',
     },
     controlWarning: 'Mit „Steuern“ kann jeder im Chat Läufe starten — sie nutzen die LLM-Einstellungen dieses Buches und verbrauchen seine Tokens. In Gruppen kannst du das nach dem Verbinden auf Chat-Admins beschränken.',

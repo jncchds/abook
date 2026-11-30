@@ -162,10 +162,7 @@ public static partial class TelegramFormat
                 rows.Add([new TgButton(Clip(Texts.T("tgfmt.writeChapter", new { n = next.Number, title = next.Title }), 60), Callback(b, "wrch", next.Id), Style: "success")]);
         }
 
-        var row = new List<TgButton> { new(Texts.T("tgfmt.refresh"), Callback(b, "refresh")) };
-        if (binding.Level >= TelegramAccessLevel.Participate)
-            row.Add(new TgButton(Texts.T("tgfmt.export"), Callback(b, "export")));
-        rows.Add(row);
+        rows.Add([new TgButton(Texts.T("tgfmt.refresh"), Callback(b, "refresh")), new TgButton(Texts.T("tgfmt.export"), Callback(b, "export"))]);
         return rows;
     }
 

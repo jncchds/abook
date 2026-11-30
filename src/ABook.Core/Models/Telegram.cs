@@ -5,9 +5,9 @@ namespace ABook.Core.Models;
 /// <summary>What everyone who can post in a bound Telegram chat or topic may do with the book.</summary>
 public enum TelegramAccessLevel
 {
-    /// <summary>Gets the status card, notices and files.</summary>
+    /// <summary>Gets the status card, notices and files; /status, /export and the card's Export button.</summary>
     Read,
-    /// <summary>Read, plus answering the agents' questions, /status, /export, /note and the book chat.</summary>
+    /// <summary>Read, plus answering the agents' questions, /note and the book chat.</summary>
     Participate,
     /// <summary>Participate, plus starting, continuing and stopping runs and applying book-chat changes.</summary>
     Control,

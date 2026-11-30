@@ -317,8 +317,8 @@ One bot per ABook server lets people follow and steer a book from Telegram.
 
 | Access | Can |
 |---|---|
-| Read | See the status card, notices and files |
-| Participate *(default)* | …and answer the planner's questions, `/export`, `/note`, write in the book chat (Interactive books) and apply / reject / undo what it suggests |
+| Read | See the status card, notices and files, and export the book (`/export` or the card's Export button) |
+| Participate *(default)* | …and answer the planner's questions, `/note`, write in the book chat (Interactive books) and apply / reject / undo what it suggests |
 | Control | …and start, continue, plan and stop runs, `/rewind`, `/unbind`. Runs use the book's LLM settings, so everyone there spends its tokens; in groups you can limit starting and stopping to the chat's admins (rewind and disconnect are always admins-only in groups) |
 
 **In the chat**
