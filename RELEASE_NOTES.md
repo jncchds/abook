@@ -1,5 +1,9 @@
 # Release Notes
 
+## v0.7.3 — 2026-12-02
+
+- fix(telegram): **posts no longer mention the person who wrote them** — when a book-chat message, a rewind notice or an "already answered by" reply names a Telegram user, the "@username" is shown as plain text instead of a mention that pings them
+
 ## v0.7.2 — 2026-11-30
 
 - fix(telegram): **book-chat messages typed in one Telegram chat now appear in the book's other chats** — like messages typed on the web, they are posted with who wrote them and where (only the web's were shown before). The chat they were typed in doesn't get them back

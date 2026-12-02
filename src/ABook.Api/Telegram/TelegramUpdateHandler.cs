@@ -516,7 +516,7 @@ public sealed class TelegramUpdateHandler(
             var clarification = await repo.GetClarificationAsync(binding.BookId, link.RefId);
             if (clarification is null || !clarification.IsOpen)
             {
-                await ReplyAsync(message, clarification?.Origin is { } by ? Texts.T("tg.alreadyAnsweredBy", new { by = H(by) }) : Texts.T("tg.alreadyAnswered"));
+                await ReplyAsync(message, clarification?.Origin is { } by ? Texts.T("tg.alreadyAnsweredBy", new { by = HName(by) }) : Texts.T("tg.alreadyAnswered"));
             }
             else
             {

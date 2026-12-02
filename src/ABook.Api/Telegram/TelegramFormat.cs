@@ -18,6 +18,12 @@ public static partial class TelegramFormat
     public static string H(string? text) =>
         (text ?? string.Empty).Replace("&", "&amp;").Replace("<", "&lt;").Replace(">", "&gt;");
 
+    /// <summary>
+    /// <see cref="H"/> for a name or an origin ("Telegram · @anna · …") shown in a message: a word joiner after
+    /// each "@" keeps Telegram from turning "@anna" into a mention that pings her.
+    /// </summary>
+    public static string HName(string? text) => H(text).Replace("@", "@⁠");
+
     /// <summary>At most <paramref name="max"/> characters, cut at a word boundary with an ellipsis.</summary>
     public static string Clip(string? text, int max)
     {

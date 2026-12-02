@@ -255,7 +255,7 @@ public sealed class BindingWorker
 
         var before = await tg.GetLastLinkBeforeAsync(_b.Id, r.At);
         var header = r.Origin is { Length: > 0 } o
-            ? Texts.T("tg.worker.rewoundBy", new { moment = MomentText(r.At), who = H(o) })
+            ? Texts.T("tg.worker.rewoundBy", new { moment = MomentText(r.At), who = HName(o) })
             : Texts.T("tg.worker.rewound", new { moment = MomentText(r.At) });
         await SendTextAsync(
             header + "\n" + Texts.T("tg.worker.rewoundExplain"),
@@ -865,7 +865,7 @@ public sealed class BindingWorker
             }
             // Older Telegram messages (from before other threads were shown them, or a long downtime) are only recorded.
             if (!fromTelegram || age < OtherThreadEchoWindow)
-                messageId =(await SendTextAsync($"✍️ <b>{H(m.Origin ?? Texts.T("tg.worker.authorWeb"))}</b>\n{H(Clip(m.Content, 3500))}", silent: true)).MessageId;
+                messageId = (await SendTextAsync($"✍️ <b>{HName(m.Origin ?? Texts.T("tg.worker.authorWeb"))}</b>\n{H(Clip(m.Content, 3500))}", silent: true)).MessageId;
             link = await tg.AddLinkAsync(new TelegramMessageLink
             {
                 BindingId = _b.Id, Kind = TelegramLinkKind.ChatMessage, RefId = m.Id, MessageId = messageId,
