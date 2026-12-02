@@ -4,17 +4,8 @@ import { BookContextProvider, useBookContext } from '../contexts/BookContext'
 import Sidebar, { SidebarBtn, SidebarDivider } from '../components/Sidebar'
 import { chapterStatusColor } from '../utils/chapterStatus'
 import { downloadFile, inBookOrder, chapterNavLabels } from '../api'
-import { enumLabel, useT, type TFunction } from '../i18n'
-
-const CAPTIONS = ['StoryBibleAgent', 'CharactersAgent', 'PlotThreadsAgent', 'Planner', 'ChaptersAgent', 'Writer', 'Editor',
-  'ContinuityChecker', 'Embedder', 'IllustrationPlanner', 'Illustrator', 'BookChat', 'ChapterSummarizer'] as const
-
-function agentCaption(t: TFunction, role: string | undefined, state: string | undefined, chapterNum: number | null): string {
-  if (state === 'WaitingForInput') return t('run.waiting')
-  const ch = chapterNum ? t('run.chapterSuffix', { n: chapterNum }) : ''
-  const known = CAPTIONS.find(r => r === role)
-  return known ? t(`run.caption.${known}`, { ch }) : t('run.generic', { role: enumLabel(t, 'agentRole', role) || t('run.agent') })
-}
+import { useT } from '../i18n'
+import { agentCaption } from '../utils/agentCaption'
 
 function BookSidebar() {
   const { bookId } = useParams<{ bookId: string }>()

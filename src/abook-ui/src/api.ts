@@ -554,6 +554,9 @@ export const breakDownSection = (bookId: number, sectionId: number, chapters?: n
 /** 🖋 Edit prose of a written chapter — the Editor (Autonomous) or a revision in the book chat (Interactive). */
 export const startEditing = (bookId: number, chapterId: number) =>
   api.post(`/books/${bookId}/agent/edit/${chapterId}`)
+/** 📝 Summarizes a written chapter again in the book chat (Interactive books only). */
+export const startSummarizing = (bookId: number, chapterId: number) =>
+  api.post(`/books/${bookId}/agent/summarize/${chapterId}`)
 /** The whole manuscript, one chapter, or each written chapter of one section. */
 export const startContinuityCheck = (bookId: number, target?: { chapterId?: number; sectionId?: number }) =>
   api.post(`/books/${bookId}/agent/continuity`, null, { params: target ?? {} })

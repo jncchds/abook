@@ -119,13 +119,19 @@ public class ProposalExecutor(
 
     /// <summary>
     /// Applies the proposals, then starts every queued write or revision whose turn has come (see
-    /// <see cref="NextQueuedAsync"/>) — in this run, one after another, until one waits for the author.
+    /// <see cref="NextQueuedAsync"/>) — in this run, one after another, until one waits for the author. Before each,
+    /// the summaries held back while fixes were open are written once those fixes are settled
+    /// (<see cref="SummarizeSettledAsync"/>), so the next chapter is written from them.
     /// </summary>
     public async Task ApplyAsync(int bookId, IReadOnlyList<int> proposalIds, CancellationToken ct)
     {
         await ApplyBatchAsync(bookId, proposalIds, ct);
-        while (await NextQueuedAsync(bookId) is { } next)
+        while (true)
+        {
+            await SummarizeSettledAsync(bookId, ct);
+            if (await NextQueuedAsync(bookId) is not { } next) break;
             await ApplyBatchAsync(bookId, [next.Id], ct);
+        }
     }
 
     /// <summary>
@@ -222,13 +228,15 @@ public class ProposalExecutor(
         foreach (var (chapterId, check) in changed)
             await FollowUpAsync(bookId, chapterId, check, ct);
 
-        // Steps run last, so they see this batch's changes. A chapter whose prose changed above was already
-        // summarized (and, when written or revised, checked) by its follow-up — that step is not run twice.
+        // Steps run last, so they see this batch's changes. A chapter whose prose changed above was already checked
+        // (when written or revised) and, unless fixes held it back, summarized by its follow-up — not run twice.
+        var summarized = changed.Count == 0 ? [] : await CurrentSummariesAsync(bookId, changed.Keys);
         foreach (var p in steps)
         {
             var chapterId = ChatActionPayload.FromJson(p.PayloadJson).ChapterId;
             var covered = chapterId is int id && changed.TryGetValue(id, out var checkedAlready)
-                          && (p.Type == BookChatActions.SummarizeChapter || (p.Type == BookChatActions.CheckChapter && checkedAlready));
+                          && ((p.Type == BookChatActions.SummarizeChapter && summarized.Contains(id))
+                              || (p.Type == BookChatActions.CheckChapter && checkedAlready));
             if (!covered) { await ApplyOneAsync(bookId, p, ct); continue; }
             p.AppliedAt = DateTime.UtcNow;
             await FinishAsync(bookId, p, ChatProposalStatus.Applied, Texts.T("chat.alreadyDone"));
@@ -608,14 +616,14 @@ public class ProposalExecutor(
                 p.Target = BookContentService.ProseTarget(chapterId);
                 return (await ChangeProseAsync(bookId, p, chapterId, async () =>
                 {
-                    state.UpdateRunRole(bookId, AgentRole.Writer, chapterId);
+                    await state.ReportStepAsync(notifier, bookId, AgentRole.Writer, chapterId);
                     await writer.WriteAsync(bookId, chapterId, ct, a.Instructions);
                 }, "Wrote"), chapterId);
             }
             case BookChatActions.ReviseChapter:
                 return (await ChangeProseAsync(bookId, p, a.ChapterId!.Value, async () =>
                 {
-                    state.UpdateRunRole(bookId, AgentRole.Editor, a.ChapterId);
+                    await state.ReportStepAsync(notifier, bookId, AgentRole.Editor, a.ChapterId);
                     await editor.RewriteAsync(bookId, a.ChapterId!.Value, [], a.Instructions, finalizeStatus: true, ct);
                 }, "Revised"), a.ChapterId);
             case BookChatActions.PatchChapter:
@@ -695,9 +703,12 @@ public class ProposalExecutor(
     private static int WordCount(string text) => text.Split((char[]?)null, StringSplitOptions.RemoveEmptyEntries).Length;
 
     /// <summary>
-    /// After a chapter's prose changed: summarize it, check it (written or revised chapters only), and post what was
+    /// After a chapter's prose changed: check it (written or revised chapters only), summarize it, and post what was
     /// found as proposals — patches and a revision for the checker's issues, and the characters and plot-thread
-    /// changes the chapter introduced. Each step that fails is reported and skipped; the prose is already saved.
+    /// changes the chapter introduced. The summary waits while fixes to the prose are open (the check's own, or ones
+    /// left from before): they would change the prose it is written from, so it is written once they are settled
+    /// (<see cref="SummarizeSettledAsync"/>). Each step that fails is reported and skipped — a failed summary with a
+    /// summarize_chapter card to run it again; the prose is already saved.
     /// </summary>
     private async Task FollowUpAsync(int bookId, int chapterId, bool check, CancellationToken ct)
     {
@@ -705,14 +716,6 @@ public class ProposalExecutor(
         if (chapter is null || chapter.IsArchived || chapter.Content.Length == 0) return;
         var lines = new List<string>();
         var actions = new List<RawChatAction>();
-
-        try { await SummarizeIntoAsync(bookId, chapter, actions, ct); }
-        catch (OperationCanceledException) when (ct.IsCancellationRequested) { throw; }
-        catch (Exception ex)
-        {
-            logger.LogWarning(ex, "[Book {BookId}] Summarizing chapter {ChapterId} failed.", bookId, chapterId);
-            lines.Add(Texts.T("chat.summaryFailed", new { detail = ex.Message }));
-        }
 
         if (check)
         {
@@ -725,6 +728,11 @@ public class ProposalExecutor(
             }
         }
 
+        if (actions.Count > 0 || await HasOpenProseFixesAsync(bookId, chapterId))
+            lines.Add(Texts.T("chat.summaryAfterFixes"));
+        else
+            await TrySummarizeIntoAsync(bookId, chapter, actions, lines, ct);
+
         var header = $"✍️ Chapter {chapter.Number} \"{chapter.Title}\" is {(check ? "written" : "updated")} ({WordCount(chapter.Content)} words).";
         if (actions.Count > 0) lines.Add(Texts.T("chat.followUps"));
         if (actions.Count > 0 && (await repo.GetProposalsByStatusAsync(bookId, ChatProposalStatus.Queued)).FirstOrDefault() is { } next)
@@ -733,7 +741,7 @@ public class ProposalExecutor(
 
         if (check && (await repo.GetByIdAsync(bookId))?.IllustrationsEnabled == true)
         {
-            state.UpdateRunRole(bookId, AgentRole.IllustrationPlanner, chapterId);
+            await state.ReportStepAsync(notifier, bookId, AgentRole.IllustrationPlanner, chapterId);
             var fresh = await repo.GetChapterAsync(bookId, chapterId);
             if (fresh is not null) await illustrationPlanner.PlanChapterOrNoteAsync(bookId, fresh, ct);
         }
@@ -742,7 +750,7 @@ public class ProposalExecutor(
     /// <summary>Rewrites the chapter's summary and adds proposals for the new characters and plot-thread changes it found.</summary>
     private async Task SummarizeIntoAsync(int bookId, Chapter chapter, List<RawChatAction> actions, CancellationToken ct)
     {
-        state.UpdateRunRole(bookId, AgentRole.ChapterSummarizer, chapter.Id);
+        await state.ReportStepAsync(notifier, bookId, AgentRole.ChapterSummarizer, chapter.Id);
         if (await summarizer.SummarizeAsync(bookId, chapter.Id, ct) is not { } summary) return;
         foreach (var c in summary.NewCharacters)
             actions.Add(Raw(BookChatActions.UpsertCharacter, Texts.T("chat.addCharacter", new { name = c.Name, n = chapter.Number }), name: c.Name,
@@ -759,10 +767,99 @@ public class ProposalExecutor(
         }
     }
 
+    /// <summary>
+    /// <see cref="SummarizeIntoAsync"/> as a follow-up: a failure is reported in <paramref name="lines"/> with a
+    /// summarize_chapter card in <paramref name="actions"/>, so the author can run it again.
+    /// </summary>
+    private async Task TrySummarizeIntoAsync(int bookId, Chapter chapter, List<RawChatAction> actions, List<string> lines, CancellationToken ct)
+    {
+        try { await SummarizeIntoAsync(bookId, chapter, actions, ct); }
+        catch (OperationCanceledException) when (ct.IsCancellationRequested) { throw; }
+        catch (Exception ex)
+        {
+            logger.LogWarning(ex, "[Book {BookId}] Summarizing chapter {ChapterId} failed.", bookId, chapter.Id);
+            repo.DiscardPendingChanges();
+            lines.Add(Texts.T("chat.summaryFailed", new { detail = ex.Message }));
+            actions.Add(Raw(BookChatActions.SummarizeChapter, Texts.T("chat.summarizeLabel", new { n = chapter.Number }), chapter: chapter.Number));
+        }
+    }
+
+    /// <summary>Of <paramref name="chapterIds"/>, the chapters whose summary was written from their active version.</summary>
+    private async Task<HashSet<int>> CurrentSummariesAsync(int bookId, IEnumerable<int> chapterIds)
+    {
+        var ids = chapterIds.ToHashSet();
+        var active = await repo.GetActiveChapterVersionIdsAsync(bookId);
+        return (await repo.GetChaptersAsync(bookId))
+            .Where(c => ids.Contains(c.Id) && ChapterSummarizer.IsSummaryCurrent(c, active))
+            .Select(c => c.Id)
+            .ToHashSet();
+    }
+
+    /// <summary>Open (pending or queued) patches and revisions of the chapter: applying one would change its prose again.</summary>
+    private async Task<bool> HasOpenProseFixesAsync(int bookId, int chapterId)
+    {
+        var open = (await repo.GetProposalsByStatusAsync(bookId, ChatProposalStatus.Pending))
+            .Concat(await repo.GetProposalsByStatusAsync(bookId, ChatProposalStatus.Queued));
+        return open.Any(p => p.Type is BookChatActions.PatchChapter or BookChatActions.ReviseChapter
+                             && ChatActionPayload.FromJson(p.PayloadJson).ChapterId == chapterId);
+    }
+
+    /// <summary>
+    /// Writes the summaries a follow-up held back while fixes were open (<see cref="FollowUpAsync"/>), once those fixes
+    /// are settled — the author rejected the rest rather than applying them. Only chapters whose prose the book chat
+    /// changed and whose summary is missing or was written from another version; what each summary found is posted as
+    /// proposals. Returns how many chapters were summarized (or tried).
+    /// </summary>
+    public async Task<int> SummarizeSettledAsync(int bookId, CancellationToken ct)
+    {
+        var done = 0;
+        foreach (var chapter in await SettledStaleChaptersAsync(bookId))
+        {
+            ct.ThrowIfCancellationRequested();
+            var actions = new List<RawChatAction>();
+            var lines = new List<string>();
+            await TrySummarizeIntoAsync(bookId, chapter, actions, lines, ct);
+            var name = Texts.T("chat.chapterQuoted", new { n = chapter.Number, title = chapter.Title });
+            if (lines.Count == 0) lines.Add(Texts.T("chat.summarizedSettled", new { name }));
+            if (actions.Count > 0 && actions.Any(a => a.Type != BookChatActions.SummarizeChapter)) lines.Add(Texts.T("chat.followUps"));
+            await chat.ProposeAsync(bookId, string.Join("\n\n", lines), actions);
+            done++;
+        }
+        return done;
+    }
+
+    /// <summary>
+    /// The chapters <see cref="SummarizeSettledAsync"/> would summarize now: changed by an applied write, revision or
+    /// patch of the book chat, with a stale summary and no open fix, and no failed-summary card waiting for the author.
+    /// </summary>
+    public async Task<IReadOnlyList<Chapter>> SettledStaleChaptersAsync(int bookId)
+    {
+        var applied = await repo.GetProposalsByStatusAsync(bookId, ChatProposalStatus.Applied);
+        var changed = applied.Where(p => BookChatActions.ProseActions.Contains(p.Type))
+            .Select(p => TargetIdOrZero(p, "prose:"))
+            .Where(id => id > 0)
+            .ToHashSet();
+        if (changed.Count == 0) return [];
+        // A failed fix does not hold the summary back (it rarely applies later); a failed summary card waits for the author.
+        var open = (await repo.GetProposalsByStatusAsync(bookId, ChatProposalStatus.Pending))
+            .Concat(await repo.GetProposalsByStatusAsync(bookId, ChatProposalStatus.Queued))
+            .Where(p => p.Type is BookChatActions.PatchChapter or BookChatActions.ReviseChapter or BookChatActions.SummarizeChapter)
+            .Concat((await repo.GetProposalsByStatusAsync(bookId, ChatProposalStatus.Failed))
+                .Where(p => p.Type == BookChatActions.SummarizeChapter))
+            .Select(p => ChatActionPayload.FromJson(p.PayloadJson).ChapterId)
+            .OfType<int>()
+            .ToHashSet();
+        var active = await repo.GetActiveChapterVersionIdsAsync(bookId);
+        return (await repo.GetChaptersAsync(bookId))
+            .Where(c => changed.Contains(c.Id) && !open.Contains(c.Id) && c.Content.Trim().Length > 0
+                        && !ChapterSummarizer.IsSummaryCurrent(c, active))
+            .ToList();
+    }
+
     /// <summary>Runs the continuity check on the chapter and adds patches and a revision for what it found. Returns the result line.</summary>
     private async Task<string> CheckIntoAsync(int bookId, Chapter chapter, List<RawChatAction> actions, CancellationToken ct)
     {
-        state.UpdateRunRole(bookId, AgentRole.ContinuityChecker, chapter.Id);
+        await state.ReportStepAsync(notifier, bookId, AgentRole.ContinuityChecker, chapter.Id);
         var result = await checker.CheckAsync(bookId, chapter.Id, ct);
         var patches = result.HasIssues ? EditorAgent.SelectPatches(result) : [];
         var rewrites = result.HasIssues ? EditorAgent.SelectRewrites(result) : [];
@@ -821,7 +918,7 @@ public class ProposalExecutor(
             ?? throw new InvalidOperationException($"Chapter {chapterId} not found."));
         if (chapter.Outline.Trim().Length == 0) throw new InvalidOperationException(Texts.T("chat.noOutline", new { n = chapter.Number }));
 
-        state.UpdateRunRole(bookId, AgentRole.ContinuityChecker, chapterId);
+        await state.ReportStepAsync(notifier, bookId, AgentRole.ContinuityChecker, chapterId);
         var result = await checker.CheckOutlineAsync(bookId, chapterId, ct);
         var name = Texts.T("chat.chapterQuoted", new { n = chapter.Number, title = chapter.Title });
         if (result.Issues is null)
@@ -854,7 +951,7 @@ public class ProposalExecutor(
         if (section.IsArchived) throw new InvalidOperationException($"Section {section.Number} is archived.");
         var count = chapterCount ?? (section.PlannedChapters > 1 ? section.PlannedChapters : null);
 
-        state.UpdateRunRole(bookId, AgentRole.ChaptersAgent, null);
+        await state.ReportStepAsync(notifier, bookId, AgentRole.ChaptersAgent, null);
         var plan = await planner.PlanBreakdownAsync(bookId, sectionId, count, ct);
         var parts = plan.Parts;
         var current = plan.Current;

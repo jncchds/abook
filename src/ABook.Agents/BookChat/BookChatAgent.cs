@@ -54,6 +54,7 @@ public class BookChatAgent : AgentBase
         try
         {
             await _summarizer.RefreshStaleAsync(bookId, SummaryRefreshPerTurn, ct);
+            await StateService.ReportStepAsync(Notifier, bookId, AgentRole.BookChat, null, ct);
             var (reply, parsed) = await ComposeReplyAsync(bookId, author, ct);
             await Repo.AddChatMessageAsync(reply);
             await ResolveDependenciesAsync(reply);

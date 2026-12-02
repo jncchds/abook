@@ -12,6 +12,8 @@ public class ProposalQueueTests
     public class FakeRepo : DispatchProxy
     {
         public List<ChatProposal> Proposals = [];
+        public List<Chapter> Chapters = [];
+        public Dictionary<int, int> ActiveVersions = [];
 
         public static (IBookRepository Repo, FakeRepo Fake) Create()
         {
@@ -28,6 +30,8 @@ public class ProposalQueueTests
                 .Where(p => p.CreatedAt >= (DateTime)args![1]! && p.Status is ChatProposalStatus.Pending or ChatProposalStatus.Failed)
                 .ToList()),
             nameof(IBookRepository.UpdateProposalAsync) => Task.CompletedTask,
+            nameof(IBookRepository.GetChaptersAsync) => Task.FromResult<IEnumerable<Chapter>>(Chapters),
+            nameof(IBookRepository.GetActiveChapterVersionIdsAsync) => Task.FromResult<IReadOnlyDictionary<int, int>>(ActiveVersions),
             nameof(IBookRepository.GetChatMessageAsync) => Task.FromResult<BookChatMessage?>(new BookChatMessage
             {
                 Id = (int)args![1]!, BookId = 1, Proposals = Proposals.Where(p => p.MessageId == (int)args[1]!).ToList(),
@@ -140,4 +144,63 @@ public class ProposalQueueTests
     [Fact]
     public void QueuedSuggestions_CanBeStartedEarly() =>
         Assert.True(ProposalExecutor.CanApply(Write(2, ChatProposalStatus.Queued, after: 1)));
+
+    // ── Summaries held back while fixes are open ─────────────────────────────────
+
+    private static ChatProposal OfChapter(int id, string type, ChatProposalStatus status, int chapterId) => new()
+    {
+        Id = id, BookId = 1, Type = type, Label = $"{type} {id}", Status = status, Target = $"prose:{chapterId}",
+        PayloadJson = new ChatActionPayload(type, chapterId, null, null, [], null, null, null, null).ToJson(),
+    };
+
+    private static (ProposalExecutor Executor, FakeRepo Fake) WithChapter(string summary, int? summaryVersion, params ChatProposal[] proposals)
+    {
+        var (repo, fake) = FakeRepo.Create();
+        fake.Proposals = [.. proposals];
+        fake.Chapters = [new Chapter { Id = 5, BookId = 1, Number = 1, Content = "Prose.", Summary = summary, SummaryVersionId = summaryVersion }];
+        fake.ActiveVersions = new() { [5] = 42 };
+        var executor = new ProposalExecutor(repo, DispatchProxy.Create<IBookNotifier, NullNotifier>(), null!, null!, null!,
+            null!, null!, null!, null!, null!, null!, NullLogger<ProposalExecutor>.Instance);
+        return (executor, fake);
+    }
+
+    [Fact]
+    public async Task HeldBackSummary_WaitsForTheOpenFixes_ThenIsDue()
+    {
+        var fix = OfChapter(2, BookChatActions.PatchChapter, ChatProposalStatus.Pending, 5);
+        var (executor, _) = WithChapter("", null, OfChapter(1, BookChatActions.WriteChapter, ChatProposalStatus.Applied, 5), fix);
+        Assert.Empty(await executor.SettledStaleChaptersAsync(1));
+
+        fix.Status = ChatProposalStatus.Rejected;
+        Assert.Equal([5], (await executor.SettledStaleChaptersAsync(1)).Select(c => c.Id));
+    }
+
+    [Fact]
+    public async Task CurrentSummary_IsNotWrittenAgain()
+    {
+        var (executor, _) = WithChapter("What happened.", 42, OfChapter(1, BookChatActions.WriteChapter, ChatProposalStatus.Applied, 5));
+        Assert.Empty(await executor.SettledStaleChaptersAsync(1));
+    }
+
+    [Fact]
+    public async Task SummaryOfAnOlderVersion_IsDue()
+    {
+        var (executor, _) = WithChapter("What happened.", 41, OfChapter(1, BookChatActions.PatchChapter, ChatProposalStatus.Applied, 5));
+        Assert.Equal([5], (await executor.SettledStaleChaptersAsync(1)).Select(c => c.Id));
+    }
+
+    [Fact]
+    public async Task FailedSummaryCard_WaitsForTheAuthor()
+    {
+        var (executor, _) = WithChapter("", null, OfChapter(1, BookChatActions.WriteChapter, ChatProposalStatus.Applied, 5),
+            OfChapter(2, BookChatActions.SummarizeChapter, ChatProposalStatus.Failed, 5));
+        Assert.Empty(await executor.SettledStaleChaptersAsync(1));
+    }
+
+    [Fact]
+    public async Task ChapterTheChatNeverChanged_IsLeftToTheChatTurnRefresh()
+    {
+        var (executor, _) = WithChapter("", null);
+        Assert.Empty(await executor.SettledStaleChaptersAsync(1));
+    }
 }

@@ -189,7 +189,7 @@ public class AgentOrchestrator : IAgentOrchestrator
             var own = (await _repo.GetChaptersAsync(bookId)).Where(ch => ch.SectionId == sectionId).ToList();
             if (section.PlannedChapters > 1 && own.Count == 1 && string.IsNullOrWhiteSpace(own[0].Content))
             {
-                _state.UpdateRunRole(bookId, AgentRole.ChaptersAgent, null);
+                await _state.ReportStepAsync(_notifier, bookId, AgentRole.ChaptersAgent, null);
                 await _planner.BreakDownSectionAsync(bookId, sectionId, section.PlannedChapters, c);
                 // Reload: the breakdown added chapters.
                 own = (await _repo.GetChaptersAsync(bookId)).Where(ch => ch.SectionId == sectionId).ToList();
@@ -219,7 +219,7 @@ public class AgentOrchestrator : IAgentOrchestrator
             foreach (var chapter in written)
             {
                 c.ThrowIfCancellationRequested();
-                _state.UpdateRunRole(bookId, AgentRole.ContinuityChecker, chapter.Id);
+                await _state.ReportStepAsync(_notifier, bookId, AgentRole.ContinuityChecker, chapter.Id);
                 await _notifier.NotifyWorkflowProgressAsync(bookId, $"Checking Chapter {chapter.Number}…", false, c);
                 await _continuity.CheckAsync(bookId, chapter.Id, c);
             }
@@ -261,7 +261,7 @@ public class AgentOrchestrator : IAgentOrchestrator
             }
 
             c.ThrowIfCancellationRequested();
-            _state.UpdateRunRole(bookId, AgentRole.ContinuityChecker, null);
+            await _state.ReportStepAsync(_notifier, bookId, AgentRole.ContinuityChecker, null);
             await _notifier.NotifyWorkflowProgressAsync(bookId, Texts.T("agents.finalCheck"), false, c);
             await _continuity.CheckAsync(bookId, ct: c);
             await PlanCoverIfEnabledAsync(bookId, c);
@@ -301,7 +301,7 @@ public class AgentOrchestrator : IAgentOrchestrator
             }
 
             c.ThrowIfCancellationRequested();
-            _state.UpdateRunRole(bookId, AgentRole.ContinuityChecker, null);
+            await _state.ReportStepAsync(_notifier, bookId, AgentRole.ContinuityChecker, null);
             await _notifier.NotifyWorkflowProgressAsync(bookId, Texts.T("agents.runningCheck"), false, c);
             await _continuity.CheckAsync(bookId, ct: c);
             await PlanCoverIfEnabledAsync(bookId, c);
@@ -370,7 +370,7 @@ public class AgentOrchestrator : IAgentOrchestrator
     {
         var book = await _repo.GetByIdAsync(bookId);
         if (book is not { IllustrationsEnabled: true }) return;
-        _state.UpdateRunRole(bookId, AgentRole.IllustrationPlanner, null);
+        await _state.ReportStepAsync(_notifier, bookId, AgentRole.IllustrationPlanner, null);
         await _illustrationPlanner.PlanCoverOrNoteAsync(bookId, ct);
     }
 
@@ -491,13 +491,13 @@ public class AgentOrchestrator : IAgentOrchestrator
 
         if (needsWrite)
         {
-            _state.UpdateRunRole(bookId, AgentRole.ContinuityChecker, chapter.Id);
+            await _state.ReportStepAsync(_notifier, bookId, AgentRole.ContinuityChecker, chapter.Id);
             await _notifier.NotifyWorkflowProgressAsync(bookId,
                 Texts.T("agents.preWriteReview", new { n = chapter.Number }), false, ct);
             await _continuity.PreWriteCheckAndFixAsync(bookId, chapter.Id, ct);
             ct.ThrowIfCancellationRequested();
 
-            _state.UpdateRunRole(bookId, AgentRole.Writer, chapter.Id);
+            await _state.ReportStepAsync(_notifier, bookId, AgentRole.Writer, chapter.Id);
             await _notifier.NotifyWorkflowProgressAsync(bookId,
                 $"Writing Chapter {chapter.Number}: {chapter.Title}…", false, ct);
             await _writer.WriteAsync(bookId, chapter.Id, ct);
@@ -514,7 +514,7 @@ public class AgentOrchestrator : IAgentOrchestrator
         if (freshChapter.Status != ChapterStatus.Done && !string.IsNullOrEmpty(freshChapter.Content))
         {
             // Quality check — produces verbatim patches plus any issues needing a creative rewrite
-            _state.UpdateRunRole(bookId, AgentRole.ContinuityChecker, chapter.Id);
+            await _state.ReportStepAsync(_notifier, bookId, AgentRole.ContinuityChecker, chapter.Id);
             await _notifier.NotifyWorkflowProgressAsync(bookId,
                 $"Checking Chapter {chapter.Number}…", false, ct);
             var checkerResult = await _continuity.CheckAsync(bookId, chapter.Id, ct);
@@ -526,7 +526,7 @@ public class AgentOrchestrator : IAgentOrchestrator
             // Mechanical patches first — deterministic, no LLM call
             if (patches.Length > 0)
             {
-                _state.UpdateRunRole(bookId, AgentRole.Editor, chapter.Id);
+                await _state.ReportStepAsync(_notifier, bookId, AgentRole.Editor, chapter.Id);
                 await _notifier.NotifyWorkflowProgressAsync(bookId,
                     Texts.T("agents.applyingFixes", new { count = patches.Length, n = chapter.Number }), false, ct);
                 await _editor.ApplyMechanicalFixesAsync(bookId, chapter.Id,
@@ -542,7 +542,7 @@ public class AgentOrchestrator : IAgentOrchestrator
             // The creative pass costs a full-chapter LLM call — only run it when the checker asked for one.
             if (rewrites.Count > 0)
             {
-                _state.UpdateRunRole(bookId, AgentRole.Editor, chapter.Id);
+                await _state.ReportStepAsync(_notifier, bookId, AgentRole.Editor, chapter.Id);
                 await _notifier.NotifyWorkflowProgressAsync(bookId,
                     Texts.T("agents.creativeRewrite", new { n = chapter.Number }), false, ct);
                 await _editor.RewriteAsync(bookId, chapter.Id, rewrites, authorNotes: null, finalizeStatus: false, ct);
@@ -572,7 +572,7 @@ public class AgentOrchestrator : IAgentOrchestrator
         // Read fresh so the toggle can be switched while the workflow runs.
         if ((await _repo.GetByIdAsync(bookId))?.IllustrationsEnabled == true)
         {
-            _state.UpdateRunRole(bookId, AgentRole.IllustrationPlanner, chapter.Id);
+            await _state.ReportStepAsync(_notifier, bookId, AgentRole.IllustrationPlanner, chapter.Id);
             await _illustrationPlanner.PlanChapterOrNoteAsync(bookId, chapter, ct);
         }
     }

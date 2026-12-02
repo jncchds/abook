@@ -320,6 +320,18 @@ public class AgentRunStateService
     /// <summary>Updates the active role/chapter while keeping state = Running (used mid-workflow).</summary>
     public void UpdateRunRole(int bookId, AgentRole role, int? chapterId) =>
         _status[bookId] = new AgentRunStatus(role, RunStates.Running, chapterId);
+
+    /// <summary>
+    /// Moves the run to a new step and announces it (AgentStatusChanged), so the UI and the Telegram status card
+    /// show the step at once instead of on the next reload. Only a real change is announced.
+    /// </summary>
+    public Task ReportStepAsync(IBookNotifier notifier, int bookId, AgentRole role, int? chapterId, CancellationToken ct = default)
+    {
+        if (GetStatus(bookId) is { State: RunStates.Running } current && current.Role == role && current.ChapterId == chapterId)
+            return Task.CompletedTask;
+        UpdateRunRole(bookId, role, chapterId);
+        return notifier.NotifyStatusChangedAsync(bookId, role, RunStates.Running, chapterId, ct);
+    }
 }
 
 /// <summary>The call streaming to the UI and the text it has sent so far.</summary>

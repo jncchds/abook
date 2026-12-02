@@ -48,6 +48,19 @@ public class ChapterRunService(IServiceScopeFactory scopeFactory, AgentRunnerSer
                 : Start(AgentRole.ContinuityChecker, bookId, chapterId, (o, c) => o.StartContinuityCheckAsync(bookId, chapterId, c));
         });
 
+    /// <summary>
+    /// 📝 Summarize a written chapter again — Interactive books only (Autonomous books keep no chapter summaries): the
+    /// book chat's summarize_chapter, with the characters and plot-thread changes it finds offered as suggestions.
+    /// </summary>
+    public Task<BookChatOutcome> SummarizeChapterAsync(int bookId, int chapterId) =>
+        ChapterAsync(bookId, chapterId, (book, chapter) =>
+        {
+            if (book.Mode != BookMode.Interactive) return Refused(Texts.T("api.summarizeInteractiveOnly"));
+            if (chapter.Content.Trim().Length == 0)
+                return Refused(Texts.T("api.notWrittenFirst", new { n = chapter.Number }));
+            return chat.SummarizeChapterAsync(bookId, chapterId);
+        });
+
     /// <summary>Every chapter of the section not written yet, one after another (broken down first when planned, Autonomous).</summary>
     public Task<BookChatOutcome> WriteSectionAsync(int bookId, int sectionId) =>
         SectionAsync(bookId, sectionId, (book, _, _) => book.Mode == BookMode.Interactive

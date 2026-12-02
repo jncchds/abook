@@ -77,6 +77,11 @@ public class AgentController : ControllerBase
     public Task<IActionResult> Edit(int bookId, int chapterId, [FromBody] BookChatSendRequest? req) =>
         RunAsync(bookId, () => _runs.EditChapterAsync(bookId, chapterId, req?.Message));
 
+    /// <summary>📝 Summarizes a written chapter again (Interactive books; see <see cref="ChapterRunService"/>).</summary>
+    [HttpPost("summarize/{chapterId:int}")]
+    public Task<IActionResult> Summarize(int bookId, int chapterId) =>
+        RunAsync(bookId, () => _runs.SummarizeChapterAsync(bookId, chapterId));
+
     /// <summary>
     /// 🔍 One chapter (<c>chapterId</c>), each written chapter of one section (<c>sectionId</c>) — both modes, see
     /// <see cref="ChapterRunService"/> — or, with neither, the whole manuscript (Autonomous books).

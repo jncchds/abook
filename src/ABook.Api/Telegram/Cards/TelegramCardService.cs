@@ -328,6 +328,7 @@ public sealed partial class TelegramCardService(
                 return await StartRunAsync(ctx, "write");
             case "check":
             case "edit":   // 🖋 Edit prose
+            case "sum":    // 📝 summarize again (Interactive books)
                 return await StartRunAsync(ctx, op);
             case "wsec":   // ✍️ the section as Write Book writes it (Interactive books: through the book chat)
             case "csec":   // 🔍 each written chapter of the section
@@ -381,7 +382,7 @@ public sealed partial class TelegramCardService(
     /// like writing in the book chat and applying what it suggests.
     /// </summary>
     public static bool NeedsControlFor(string kind, string op) =>
-        op is "restore" or "arch" or "unarch" or "check" or "edit" or "mv" or "brk" or "csec"
+        op is "restore" or "arch" or "unarch" or "check" or "edit" or "sum" or "mv" or "brk" or "csec"
         || (kind == "book" && op is "ed" or "set" or "save" or "save!" or "undo");
 
     // ── Saving ────────────────────────────────────────────────────────────────
@@ -776,6 +777,7 @@ public sealed partial class TelegramCardService(
             "edit" => RunNote(await runs.EditChapterAsync(bookId, chapterId), ctx.Book.Mode == BookMode.Interactive
                 ? Texts.T("cards.svc.editingChat")
                 : Texts.T("cards.svc.editing")),
+            "sum" => RunNote(await runs.SummarizeChapterAsync(bookId, chapterId), Texts.T("cards.svc.summarizing")),
             _ => RunNote(await runs.CheckChapterAsync(bookId, chapterId), CheckNote(ctx.Book, "chapter")),
         };
         return null;

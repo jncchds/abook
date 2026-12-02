@@ -121,6 +121,7 @@
       "rewrite": "✍️ Rewrite",
       "editProse": "🖋 Edit prose",
       "check": "🔍 Check",
+      "summarize": "📝 Summarize again",
       "insertBefore": "➕ Insert before",
       "insertAfter": "➕ Insert after",
       "moveUp": "⬆️ Move up",
@@ -219,6 +220,7 @@
       "createdAnswer": "Created.",
       "notYourBook": "That book isn't yours.",
       "editingChat": "🖋 Editing the prose in the book chat — it is checked afterwards, and can be undone there.",
+      "summarizing": "📝 Summarizing the chapter — new characters and plot-thread changes come as suggestions in the book chat.",
       "editing": "🖋 The Editor is polishing the prose — its notes arrive in the book's messages.",
       "check": {
         "chapter": {

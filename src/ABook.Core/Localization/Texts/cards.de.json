@@ -121,6 +121,7 @@
       "rewrite": "✍️ Neu schreiben",
       "editProse": "🖋 Text bearbeiten",
       "check": "🔍 Prüfen",
+      "summarize": "📝 Neu zusammenfassen",
       "insertBefore": "➕ Davor einfügen",
       "insertAfter": "➕ Danach einfügen",
       "moveUp": "⬆️ Nach oben",
@@ -219,6 +220,7 @@
       "createdAnswer": "Erstellt.",
       "notYourBook": "Dieses Buch gehört nicht dir.",
       "editingChat": "🖋 Bearbeite den Text im Buch-Chat — er wird danach geprüft und lässt sich dort rückgängig machen.",
+      "summarizing": "📝 Fasse das Kapitel zusammen — neue Figuren und Änderungen an Handlungssträngen kommen als Vorschläge im Buch-Chat.",
       "editing": "🖋 Der Lektor poliert den Text — seine Notizen kommen in die Nachrichten des Buchs.",
       "check": {
         "chapter": {

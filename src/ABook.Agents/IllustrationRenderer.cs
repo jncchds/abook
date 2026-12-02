@@ -73,7 +73,7 @@ public class IllustrationRenderer
         {
             ct.ThrowIfCancellationRequested();
             var ill = targets[i];
-            _state.UpdateRunRole(bookId, AgentRole.Illustrator, ill.ChapterId);
+            await _state.ReportStepAsync(_notifier, bookId, AgentRole.Illustrator, ill.ChapterId, ct);
             await _notifier.NotifyWorkflowProgressAsync(bookId,
                 Texts.T("agents.rendering", new { i = i + 1, total = targets.Count, what = Describe(ill, cards, chapterNumbers) }), false, ct);
 

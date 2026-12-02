@@ -265,15 +265,38 @@ public class BookChatService(
         return new(BookChatResult.Done, await ContinueQueueAsync(scope, bookId));
     }
 
-    /// <summary>Starts the queued chapter write whose turn has come, if any and the book is idle. Returns a note for the author.</summary>
+    /// <summary>
+    /// Starts the queued chapter write whose turn has come, if any and the book is idle — after the summaries that
+    /// waited for the rejected fixes (<see cref="ProposalExecutor.SummarizeSettledAsync"/>), which also start on their
+    /// own when nothing is queued. Returns a note for the author.
+    /// </summary>
     private async Task<string?> ContinueQueueAsync(IServiceScope scope, int bookId)
     {
         if (IsBusy(bookId)) return null;
-        if (await scope.ServiceProvider.GetRequiredService<ProposalExecutor>().NextQueuedAsync(bookId) is not { } next) return null;
+        var executor = scope.ServiceProvider.GetRequiredService<ProposalExecutor>();
+        var settled = await executor.SettledStaleChaptersAsync(bookId);
+        if (await executor.NextQueuedAsync(bookId) is not { } next)
+        {
+            if (settled.Count == 0) return null;
+            return runner.TryStart(bookId, AgentRole.BookChat, null, (o, c) => o.ApplyProposalsAsync(bookId, [], c)) == RunStartResult.Success
+                ? Texts.T("api.chat.summarizing")
+                : null;
+        }
         return runner.TryStart(bookId, AgentRole.BookChat, null, (o, c) => o.ApplyProposalsAsync(bookId, [next.Id], c)) == RunStartResult.Success
             ? $"Starting \"{next.Label}\"."
             : null;
     }
+
+    /// <summary>📝 Summarizes a written chapter again (the chat's summarize_chapter); what it found comes back as suggestions.</summary>
+    public Task<BookChatOutcome> SummarizeChapterAsync(int bookId, int chapterId) =>
+        ProposeAndApplyAsync(bookId, async repo =>
+        {
+            var chapter = await repo.GetChapterAsync(bookId, chapterId);
+            if (chapter is not { IsArchived: false }) return Refuse(Texts.T("api.chat.chapterGone"));
+            if (chapter.Content.Trim().Length == 0) return Refuse(Texts.T("api.notWrittenFirst", new { n = chapter.Number }));
+            return Propose(Texts.T("api.chat.askedSummarize", new { n = chapter.Number }),
+                Action(BookChatActions.SummarizeChapter, Texts.T("chat.summarizeLabel", new { n = chapter.Number }), chapter.Number));
+        });
 
     /// <summary>
     /// Undoes an applied proposal in the background. Without <paramref name="force"/>, refuses (Stale) when its target

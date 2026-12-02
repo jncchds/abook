@@ -456,7 +456,11 @@ public sealed partial class TelegramCardService
             rows.Add(actions);
             // The same runs as the web UI's chapter menu (ChapterRunService) — for written chapters, with Control.
             if (ctx.CanControl && !string.IsNullOrWhiteSpace(chapter.Content))
+            {
                 rows.Add([B(ctx, Texts.T("cards.r.editProse"), "edit"), B(ctx, Texts.T("cards.r.check"), "check")]);
+                // Interactive books keep a summary of each written chapter: run it again when it failed or is out of date.
+                if (ctx.Book.Mode == BookMode.Interactive) rows.Add([B(ctx, Texts.T("cards.r.summarize"), "sum")]);
+            }
             rows.Add([B(ctx, Texts.T("cards.r.insertBefore"), "ins", "before"), B(ctx, Texts.T("cards.r.insertAfter"), "ins", "after")]);
             if (ctx.CanControl)
                 rows.Add([B(ctx, Texts.T("cards.r.moveUp"), "mv", "up"), B(ctx, Texts.T("cards.r.moveDown"), "mv", "down")]);

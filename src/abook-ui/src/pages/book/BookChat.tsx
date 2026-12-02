@@ -6,6 +6,7 @@ import { useBookContext } from '../../contexts/BookContext'
 import ChangeDiff from '../../components/ChangeDiff'
 import { partialJsonString } from '../../utils/streamParsers'
 import { readChatCache, removeChatCache, writeChatCache } from '../../utils/chatCache'
+import { agentCaption } from '../../utils/agentCaption'
 import { useAuth } from '../../hooks/useAuth'
 import {
   getBookChat, sendBookChat, reviseBookChat, retryBookChat, kickoffBookChat, applyProposals, rejectProposals, undoProposal,
@@ -328,6 +329,9 @@ export default function BookChat() {
 
   const busy = isRunning || !!chat?.busy || sending
   const chatRunning = isRunning && (runStatus?.role === 'BookChat')
+  // Every step of an apply run (write, check, summarize, illustrations, breakdown…), with its chapter.
+  const runChapter = runStatus?.chapterId ? (book?.chapters ?? []).find(c => c.id === runStatus.chapterId)?.number ?? null : null
+  const studioRunCaption = agentCaption(t, runStatus?.role, runStatus?.state, runChapter)
   const streamed = partialJsonString(bookChatStream, 'message')
   const locked = !!(chat?.storyBibleLockedAt ?? book?.storyBibleLockedAt)
   const lastId = messages.reduce((max, m) => Math.max(max, m.id), 0)
@@ -532,7 +536,7 @@ export default function BookChat() {
           </div>
         )}
         {isRunning && !chatRunning && (
-          <p className="chat-typing studio-running"><span className="spinner" /> {runStatus?.role === 'Writer' ? t('chat.writing') : runStatus?.role === 'Editor' ? t('chat.revising') : runStatus?.role === 'ContinuityChecker' ? t('chat.checking') : runStatus?.role === 'ChapterSummarizer' ? t('chat.summarizing') : t('chat.working')}</p>
+          <p className="chat-typing studio-running"><span className="spinner" /> {studioRunCaption}</p>
         )}
       </div>
 

@@ -43,6 +43,7 @@ public class ChapterSummarizer : AgentBase
         var characters = (await Repo.GetCharacterCardsAsync(bookId)).Select(c => c.Name).ToList();
         var threads = (await Repo.GetPlotThreadsAsync(bookId)).Select(t => t.Name).ToList();
 
+        await StateService.ReportStepAsync(Notifier, bookId, AgentRole.ChapterSummarizer, chapterId, ct);
         var (client, config) = await GetChatClientAsync(bookId);
         var messages = new List<LlmChatMessage>
         {
@@ -63,6 +64,13 @@ public class ChapterSummarizer : AgentBase
     }
 
     /// <summary>
+    /// True when the chapter has a summary written from its active version (<paramref name="activeVersions"/>:
+    /// chapter id → active version id, as <see cref="IBookRepository.GetActiveChapterVersionIdsAsync"/> gives it).
+    /// </summary>
+    public static bool IsSummaryCurrent(Chapter c, IReadOnlyDictionary<int, int> activeVersions) =>
+        !string.IsNullOrWhiteSpace(c.Summary) && (c.SummaryVersionId ?? 0) == activeVersions.GetValueOrDefault(c.Id);
+
+    /// <summary>
     /// Summarizes up to <paramref name="max"/> written chapters whose summary is missing or was written from
     /// another version (the prose changed since). A failure is logged, never thrown: a stale summary is only
     /// less precise. Returns the number refreshed.
@@ -71,8 +79,7 @@ public class ChapterSummarizer : AgentBase
     {
         var active = await Repo.GetActiveChapterVersionIdsAsync(bookId);
         var stale = (await Repo.GetChaptersAsync(bookId))
-            .Where(c => !string.IsNullOrWhiteSpace(c.Content)
-                        && (string.IsNullOrWhiteSpace(c.Summary) || c.SummaryVersionId != active.GetValueOrDefault(c.Id)))
+            .Where(c => !string.IsNullOrWhiteSpace(c.Content) && !IsSummaryCurrent(c, active))
             .OrderBy(c => c.Number)
             .Take(max)
             .ToList();
