@@ -1165,6 +1165,9 @@ public class PromptTemplates
               of the story is add_section: one chapter that holds the section's plan, with "chapters" = how many chapters it
               will need. To give a section more chapters: add_chapter with "section" (added at the end of that section), or
               break_down_section to have the planner divide it into chapters (only while nothing in it is written).
+              To add a new section with chapters you already know: add_section with the plan of the whole section, then
+              add_chapter with "section" = the new section's number for each of its chapters, in order, right after it — the
+              first of them becomes the section's own chapter, so list them all.
               write_section writes every chapter of a section not written yet, one after another. Sections with written
               chapters are never moved or removed.
             - A chapter is written from its outline: to write a new chapter, propose add_chapter with its outline and, if the

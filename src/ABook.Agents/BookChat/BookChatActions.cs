@@ -363,6 +363,12 @@ public static partial class BookChatActions
         static bool Written(BookChatChapter c) => c.Content.Trim().Length > 0;
         var characters = state.Characters.ToHashSet(StringComparer.OrdinalIgnoreCase);
         var threads = state.Threads.ToHashSet(StringComparer.OrdinalIgnoreCase);
+        // Chapters listed for a section this reply adds: section number → how many so far. The first one becomes the
+        // section's own chapter (the one add_section makes with the section's plan): held here until the next chapter of
+        // the section is added — it then depends on that one, so the section, holding two chapters by then, keeps its
+        // own overall plan — or until the end of the reply (then it depends on the add_section).
+        var newSectionChapters = new Dictionary<int, int>();
+        var heldFirst = new Dictionary<int, NormalizedAction>();
 
         foreach (var (a, i) in raw.Select((a, i) => (a, i + 1)))
         {
@@ -370,7 +376,16 @@ public static partial class BookChatActions
             var error = Check(a, i);
             if (error is not null) dropped.Add($"#{i} {(a.Label.Length > 0 ? a.Label : a.Type)}: {error}");
         }
+        foreach (var (sectionNumber, first) in heldFirst.ToList())
+            EmitFirst(sectionNumber, first, addedSections[sectionNumber]);
         return (actions, dropped);
+
+        void EmitFirst(int sectionNumber, NormalizedAction first, int dependsOn)
+        {
+            heldFirst.Remove(sectionNumber);
+            added[first.Payload.ChapterNumber!.Value] = actions.Count;
+            actions.Add(first with { DependsOnIndex = dependsOn });
+        }
 
         string? Check(RawChatAction a, int index)
         {
@@ -428,12 +443,32 @@ public static partial class BookChatActions
                 case AddChapter when a.Section is int sectionNumber:
                 {
                     if (!changes.ContainsKey("title") && !changes.ContainsKey("outline")) return Texts.T("actions.noTitleOutline") + UnknownNote();
-                    if (addedSections.ContainsKey(sectionNumber))
-                        return Texts.T("actions.sectionAddedSameReply", new { n = sectionNumber });
-                    var section = sections.FirstOrDefault(s => s.Number == sectionNumber);
-                    if (section is null) return Texts.T("actions.noSection", new { n = sectionNumber });
                     var title = changes.GetValueOrDefault("title", "").Trim();
                     var titlePart = title.Length > 0 ? $": {title}" : "";
+                    if (addedSections.TryGetValue(sectionNumber, out var sectionIndex))
+                    {
+                        // A section this reply adds: its chapters go at its end while it is the last section added.
+                        if (sectionNumber != lastSection + appendedSections)
+                            return Texts.T("actions.sectionAddedNotLast", new { n = sectionNumber });
+                        var count = newSectionChapters.GetValueOrDefault(sectionNumber);
+                        newSectionChapters[sectionNumber] = count + 1;
+                        if (count == 0)
+                        {
+                            // The first: the section's own chapter, given this plan instead of the section's.
+                            var own = actions[sectionIndex].Payload.ChapterNumber!.Value;
+                            heldFirst[sectionNumber] = Make(Payload(UpdateChapterOutline, number: own, changes: changes) with { SectionNumber = sectionNumber },
+                                Texts.T("actions.firstChapterOfNewSection", new { number = own, n = sectionNumber, title = titlePart }), null);
+                            return null;
+                        }
+                        var number = lastNumber + added.Count + 1;
+                        added[number] = actions.Count;
+                        actions.Add(Make(Payload(a.Type, number: number, changes: changes) with { SectionNumber = sectionNumber },
+                            Texts.T("actions.addChapterToSection", new { number, n = sectionNumber, title = titlePart }), null, sectionIndex));
+                        if (heldFirst.TryGetValue(sectionNumber, out var first)) EmitFirst(sectionNumber, first, actions.Count - 1);
+                        return null;
+                    }
+                    var section = sections.FirstOrDefault(s => s.Number == sectionNumber);
+                    if (section is null) return Texts.T("actions.noSection", new { n = sectionNumber });
                     if (section.Id == tailSectionId)
                     {
                         var number = lastNumber + added.Count + 1;

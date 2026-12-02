@@ -59,6 +59,47 @@ public class BookChatSectionsTests
     }
 
     [Fact]
+    public void AddChapter_ToASectionAddedInTheSameReply_FillsItsOwnChapterFirst()
+    {
+        var (actions, dropped) = BookChatActions.Normalize(
+            [
+                A(BookChatActions.AddSection, changes: [("title", "Flight"), ("outline", "They run.")]),
+                A(BookChatActions.AddChapter, section: 4, changes: [("title", "Gate")]),
+                A(BookChatActions.AddChapter, section: 4, changes: [("title", "Woods")]),
+                A(BookChatActions.AddChapter, section: 4, changes: [("title", "River")]),
+                A(BookChatActions.WriteChapter, chapter: 5),
+            ], State());
+
+        Assert.Empty(dropped);
+        Assert.Equal([BookChatActions.AddSection, BookChatActions.AddChapter, BookChatActions.UpdateChapterOutline,
+                      BookChatActions.AddChapter, BookChatActions.WriteChapter], actions.Select(x => x.Payload.Type));
+        // Gate becomes the section's own chapter (5) once Woods (6) is added, so the section keeps its plan.
+        Assert.Equal((5, 1), (actions[2].Payload.ChapterNumber!.Value, actions[2].DependsOnIndex!.Value));
+        Assert.Null(actions[2].Payload.ChapterId);
+        Assert.Equal("Chapter 5, the first of Section 4: Gate", actions[2].Label);
+        Assert.Equal((6, 0), (actions[1].Payload.ChapterNumber!.Value, actions[1].DependsOnIndex!.Value));
+        Assert.Equal((7, 0), (actions[3].Payload.ChapterNumber!.Value, actions[3].DependsOnIndex!.Value));
+        Assert.Equal(4, actions[3].Payload.SectionNumber);
+        Assert.Equal(2, actions[4].DependsOnIndex);   // writing chapter 5 waits for its plan
+    }
+
+    [Fact]
+    public void AddChapter_ToASectionAddedInTheSameReply_NotTheLastOne_IsDropped()
+    {
+        var (actions, dropped) = BookChatActions.Normalize(
+            [
+                A(BookChatActions.AddSection, changes: [("title", "Flight")]),
+                A(BookChatActions.AddSection, changes: [("title", "Return")]),
+                A(BookChatActions.AddChapter, section: 4, changes: [("title", "Gate")]),
+                A(BookChatActions.AddChapter, section: 5, changes: [("title", "Home")]),
+            ], State());
+
+        Assert.Equal(3, actions.Count);
+        Assert.Contains("another section is added after it", Assert.Single(dropped));
+        Assert.Equal((6, 1), (actions[2].Payload.ChapterNumber!.Value, actions[2].DependsOnIndex!.Value));
+    }
+
+    [Fact]
     public void AddSection_AfterAnEarlierSection_IsInserted_AndChecksItsChapterCount()
     {
         var (actions, dropped) = BookChatActions.Normalize(

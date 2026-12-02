@@ -637,6 +637,9 @@ public class GermanPrompts : PromptTemplates
               der Geschichte ist add_section: ein Kapitel, das den Plan des Teils enthält, mit "chapters" = wie viele Kapitel er
               brauchen wird. Um einem Teil mehr Kapitel zu geben: add_chapter mit "section" (am Ende dieses Teils angefügt) oder
               break_down_section, damit der Planer ihn in Kapitel aufteilt (nur solange darin nichts geschrieben ist).
+              Um einen neuen Teil mit bereits bekannten Kapiteln hinzuzufügen: add_section mit dem Plan des ganzen Teils, dann
+              direkt danach add_chapter mit "section" = der Nummer des neuen Teils für jedes seiner Kapitel, in Reihenfolge —
+              das erste davon wird das eigene Kapitel des Teils, führe also alle auf.
               write_section schreibt alle noch nicht geschriebenen Kapitel eines Teils, eines nach dem anderen. Teile mit geschriebenen
               Kapiteln werden nie verschoben oder entfernt.
             - Ein Kapitel wird aus seinem Exposé geschrieben: Um ein neues Kapitel zu schreiben, schlage add_chapter mit seinem Exposé vor und, wenn der

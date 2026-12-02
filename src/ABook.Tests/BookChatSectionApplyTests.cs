@@ -329,6 +329,44 @@ public class BookChatSectionApplyTests
     }
 
     [Fact]
+    public async Task AddSection_WithItsChapters_InOneReply_FillsTheSectionAndKeepsItsPlan()
+    {
+        var h = Create();
+        h.Store.AddSection("One", ("One", "Prose."));
+
+        var ps = await ProposeAndApplyAsync(h,
+            A(BookChatActions.AddSection, changes: [("title", "Flight"), ("outline", "They run."), ("chapters", "3")]),
+            A(BookChatActions.AddChapter, section: 2, changes: [("title", "Gate"), ("outline", "Out the gate.")]),
+            A(BookChatActions.AddChapter, section: 2, changes: [("title", "Woods"), ("outline", "Into the woods.")]),
+            A(BookChatActions.AddChapter, section: 2, changes: [("title", "River"), ("outline", "Across the river.")]));
+
+        Assert.All(ps, p => Assert.Equal(ChatProposalStatus.Applied, p.Status));
+        Assert.Equal("S1:1.One | S2:2.Gate,3.Woods,4.River", Order(h.Store));
+        var section = h.Store.Sections.Single(s => s.Title == "Flight");
+        Assert.Equal("They run.", section.Outline);   // the section keeps its overall plan
+        var gate = h.Store.Chapters.Single(c => c.Title == "Gate");
+        Assert.Equal("Out the gate.", gate.Outline);
+        // The first chapter's card now targets the chapter, so it can be undone like any outline change.
+        Assert.Equal($"chapter:{gate.Id}", ps.Single(p => p.Type == BookChatActions.UpdateChapterOutline).Target);
+        // One card to write the new section.
+        Assert.Contains(h.Store.Proposals, o => o.Type == BookChatActions.WriteSection && o.Status == ChatProposalStatus.Pending);
+    }
+
+    [Fact]
+    public async Task AddSection_WithOneChapter_InOneReply_GivesItsChapterThatPlan()
+    {
+        var h = Create();
+        h.Store.AddSection("One", ("One", "Prose."));
+
+        var ps = await ProposeAndApplyAsync(h,
+            A(BookChatActions.AddSection, changes: [("title", "Flight"), ("outline", "They run.")]),
+            A(BookChatActions.AddChapter, section: 2, changes: [("title", "Gate"), ("outline", "Out the gate.")]));
+
+        Assert.All(ps, p => Assert.True(p.Status == ChatProposalStatus.Applied, p.ResultNote));
+        Assert.Equal("S1:1.One | S2:2.Gate", Order(h.Store));
+    }
+
+    [Fact]
     public async Task AddChapter_ToASection_GoesAtItsEnd_AndUndoRemovesIt()
     {
         var h = Create();

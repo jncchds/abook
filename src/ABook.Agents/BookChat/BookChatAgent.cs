@@ -131,8 +131,13 @@ public class BookChatAgent : AgentBase
         var (normalized, _) = BookChatActions.Normalize(actions, state, Math.Max(maxActions, BookChatActions.MaxActions));
         var proposals = new List<ChatProposal>();
         foreach (var (action, ordinal) in normalized.Select((a, i) => (a, i)))
+        {
             proposals.Add(await ToProposalAsync(bookId, action, ordinal, chapters));
-        return await AddEventAsync(bookId, content, proposals);
+            if (action.DependsOnIndex is int dep) proposals[ordinal].DependsOnProposalId = -(dep + 1);
+        }
+        var message = await AddEventAsync(bookId, content, proposals);
+        await ResolveDependenciesAsync(message);
+        return message;
     }
 
     // ── One reply ───────────────────────────────────────────────────────────────
@@ -302,7 +307,8 @@ public class BookChatAgent : AgentBase
                 before.Length > 0 ? BookContentRender.Parse(before) : BookContentRender.Fields(new CharacterCard { Name = p.Name ?? "" }), p.Changes)),
             BookChatActions.UpsertPlotThread => BookContentRender.Json(BookContentRender.Merge(
                 before.Length > 0 ? BookContentRender.Parse(before) : BookContentRender.Fields(new PlotThread { Name = p.Name ?? "", Type = PlotThreadType.Subplot }), p.Changes)),
-            BookChatActions.AddChapter => BookContentRender.Json(BookContentRender.Merge(
+            // An update of a chapter not added yet: the first chapter of a section added by the same reply.
+            BookChatActions.AddChapter or BookChatActions.UpdateChapterOutline when action.Target is null => BookContentRender.Json(BookContentRender.Merge(
                 BookContentRender.Fields(new Chapter { Number = p.ChapterNumber ?? 0 }), p.Changes)),
             BookChatActions.AddSection => BookContentRender.Json(BookContentRender.Merge(
                 BookContentRender.PlanFields(new Section { Number = p.SectionNumber ?? 0 }), p.Changes)),

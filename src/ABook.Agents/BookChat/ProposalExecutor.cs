@@ -521,6 +521,7 @@ public class ProposalExecutor(
         {
             tracked.BeforeJson = p.BeforeJson; tracked.AfterJson = p.AfterJson; tracked.AppliedAt = p.AppliedAt;
             tracked.BeforeVersionId = p.BeforeVersionId; tracked.AfterVersionId = p.AfterVersionId; tracked.Target = p.Target;
+            tracked.PayloadJson = p.PayloadJson;
             p = tracked;
         }
         p.Status = status;
@@ -548,7 +549,11 @@ public class ProposalExecutor(
                 return (await content.ArchivePlotThreadAsync(bookId, a.Name!), null);
             case BookChatActions.AddChapter:
             {
-                var change = a.SectionId is int sectionId
+                // A chapter of a section added by the same reply: that section, found through the proposal it depends on.
+                int? addedSectionId = a.SectionId is null && a.SectionNumber is not null && p.DependsOnProposalId is not null
+                    ? await AddedSectionIdAsync(bookId, p)
+                    : a.SectionId;
+                var change = addedSectionId is int sectionId
                     ? await content.AddChapterAsync(bookId, a.Changes, sectionId)
                     : a.AtStart || a.AfterChapterId is not null
                         ? await content.InsertChapterAsync(bookId, a.AtStart ? null : a.AfterChapterId, a.Changes)
@@ -593,6 +598,14 @@ public class ProposalExecutor(
                 var previous = index > 0 ? chapters[index - 1] : null;
                 p.PayloadJson = (a with { UndoAfterChapterId = previous?.Id, UndoAtStart = previous is null }).ToJson();
                 return (await content.MoveChapterAsync(bookId, a.ChapterId!.Value, a.AtStart ? null : a.AfterChapterId), null);
+            }
+            case BookChatActions.UpdateChapterOutline when a.ChapterId is null:
+            {
+                // The first chapter listed for a section added by the same reply: the section's own chapter.
+                var chapterId = await FirstChapterOfAddedSectionAsync(bookId, p);
+                p.PayloadJson = (a with { ChapterId = chapterId }).ToJson();
+                p.Target = BookContentService.ChapterTarget(chapterId);
+                return (await content.UpdateChapterOutlineAsync(bookId, chapterId, a.Changes), null);
             }
             case BookChatActions.UpdateChapterOutline:
                 return (await content.UpdateChapterOutlineAsync(bookId, a.ChapterId!.Value, a.Changes), null);
@@ -669,6 +682,21 @@ public class ProposalExecutor(
             && (await repo.GetChaptersAsync(bookId)).FirstOrDefault(c => c.SectionId == sectionId) is { } first)
             return first.Id;
         throw new InvalidOperationException(Texts.T("chat.chapterNotAdded"));
+    }
+
+    /// <summary>
+    /// The first chapter of the section added by the proposal <paramref name="p"/> depends on: the add_section itself, or
+    /// an add_chapter into that section.
+    /// </summary>
+    private async Task<int> FirstChapterOfAddedSectionAsync(int bookId, ChatProposal p)
+    {
+        var added = p.DependsOnProposalId is int id ? await repo.GetProposalAsync(bookId, id) : null;
+        var chapters = (await repo.GetChaptersAsync(bookId)).ToList();
+        var sectionId = added is null ? 0
+            : TargetIdOrZero(added, "section:") is var s and > 0 ? s
+            : chapters.FirstOrDefault(c => c.Id == TargetIdOrZero(added, "chapter:"))?.SectionId ?? 0;
+        return chapters.FirstOrDefault(c => sectionId > 0 && c.SectionId == sectionId && !c.IsArchived)?.Id
+            ?? throw new InvalidOperationException(Texts.T("chat.sectionNotAdded"));
     }
 
     /// <summary>The section a breakdown needs, added by the proposal it depends on.</summary>
