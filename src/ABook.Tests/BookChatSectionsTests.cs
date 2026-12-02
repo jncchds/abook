@@ -65,16 +65,15 @@ public class BookChatSectionsTests
             [
                 A(BookChatActions.AddSection, section: 1, changes: [("title", "Interlude")]),
                 A(BookChatActions.AddSection, section: 0, changes: [("title", "Prologue")]),
-                A(BookChatActions.AddSection, changes: [("title", "Too big"), ("chapters", "40")]),
+                A(BookChatActions.AddSection, changes: [("title", "Long"), ("chapters", "40")]),   // past the recommended 10: kept
                 A(BookChatActions.AddSection, changes: [("povCharacter", "Mara")]),   // no title or outline
             ], State());
 
         Assert.Equal((1, false), (actions[0].Payload.AfterSectionId!.Value, actions[0].Payload.AtStart));
         Assert.Equal("Insert a section after Section 1: Interlude", actions[0].Label);
         Assert.True(actions[1].Payload.AtStart);
-        Assert.Equal(2, dropped.Count);
-        Assert.Contains("\"chapters\" must be a number from 1 to", dropped[0]);
-        Assert.Contains("no title or outline", dropped[1]);
+        Assert.Equal("40", actions[2].Payload.Changes["chapters"]);
+        Assert.Contains("no title or outline", Assert.Single(dropped));
     }
 
     [Fact]
@@ -110,12 +109,13 @@ public class BookChatSectionsTests
             [
                 A(BookChatActions.AddSection, changes: [("title", "A"), ("chapters", "4 chapters")]),
                 A(BookChatActions.AddSection, changes: [("title", "B"), ("chapters", "2-3")]),
-                A(BookChatActions.AddSection, changes: [("title", "C"), ("chapters", "8")]),
+                A(BookChatActions.AddSection, changes: [("title", "C"), ("chapters", "12")]),
+                A(BookChatActions.AddSection, changes: [("title", "D"), ("chapters", "none")]),
                 A(BookChatActions.AddSection, changes: []),
             ], State());
 
-        Assert.Equal(["4", "3"], actions.Select(a => a.Payload.Changes["chapters"]));
-        Assert.Contains("(it was \"8\") — a part of the story that needs more chapters is split into several sections", dropped[0]);
+        Assert.Equal(["4", "3", "12"], actions.Select(a => a.Payload.Changes["chapters"]));
+        Assert.Contains("must be a whole number, at least 1 (it was \"none\")", dropped[0]);
         Assert.Contains("(\"changes\" was empty)", dropped[1]);
     }
 
@@ -209,7 +209,7 @@ public class BookChatSectionsTests
         Assert.True(BookChatActions.IsStep(action.Payload.Type));
         Assert.Equal("Break Section 3 down into 3 chapters", action.Label);
         Assert.Null(action.Target);
-        Assert.Contains("from 2 to", dropped[0]);
+        Assert.Contains("at least 2", dropped[0]);
         Assert.Contains("can no longer be broken down", dropped[1]);
     }
 

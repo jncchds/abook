@@ -391,7 +391,7 @@ public class ContentMcpTools : McpToolBase
     // ── Sections ──────────────────────────────────────────────────────────────
 
     [McpServerTool(Name = "list_sections", ReadOnly = true)]
-    [Description("List a book's sections in order: parts of the plan, each spanning one or more chapters (by default one). Each has the plan fields a chapter has (title, outline, POV, characters, plot threads, foreshadowing, payoff) but no prose, and the IDs of its chapters. A section with one chapter has that chapter's plan; with several, its plan is the overall one and each chapter has its own detailed plan. Plot threads' introduced/resolved numbers and characters' first appearance count sections.")]
+    [Description("List a book's sections in order: parts of the plan, each spanning one or more chapters (by default one). Each has the plan fields a chapter has (title, outline, POV, characters, plot threads, foreshadowing, payoff) but no prose, plannedChapters (how many chapters it is planned for — a section planned for more than it has is broken down before it is written), and the IDs of its chapters. A section with one chapter has that chapter's plan; with several, its plan is the overall one and each chapter has its own detailed plan. Plot threads' introduced/resolved numbers and characters' first appearance count sections.")]
     public async Task<string> ListSections(
         [Description("The book ID.")] int bookId,
         [Description("Include archived sections.")] bool includeArchived = false)
@@ -404,13 +404,13 @@ public class ContentMcpTools : McpToolBase
             s.Id, s.Number, s.Title, s.Outline, s.PovCharacter,
             CharactersInvolved = ABook.Agents.BookContentRender.Fields(s)["charactersInvolved"],
             PlotThreads = ABook.Agents.BookContentRender.Fields(s)["plotThreads"],
-            s.ForeshadowingNotes, s.PayoffNotes, s.IsArchived,
+            s.ForeshadowingNotes, s.PayoffNotes, s.PlannedChapters, s.IsArchived,
             Chapters = chapters.Where(c => c.SectionId == s.Id).Select(c => new { c.Id, c.Number, c.Title, c.IsArchived }),
         }), JsonOptions);
     }
 
     [McpServerTool(Name = "update_section")]
-    [Description("Update a section's plan. Provide only the fields to change. For a section with a single chapter this updates that chapter's outline (saved as a chapter version) and the section follows it.")]
+    [Description("Update a section's plan and/or how many chapters it is planned for. Provide only the fields to change. For a section with a single chapter this updates that chapter's outline (saved as a chapter version) and the section follows it.")]
     public async Task<string> UpdateSection(
         [Description("The book ID.")] int bookId,
         [Description("The section ID.")] int sectionId,
@@ -420,9 +420,11 @@ public class ContentMcpTools : McpToolBase
         [Description("Characters involved, comma-separated.")] string? charactersInvolved = null,
         [Description("Plot thread names, comma-separated.")] string? plotThreads = null,
         [Description("New foreshadowing notes.")] string? foreshadowingNotes = null,
-        [Description("New payoff notes.")] string? payoffNotes = null)
+        [Description("New payoff notes.")] string? payoffNotes = null,
+        [Description("How many chapters the section is planned for: 1 or more (at most 10 is recommended).")] int? plannedChapters = null)
     {
         await GetOwnedBookAsync(bookId, _repo);
+        if (plannedChapters is < 1) throw new McpException("plannedChapters must be at least 1.");
         var changes = new Dictionary<string, string>();
         if (title != null) changes["title"] = title;
         if (outline != null) changes["outline"] = outline;
@@ -431,6 +433,7 @@ public class ContentMcpTools : McpToolBase
         if (plotThreads != null) changes["plotThreads"] = plotThreads;
         if (foreshadowingNotes != null) changes["foreshadowingNotes"] = foreshadowingNotes;
         if (payoffNotes != null) changes["payoffNotes"] = payoffNotes;
+        if (plannedChapters != null) changes[ABook.Agents.BookContentRender.PlannedChaptersField] = plannedChapters.Value.ToString();
         try { return JsonSerializer.Serialize(new { (await _content.UpdateSectionPlanAsync(bookId, sectionId, changes, "mcp")).Note }, JsonOptions); }
         catch (InvalidOperationException ex) { throw new McpException(ex.Message); }
     }

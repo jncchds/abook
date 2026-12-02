@@ -140,6 +140,13 @@ public static class CardFields
         new("resolvedChapterNumber", "Resolved in section", FieldKind.Number),
     ];
 
+    /// <summary>
+    /// How many chapters the section is planned for (<see cref="ABook.Core.Models.Section.PlannedChapters"/>) — on a
+    /// chapter's card it is its section's. Saved through <see cref="BookContentService.UpdateSectionPlanAsync"/>.
+    /// </summary>
+    public static readonly CardField PlannedChapters =
+        new(BookContentRender.PlannedChaptersField, "Chapters planned for the section", FieldKind.Number, LabelKey: "sectionChapters");
+
     public static readonly IReadOnlyList<CardField> Chapter =
     [
         new("title", "Title", Required: true),
@@ -149,9 +156,10 @@ public static class CardFields
         new("plotThreads", "Plot threads (comma-separated)"),
         new("foreshadowingNotes", "Foreshadowing", FieldKind.LongText),
         new("payoffNotes", "Payoffs", FieldKind.LongText),
+        PlannedChapters,
     ];
 
-    /// <summary>A section's plan: the same fields as a chapter's.</summary>
+    /// <summary>A section's plan: the same fields as a chapter's, with its planned chapter count.</summary>
     public static readonly IReadOnlyList<CardField> Section = Chapter;
 
     public static IReadOnlyList<CardField> For(string kind) => kind switch
@@ -165,6 +173,14 @@ public static class CardFields
         "chapter" => Chapter,
         _ => [],
     };
+
+    /// <summary>A chapter card's fields: the chapter's plan and its section's planned chapter count.</summary>
+    public static Dictionary<string, string> Of(Chapter c, Section? section)
+    {
+        var fields = BookContentRender.Fields(c);
+        fields[PlannedChapters.Key] = section?.PlannedChapters.ToString() ?? "";
+        return fields;
+    }
 
     public static Dictionary<string, string> Of(Book b) => new()
     {

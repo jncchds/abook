@@ -164,6 +164,12 @@ export interface Section {
   plotThreadsJson: string
   foreshadowingNotes: string
   payoffNotes: string
+  /**
+   * How many chapters the section is planned for (1 by default). A section planned for more chapters than it has is
+   * broken down before it is written. Any number from 1 up; more than RECOMMENDED_MAX_SECTION_CHAPTERS is not
+   * recommended.
+   */
+  plannedChapters: number
   /** True when none of its chapters is active. */
   isArchived: boolean
   createdAt: string
@@ -432,11 +438,16 @@ export const moveChapterToSection = (bookId: number, chapterId: number, sectionI
 // Sections
 export const getSections = (bookId: number) =>
   api.get<Section[]>(`/books/${bookId}/sections`, { params: { includeArchived: true } })
-/** Lists are comma-separated names. A section with one chapter saves that chapter's outline. */
-export const updateSection = (bookId: number, sectionId: number, data: {
+/** The most chapters a section is recommended to have; more is allowed. */
+export const RECOMMENDED_MAX_SECTION_CHAPTERS = 10
+/**
+ * Lists are comma-separated names. A section with one chapter saves that chapter's outline. Fields left out keep their
+ * values; `plannedChapters` alone changes only how many chapters the section is planned for.
+ */
+export const updateSection = (bookId: number, sectionId: number, data: Partial<{
   title: string; outline: string; povCharacter: string; charactersInvolved: string; plotThreads: string
-  foreshadowingNotes: string; payoffNotes: string
-}) => api.put<StructureResult>(`/books/${bookId}/sections/${sectionId}`, data)
+  foreshadowingNotes: string; payoffNotes: string; plannedChapters: number
+}>) => api.put<StructureResult>(`/books/${bookId}/sections/${sectionId}`, data)
 /** Moves a section with its chapters after `afterSectionId` (null = to the start). */
 export const moveSection = (bookId: number, sectionId: number, afterSectionId: number | null) =>
   api.post<StructureResult>(`/books/${bookId}/sections/${sectionId}/move`, { afterSectionId, atStart: afterSectionId === null })
@@ -537,7 +548,7 @@ export const clearPlanningPhase = (bookId: number, phase: string) =>
  */
 export const startWriting = (bookId: number, chapterId: number) =>
   api.post(`/books/${bookId}/agent/write/${chapterId}`)
-/** Divides a section into chapters (a run); `chapters` omitted = the planner decides (2-4). */
+/** Divides a section into chapters (a run); `chapters` omitted = the section's planned count when above 1, else the planner decides (2-4). */
 export const breakDownSection = (bookId: number, sectionId: number, chapters?: number) =>
   api.post(`/books/${bookId}/agent/breakdown/${sectionId}`, null, { params: chapters ? { chapters } : {} })
 /** 🖋 Edit prose of a written chapter — the Editor (Autonomous) or a revision in the book chat (Interactive). */

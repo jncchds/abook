@@ -28,6 +28,12 @@ public class Section
     /// for more than one chapter is broken down into chapters before it is written.
     /// </summary>
     public int PlannedChapters { get; set; } = 1;
+
+    /// <summary>
+    /// The most chapters a section is recommended to be planned for or broken down into. Not a limit: any number from 1
+    /// up is accepted; the planner and the author are only advised to stay within it.
+    /// </summary>
+    public const int RecommendedMaxChapters = 10;
     /// <summary>True when none of its chapters is active — kept by the repository, never set on its own.</summary>
     public bool IsArchived { get; set; }
     public DateTime CreatedAt { get; set; }

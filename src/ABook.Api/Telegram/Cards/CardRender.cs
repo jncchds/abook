@@ -418,7 +418,11 @@ public sealed partial class TelegramCardService
             default:
             {
                 chapter = s.ItemId is int id ? await repo.GetChapterAsync(bookId, id) : null;
-                if (chapter is not null) { saved = BookContentRender.Fields(chapter); archived = chapter.IsArchived; }
+                if (chapter is not null)
+                {
+                    saved = CardFields.Of(chapter, chapter.SectionId is int csid ? await repo.GetSectionAsync(bookId, csid) : null);
+                    archived = chapter.IsArchived;
+                }
                 var target = chapter is null && s.SectionId is int sid ? await repo.GetSectionAsync(bookId, sid) : null;
                 var near = chapter is null && s.InsertNearChapterId is int nid ? await repo.GetChapterAsync(bookId, nid) : null;
                 heading = chapter is null
@@ -526,7 +530,7 @@ public sealed partial class TelegramCardService
         var archived = section.IsArchived;
         var chapters = (await repo.GetChaptersAsync(bookId, includeArchived: true)).Where(c => c.SectionId == section.Id).ToList();
         var active = chapters.Where(c => !c.IsArchived).ToList();
-        var saved = BookContentRender.Fields(section);
+        var saved = BookContentRender.PlanFields(section);
         var heading = $"<h3>{Texts.T("cards.r.sectionHeading", new { n = section.Number, title = H(section.Title) })}</h3>" +
                       (archived ? $"<p>{Texts.T("cards.r.archivedNote")}</p>" : "") +
                       (active.Count == 1 ? $"<p><i>{Texts.T("cards.r.oneChapter")}</i></p>"

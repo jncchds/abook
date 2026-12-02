@@ -694,7 +694,7 @@ public class GermanPrompts : PromptTemplates
                                       "Wird nach dem letzten Kapitel in einem eigenen Teil angefügt; mit \"section\" = N am Ende von " +
                                       "Teil N; mit \"chapter\" = N stattdessen nach Kapitel N eingefügt (0 = an den Anfang).",
         BookChatActions.AddSection => "\"changes\" mit denselben Feldern wie add_chapter (der Plan des Teils) plus chapters (wie viele Kapitel " +
-                                      $"er brauchen wird, 1-{BookChatActions.MaxSectionChapters}; 1, falls weggelassen). Fügt einen Teil mit einem Kapitel an, das seinen Plan enthält, " +
+                                      $"er brauchen wird, 1 oder mehr, möglichst höchstens {BookChatActions.RecommendedSectionChapters}; 1, falls weggelassen). Fügt einen Teil mit einem Kapitel an, das seinen Plan enthält, " +
                                       "nach dem letzten; mit \"section\" = N stattdessen nach Teil N eingefügt (0 = an den Anfang).",
         BookChatActions.UpdateSectionPlan => "\"section\"; \"changes\" mit denselben Feldern wie add_section. Bei einem Teil mit einem Kapitel ist sein " +
                                              "Plan das Exposé dieses Kapitels; bei einem Teil mit mehreren ist es der Plan des ganzen Teils.",

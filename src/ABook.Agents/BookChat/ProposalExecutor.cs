@@ -852,11 +852,11 @@ public class ProposalExecutor(
     {
         var section = await repo.GetSectionAsync(bookId, sectionId) ?? throw new InvalidOperationException(Texts.T("chat.sectionGone"));
         if (section.IsArchived) throw new InvalidOperationException($"Section {section.Number} is archived.");
-        var count = chapterCount ?? (section.PlannedChapters > 1 ? Math.Min(section.PlannedChapters, BookChatActions.MaxSectionChapters) : null);
+        var count = chapterCount ?? (section.PlannedChapters > 1 ? section.PlannedChapters : null);
 
         state.UpdateRunRole(bookId, AgentRole.ChaptersAgent, null);
         var plan = await planner.PlanBreakdownAsync(bookId, sectionId, count, ct);
-        var parts = plan.Parts.Take(BookChatActions.MaxSectionChapters).ToList();
+        var parts = plan.Parts;
         var current = plan.Current;
         var n = plan.Section.Number;
         var name = Texts.T("chat.sectionQuoted", new { n, title = plan.Section.Title });

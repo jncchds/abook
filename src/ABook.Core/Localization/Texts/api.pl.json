@@ -12,7 +12,7 @@
     "notWrittenFirst": "Rozdział {n} nie jest jeszcze napisany — najpierw go napisz.",
     "notCheckable": "Rozdział {n} nie jest jeszcze napisany ({status}) — sprawdzać można tylko napisane rozdziały.",
     "sectionNothingWritten": "Część {n} nie ma napisanych rozdziałów do sprawdzenia.",
-    "chaptersRange": "Liczba rozdziałów musi wynosić od 1 do 10.",
+    "chaptersRange": "Liczba rozdziałów musi wynosić co najmniej 1.",
     "sectionHasWritten": "Część {n} ma już napisane rozdziały — podziel zamiast tego rozdział albo najpierw wyczyść ich tekst.",
     "rewindBusy": "Książka jest zajęta. Zatrzymaj agenta albo poczekaj, aż skończy, a potem cofnij.",
     "rewindStale": "Książka zmieniła się od podglądu. Obejrzyj cofanie ponownie.",

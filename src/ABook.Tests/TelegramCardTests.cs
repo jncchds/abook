@@ -26,6 +26,20 @@ public class TelegramCardFieldTests
     }
 
     [Fact]
+    public void ChapterAndSectionCards_ShowTheSectionsPlannedChapterCount_AnyNumber()
+    {
+        Assert.Contains(CardFields.PlannedChapters, CardFields.Chapter);
+        Assert.Contains(CardFields.PlannedChapters, CardFields.Section);
+        Assert.Equal("Chapters planned for the section", CardFields.PlannedChapters.Label);
+
+        var fields = CardFields.Of(new Chapter { Title = "Fog" }, new Section { PlannedChapters = 14 });
+        Assert.Equal(("Fog", "14"), (fields["title"], fields["chapters"]));
+        Assert.Equal("", CardFields.Of(new Chapter(), null)["chapters"]);
+        // Past the recommended 10 is fine.
+        Assert.Equal(("25", (string?)null), CardFields.Validate(CardFields.PlannedChapters, "25"));
+    }
+
+    [Fact]
     public void State_RoundTrips_AndGoToClearsTheDraft()
     {
         var s = new CardState { Kind = "char", ItemId = 4, Awaiting = "arc", Draft = { ["arc"] = "falls" }, Note = "x" };

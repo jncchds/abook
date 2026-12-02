@@ -11,6 +11,7 @@ import ActionMenu from '../../components/ActionMenu'
 import ChapterActions from '../../components/ChapterActions'
 import type { AddKind } from '../../components/ChapterActions'
 import { WriteSectionButton } from '../../components/WriteButtons'
+import PlannedChaptersField from '../../components/PlannedChaptersField'
 import { useChapterStructure } from '../../hooks/useChapterStructure'
 import type { ChapterGroup } from '../../hooks/useChapterStructure'
 import { Rich, enumLabel, formatNumber, useT } from '../../i18n'
@@ -149,6 +150,7 @@ export default function Chapters() {
             </h3>
             <div className="blc-meta">
               {statusBadge(c.status)}
+              {single && group.section && !c.isArchived && <PlannedChaptersField section={group.section} change={change} busy={busy} />}
               {c.povCharacter && <span className="blc-genre">{t('chapters.pov')}: {c.povCharacter}</span>}
               {!!c.content?.trim() && <span className="blc-lang">{t('chapters.words', { count: c.content.trim().split(/\s+/).length, words: formatNumber(c.content.trim().split(/\s+/).length) })}</span>}
             </div>
@@ -192,6 +194,7 @@ export default function Chapters() {
               <span className="section-badge">§{s.number}</span>{s.title || t('chapters.untitledSection')}
               {s.isArchived && <span className="history-source-badge" style={{ marginLeft: '0.4rem' }}>{t('archive.badge')}</span>}
             </h3>
+            <div className="blc-meta"><PlannedChaptersField section={s} change={change} busy={busy} /></div>
             {!editing && s.outline && <p className="blc-premise clamp-3">{s.outline}</p>}
           </div>
           {!editing && (

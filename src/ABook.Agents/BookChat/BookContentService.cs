@@ -593,7 +593,7 @@ public class BookContentService : AgentBase
         if (BookContentRender.Number(changes.GetValueOrDefault(BookContentRender.PlannedChaptersField)) is int planned)
         {
             var fresh = (await Repo.GetSectionAsync(bookId, sectionId))!;
-            fresh.PlannedChapters = planned;
+            fresh.PlannedChapters = Math.Max(1, planned);
             await Repo.UpdateSectionAsync(fresh);
             if (active.Count > 0) await Notifier.NotifyChapterUpdatedAsync(bookId, active[0].Id);
         }

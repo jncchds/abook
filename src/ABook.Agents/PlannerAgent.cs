@@ -142,6 +142,8 @@ public class PlannerAgent : AgentBase
     /// <summary>
     /// The LLM call of <see cref="BreakDownSectionAsync"/> without saving anything: the planned chapters (title, outline,
     /// POV, characters, threads, notes) the section would be divided into. The book chat posts them as proposals.
+    /// <paramref name="chapterCount"/> null = the section's <see cref="Section.PlannedChapters"/> when above 1, else as
+    /// many as its events need (2-4).
     /// </summary>
     public virtual async Task<BreakdownPlan> PlanBreakdownAsync(int bookId, int sectionId, int? chapterCount, CancellationToken ct)
     {
@@ -153,6 +155,8 @@ public class PlannerAgent : AgentBase
         if (current.Any(c => !string.IsNullOrWhiteSpace(c.Content)))
             throw new InvalidOperationException(
                 Texts.T("agents.sectionWritten", new { n = section.Number }));
+        // No count given: the section's planned count (the author may have set it), else the planner decides.
+        chapterCount ??= section.PlannedChapters > 1 ? section.PlannedChapters : null;
 
         await ReportRunningAsync(bookId, AgentRole.ChaptersAgent, null, ct);
         await Notifier.NotifyWorkflowProgressAsync(bookId, Texts.T("agents.breakingDown", new { n = section.Number, title = section.Title }), false, ct);
@@ -311,7 +315,7 @@ public class PlannerAgent : AgentBase
                     ForeshadowingNotes = Get("foreshadowingNotes"),
                     PayoffNotes = Get("payoffNotes"),
                     Status = ChapterStatus.Outlined
-                }, Math.Clamp(LenientJson.Int(el, "chapters") ?? 1, 1, 6)));
+                }, Math.Max(LenientJson.Int(el, "chapters") ?? 1, 1)));
             }
             catch (Exception ex)
             {

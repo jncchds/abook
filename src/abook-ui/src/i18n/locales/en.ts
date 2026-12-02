@@ -126,6 +126,10 @@ const en = {
     archiveSection: 'Archive section',
     archiveSectionHint: 'Archive the section with its chapters',
     archiveSectionConfirm: 'Archive section {n} with its chapters? They keep their place and come back with it.',
+    plannedChapters: 'Chapters planned',
+    plannedChaptersHint: 'How many chapters the section is planned for. A section planned for more chapters than it has is broken down into them before it is written (and Break down uses this number).',
+    plannedChaptersMany: 'more than {max} chapters in one section is more than recommended',
+    plannedFor: plural({ one: 'planned for {count} chapter', other: 'planned for {count} chapters' }),
     overallOutline: 'Overall outline',
     povCharacter: 'POV character',
     charactersList: 'Characters (comma-separated)',
@@ -844,8 +848,10 @@ const en = {
     changePassword: 'Change password',
   },
   breakDown: {
-    prompt: 'Break Section {n} "{title}" into how many chapters?\nLeave empty to let the planner decide (2–4).',
-    invalid: 'Enter a whole number from 1 to 10.',
+    prompt: 'Break Section {n} "{title}" into how many chapters? (Up to {max} is recommended.)',
+    promptEmpty: 'Leave empty to let the planner decide (2–4).',
+    invalid: 'Enter a whole number, 1 or more.',
+    many: 'More than {max} chapters in one section is more than recommended. Break it into {count} chapters anyway?',
   },
   language: {
     label: 'Language',

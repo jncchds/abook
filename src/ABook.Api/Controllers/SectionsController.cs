@@ -1,5 +1,6 @@
 using ABook.Agents;
 using ABook.Core.Interfaces;
+using ABook.Core.Localization;
 using ABook.Core.Models;
 using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
@@ -20,21 +21,27 @@ public class SectionsController(IBookRepository repo, BookContentService content
         Ok(await repo.GetSectionsAsync(bookId, includeArchived));
 
     /// <summary>
-    /// Sets the section's plan. A section with a single chapter has that chapter's plan: the chapter's outline is saved
-    /// (as a chapter version) and the section follows it.
+    /// Sets the section's plan and/or how many chapters it is planned for. A section with a single chapter has that
+    /// chapter's plan: the chapter's outline is saved (as a chapter version) and the section follows it. Fields left
+    /// out (null) keep their values; with only <see cref="UpdateSectionRequest.PlannedChapters"/> given, the plan is kept.
     /// </summary>
     [HttpPut("{sectionId:int}")]
-    public Task<IActionResult> Update(int bookId, int sectionId, [FromBody] UpdateSectionRequest req) =>
-        Run(bookId, sectionId, busyCheck: false, () => content.UpdateSectionPlanAsync(bookId, sectionId, new Dictionary<string, string>
-        {
-            ["title"] = req.Title ?? "",
-            ["outline"] = req.Outline ?? "",
-            ["povCharacter"] = req.PovCharacter ?? "",
-            ["charactersInvolved"] = req.CharactersInvolved ?? "",
-            ["plotThreads"] = req.PlotThreads ?? "",
-            ["foreshadowingNotes"] = req.ForeshadowingNotes ?? "",
-            ["payoffNotes"] = req.PayoffNotes ?? "",
-        }, EditSources.User));
+    public Task<IActionResult> Update(int bookId, int sectionId, [FromBody] UpdateSectionRequest req)
+    {
+        if (req.PlannedChapters is < 1)
+            return Task.FromResult<IActionResult>(BadRequest(new { message = Texts.T("api.chaptersRange") }));
+        var changes = new Dictionary<string, string>();
+        void Set(string key, string? value) { if (value is not null) changes[key] = value; }
+        Set("title", req.Title);
+        Set("outline", req.Outline);
+        Set("povCharacter", req.PovCharacter);
+        Set("charactersInvolved", req.CharactersInvolved);
+        Set("plotThreads", req.PlotThreads);
+        Set("foreshadowingNotes", req.ForeshadowingNotes);
+        Set("payoffNotes", req.PayoffNotes);
+        Set(BookContentRender.PlannedChaptersField, req.PlannedChapters?.ToString());
+        return Run(bookId, sectionId, busyCheck: false, () => content.UpdateSectionPlanAsync(bookId, sectionId, changes, EditSources.User));
+    }
 
     [HttpPost("{sectionId:int}/move")]
     public Task<IActionResult> Move(int bookId, int sectionId, [FromBody] MoveSectionRequest req) =>
@@ -72,6 +79,11 @@ public class SectionsController(IBookRepository repo, BookContentService content
 
 /// <param name="CharactersInvolved">Comma-separated names.</param>
 /// <param name="PlotThreads">Comma-separated plot thread names.</param>
-public record UpdateSectionRequest(string? Title, string? Outline, string? PovCharacter, string? CharactersInvolved,
-    string? PlotThreads, string? ForeshadowingNotes, string? PayoffNotes);
+/// <param name="PlannedChapters">
+/// How many chapters the section is planned for: 1 up (more than <see cref="Section.RecommendedMaxChapters"/> is allowed,
+/// only not recommended). Null keeps it.
+/// </param>
+public record UpdateSectionRequest(string? Title = null, string? Outline = null, string? PovCharacter = null,
+    string? CharactersInvolved = null, string? PlotThreads = null, string? ForeshadowingNotes = null,
+    string? PayoffNotes = null, int? PlannedChapters = null);
 public record MoveSectionRequest(int? AfterSectionId, bool AtStart = false);

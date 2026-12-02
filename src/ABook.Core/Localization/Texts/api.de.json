@@ -12,7 +12,7 @@
     "notWrittenFirst": "Kapitel {n} ist noch nicht geschrieben — schreibe es zuerst.",
     "notCheckable": "Kapitel {n} ist noch nicht geschrieben ({status}) — prüfen lassen sich nur geschriebene Kapitel.",
     "sectionNothingWritten": "Teil {n} hat keine geschriebenen Kapitel zum Prüfen.",
-    "chaptersRange": "Die Zahl der Kapitel muss zwischen 1 und 10 liegen.",
+    "chaptersRange": "Die Zahl der Kapitel muss mindestens 1 sein.",
     "sectionHasWritten": "Teil {n} hat bereits geschriebene Kapitel — teile stattdessen ein Kapitel oder leere zuerst ihren Text.",
     "rewindBusy": "Das Buch ist beschäftigt. Halte den laufenden Agenten an oder warte, bis er fertig ist, und spule dann zurück.",
     "rewindStale": "Das Buch hat sich seit der Vorschau geändert. Sieh dir das Zurückspulen erneut an.",

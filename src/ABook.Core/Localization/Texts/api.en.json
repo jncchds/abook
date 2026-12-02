@@ -12,7 +12,7 @@
     "notWrittenFirst": "Chapter {n} is not written yet — write it first.",
     "notCheckable": "Chapter {n} is not written yet ({status}) — only written chapters can be checked.",
     "sectionNothingWritten": "Section {n} has no written chapters to check.",
-    "chaptersRange": "The number of chapters must be 1-10.",
+    "chaptersRange": "The number of chapters must be at least 1.",
     "sectionHasWritten": "Section {n} already has written chapters — split a chapter instead, or clear their text first.",
     "rewindBusy": "The book is busy. Stop the running agent or wait for it to finish, then rewind.",
     "rewindStale": "The book changed since the preview. Preview the rewind again.",

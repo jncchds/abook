@@ -104,7 +104,7 @@ public class ChapterRunServiceTests
         repo.Chapters.Add(Chapter(1, "Prose.", ChapterStatus.Done));
         Assert.Contains("already has written chapters", (await runs.BreakDownSectionAsync(1, 10)).Message);
         repo.Chapters[0].Content = "";
-        Assert.Contains("1-10", (await runs.BreakDownSectionAsync(1, 10, 11)).Message);
+        Assert.Contains("at least 1", (await runs.BreakDownSectionAsync(1, 10, 0)).Message);
         Assert.Null(state.GetStatus(1));
     }
 

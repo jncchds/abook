@@ -140,8 +140,11 @@ public static partial class BookChatActions
     /// </summary>
     public static bool HasUndo(string type) => !IsStep(type) && type != WriteSection;
 
-    /// <summary>Most chapters a section is planned for or broken down into from the chat.</summary>
-    public const int MaxSectionChapters = 6;
+    /// <summary>
+    /// The most chapters a section is recommended to be planned for or broken down into (the prompts say so); any
+    /// number from 1 up is accepted.
+    /// </summary>
+    public const int RecommendedSectionChapters = Section.RecommendedMaxChapters;
 
     /// <summary>The most actions one reply may propose; the rest are dropped.</summary>
     public const int MaxActions = 6;
@@ -570,7 +573,7 @@ public static partial class BookChatActions
                                 return Texts.T("actions.sectionNoBreakdown", new { n = number });
                             if (PlannedError(changes, 2) is { } countError) return countError;
                             if (!changes.ContainsKey(BookContentRender.PlannedChaptersField) && section.PlannedChapters > 1)
-                                changes[BookContentRender.PlannedChaptersField] = Math.Min(section.PlannedChapters, MaxSectionChapters).ToString();
+                                changes[BookContentRender.PlannedChaptersField] = section.PlannedChapters.ToString();
                             actions.Add(Make(SectionPayload(changes), BreakDownLabel(number, changes), null));
                             return null;
                     }
@@ -732,8 +735,9 @@ public static partial class BookChatActions
 
     /// <summary>
     /// Checks the "chapters" field (how many chapters a section is planned for), when given: a number from
-    /// <paramref name="min"/> to <see cref="MaxSectionChapters"/>, rewritten as plain digits. Accepts the number in
-    /// words around it ("4 chapters") and a range ("3-4", taken as its top). Null when it is fine.
+    /// <paramref name="min"/> up (no upper limit: <see cref="RecommendedSectionChapters"/> is only advised), rewritten
+    /// as plain digits. Accepts the number in words around it ("4 chapters") and a range ("3-4", taken as its top).
+    /// Null when it is fine.
     /// </summary>
     private static string? PlannedError(Dictionary<string, string> changes, int min)
     {
@@ -741,13 +745,12 @@ public static partial class BookChatActions
         var numbers = System.Text.RegularExpressions.Regex.Matches(value, @"\d+")
             .Select(m => int.TryParse(m.Value, out var x) ? x : 0).ToList();
         var n = numbers.Count is 1 or 2 ? numbers.Max() : 0;
-        if (n >= min && n <= MaxSectionChapters)
+        if (n >= min)
         {
             changes[BookContentRender.PlannedChaptersField] = n.ToString();
             return null;
         }
-        return Texts.T("actions.chaptersRange", new { min, max = MaxSectionChapters, value = Clip(value, 30) }) +
-               (n > MaxSectionChapters ? Texts.T("actions.chaptersSplit") : ".");
+        return Texts.T("actions.chaptersRange", new { min, value = Clip(value, 30) });
     }
 
     private static string Clip(string s, int max) => s.Length <= max ? s.Trim() : s[..max].Trim() + "…";

@@ -127,6 +127,10 @@ const pl: Messages = {
     archiveSection: 'Archiwizuj część',
     archiveSectionHint: 'Zarchiwizuj część wraz z jej rozdziałami',
     archiveSectionConfirm: 'Zarchiwizować część {n} wraz z rozdziałami? Zachowają swoje miejsce i wrócą razem z nią.',
+    plannedChapters: 'Zaplanowane rozdziały',
+    plannedChaptersHint: 'Na ile rozdziałów zaplanowano część. Część zaplanowana na więcej rozdziałów, niż ma, przed pisaniem jest na nie dzielona (a Podziel bierze tę liczbę).',
+    plannedChaptersMany: 'ponad {max} rozdziałów w jednej części to więcej niż zalecane',
+    plannedFor: { one: 'zaplanowano {count} rozdział', few: 'zaplanowano {count} rozdziały', many: 'zaplanowano {count} rozdziałów', other: 'zaplanowano {count} rozdziału' },
     overallOutline: 'Ogólny plan',
     povCharacter: 'Postać punktu widzenia',
     charactersList: 'Postacie (oddzielone przecinkami)',
@@ -859,8 +863,10 @@ const pl: Messages = {
     changePassword: 'Zmień hasło',
   },
   breakDown: {
-    prompt: 'Na ile rozdziałów podzielić część {n} „{title}”?\nZostaw puste, aby zdecydował planista (2–4).',
-    invalid: 'Wpisz liczbę całkowitą od 1 do 10.',
+    prompt: 'Na ile rozdziałów podzielić część {n} „{title}”? (Zalecane najwyżej {max}.)',
+    promptEmpty: 'Zostaw puste, aby zdecydował planista (2–4).',
+    invalid: 'Wpisz liczbę całkowitą od 1.',
+    many: 'Ponad {max} rozdziałów w jednej części to więcej niż zalecane. Mimo to podzielić na {count} rozdziałów?',
   },
   language: {
     label: 'Język',

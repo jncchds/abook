@@ -1222,7 +1222,7 @@ public class PromptTemplates
                                       "Added after the last chapter, in a section of its own; with \"section\" = N it is added at the end of " +
                                       "Section N; with \"chapter\" = N it is inserted after Chapter N instead (0 = at the start).",
         BookChatActions.AddSection => "\"changes\" with the same fields as add_chapter (the section's plan) plus chapters (how many chapters " +
-                                      $"it will need, 1-{BookChatActions.MaxSectionChapters}; 1 if left out). Adds a section with one chapter holding its plan, " +
+                                      $"it will need, 1 or more, ideally at most {BookChatActions.RecommendedSectionChapters}; 1 if left out). Adds a section with one chapter holding its plan, " +
                                       "after the last one; with \"section\" = N it is inserted after Section N instead (0 = at the start).",
         BookChatActions.UpdateSectionPlan => "\"section\"; \"changes\" with the same fields as add_section. For a section of one chapter, its " +
                                              "plan is that chapter's outline; for a section of several, it is the plan of the whole section.",

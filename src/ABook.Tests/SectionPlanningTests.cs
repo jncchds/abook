@@ -6,7 +6,7 @@ namespace ABook.Tests;
 public class SectionPlanningTests
 {
     [Fact]
-    public void SectionOutlines_ReadThePlannedChapterCount_DefaultOne_Clamped()
+    public void SectionOutlines_ReadThePlannedChapterCount_DefaultOne_NoUpperLimit()
     {
         var sections = PlannerAgent.ParseSectionOutlines(3, """
             [{"number":1,"title":"A","outline":"a","chapters":2},
@@ -15,7 +15,7 @@ public class SectionPlanningTests
              {"number":4,"title":"D","outline":"d","chapters":"3"}]
             """);
 
-        Assert.Equal([2, 1, 6, 3], sections.Select(s => s.PlannedChapters));
+        Assert.Equal([2, 1, 40, 3], sections.Select(s => s.PlannedChapters));
         Assert.Equal([1, 2, 3, 4], sections.Select(s => s.Number));
         Assert.All(sections, s => Assert.Equal(3, s.BookId));
         Assert.Equal("a", sections[0].Outline);

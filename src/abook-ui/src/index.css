@@ -486,6 +486,11 @@ html:has(.app-layout), html:has(.app-layout) body { height: 100%; min-height: 0;
 .section-group { border: 1px solid var(--border); border-radius: 8px; padding: 0.5rem 0.75rem 0.75rem; margin-bottom: 0.75rem; }
 .section-group-header { display: flex; justify-content: space-between; align-items: flex-start; gap: 0.5rem; flex-wrap: wrap; margin-bottom: 0.5rem; }
 .section-group-header h3 { margin: 0; font-size: 1rem; }
+.planned-chapters { display: inline-flex; align-items: center; flex-wrap: wrap; gap: 0.4rem; font-size: 0.8rem; color: var(--text-muted); }
+.planned-chapters label { display: inline-flex; align-items: center; gap: 0.35rem; margin: 0; font-size: inherit; }
+.planned-chapters input { width: 4.2rem; padding: 1px 4px; font-size: 0.8rem; margin: 0; }
+.planned-chapters input[aria-invalid="true"] { border-color: var(--danger, #c0392b); }
+.planned-chapters-warning { color: var(--warning, #b7791f); }
 .section-badge { font-size: 0.72rem; color: var(--text-muted); border: 1px solid var(--border); border-radius: 4px; padding: 0 5px; margin-right: 0.35rem; white-space: nowrap; }
 .chapter-prev-next button { font-size: 0.85rem; max-width: 45%; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 

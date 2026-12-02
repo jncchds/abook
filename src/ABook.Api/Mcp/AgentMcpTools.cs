@@ -119,7 +119,7 @@ public class AgentMcpTools : McpToolBase
     public async Task<string> BreakDownSection(
         [Description("The book ID.")] int bookId,
         [Description("The section ID.")] int sectionId,
-        [Description("How many chapters to make (optional; default: the planner decides, 2-4).")] int? chapters = null)
+        [Description("How many chapters to make: 1 or more, at most 10 recommended (optional; default: the section's planned count when it is above 1, else the planner decides, 2-4).")] int? chapters = null)
     {
         await GetOwnedBookAsync(bookId, _repo);
         ThrowUnlessStarted(await _runs.BreakDownSectionAsync(bookId, sectionId, chapters));

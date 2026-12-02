@@ -82,8 +82,7 @@
     "onOff": "„text” musi być „on” albo „off”.",
     "partRequestsOn": "Pozwól czatowi czytać potrzebne części książki przed odpowiedzią",
     "partRequestsOff": "Nie pozwalaj czatowi prosić o części książki",
-    "chaptersRange": "„chapters” musi być liczbą od {min} do {max} (było „{value}”)",
-    "chaptersSplit": " — fragment historii, który potrzebuje więcej rozdziałów, dzieli się na kilka części.",
+    "chaptersRange": "„chapters” musi być liczbą całkowitą, co najmniej {min} (było „{value}”).",
     "breakDownInto": "Podziel część {n} na rozdziały ({count})",
     "breakDown": "Podziel część {n} na rozdziały"
   }

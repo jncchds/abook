@@ -123,6 +123,10 @@ const de: Messages = {
     archiveSection: 'Teil archivieren',
     archiveSectionHint: 'Den Teil mit seinen Kapiteln archivieren',
     archiveSectionConfirm: 'Teil {n} mit seinen Kapiteln archivieren? Sie behalten ihren Platz und kommen mit ihm zurück.',
+    plannedChapters: 'Geplante Kapitel',
+    plannedChaptersHint: 'Für wie viele Kapitel der Teil geplant ist. Ein Teil, der für mehr Kapitel geplant ist, als er hat, wird vor dem Schreiben in sie aufgeteilt (und Aufteilen nimmt diese Zahl).',
+    plannedChaptersMany: 'mehr als {max} Kapitel in einem Teil sind mehr als empfohlen',
+    plannedFor: { one: 'für {count} Kapitel geplant', other: 'für {count} Kapitel geplant' },
     overallOutline: 'Gesamtplan',
     povCharacter: 'Perspektivfigur',
     charactersList: 'Figuren (kommagetrennt)',
@@ -841,8 +845,10 @@ const de: Messages = {
     changePassword: 'Passwort ändern',
   },
   breakDown: {
-    prompt: 'In wie viele Kapitel soll Teil {n} „{title}“ aufgeteilt werden?\nLeer lassen, damit der Planer entscheidet (2–4).',
-    invalid: 'Gib eine ganze Zahl von 1 bis 10 ein.',
+    prompt: 'In wie viele Kapitel soll Teil {n} „{title}“ aufgeteilt werden? (Empfohlen: höchstens {max}.)',
+    promptEmpty: 'Leer lassen, damit der Planer entscheidet (2–4).',
+    invalid: 'Gib eine ganze Zahl ab 1 ein.',
+    many: 'Mehr als {max} Kapitel in einem Teil sind mehr als empfohlen. Trotzdem in {count} Kapitel aufteilen?',
   },
   language: {
     label: 'Sprache',

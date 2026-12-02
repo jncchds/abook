@@ -73,7 +73,7 @@ public class ChapterRunService(IServiceScopeFactory scopeFactory, AgentRunnerSer
     public Task<BookChatOutcome> BreakDownSectionAsync(int bookId, int sectionId, int? chapters = null) =>
         SectionAsync(bookId, sectionId, (book, section, own) =>
         {
-            if (chapters is < 1 or > 10) return Refused(Texts.T("api.chaptersRange"));
+            if (chapters is < 1) return Refused(Texts.T("api.chaptersRange"));
             if (own.Any(c => c.Content.Trim().Length > 0))
                 return Refused(Texts.T("api.sectionHasWritten", new { n = section.Number }));
             return book.Mode == BookMode.Interactive

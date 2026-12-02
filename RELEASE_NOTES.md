@@ -2,6 +2,7 @@
 
 ## v0.7.3 — 2026-12-02
 
+- feat(sections): **a section can be split into any number of chapters** — the old limits (6 in the book chat and planning, 10 for ⋔ Break down) are gone; up to 10 is recommended, and the planner, the book chat and the web UI say so (the UI and Telegram warn above it). **Each section's planned chapter count is now shown and editable in place**: on the Chapters page (section header, and the card of a one-chapter section), on a one-chapter section's chapter page, in Telegram's chapter and section cards ("Chapters planned for the section"), and through MCP `update_section` / `list_sections`. ⋔ Break down uses the planned count by default
 - fix(telegram): **posts no longer mention the person who wrote them** — when a book-chat message, a rewind notice or an "already answered by" reply names a Telegram user, the "@username" is shown as plain text instead of a mention that pings them
 
 ## v0.7.2 — 2026-11-30

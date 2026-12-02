@@ -406,7 +406,8 @@ public sealed partial class TelegramCardService(
                 "thread" => await SaveThreadAsync(ctx),
                 "chapter" => await SaveChapterAsync(ctx),
                 "section" when s.ItemId is int sectionId =>
-                    (await content.UpdateSectionPlanAsync(ctx.Book!.Id, sectionId, s.Draft, AgentCreatedBy.Telegram)).Note,
+                    (await content.UpdateSectionPlanAsync(ctx.Book!.Id, sectionId, s.Draft, AgentCreatedBy.Telegram)).Note
+                    + ManyChaptersNote(BookContentRender.Number(s.Draft.GetValueOrDefault(CardFields.PlannedChapters.Key))),
                 _ => null,
             };
             s.Draft.Clear();
@@ -497,21 +498,46 @@ public sealed partial class TelegramCardService(
         return change.Note;
     }
 
+    /// <summary>
+    /// Saves a chapter card: the chapter's plan, then — when its "chapters" field was edited — how many chapters its
+    /// section is planned for.
+    /// </summary>
     private async Task<string> SaveChapterAsync(Ctx ctx)
     {
+        var bookId = ctx.Book!.Id;
+        var plan = ctx.State.Draft.Where(kv => kv.Key != CardFields.PlannedChapters.Key).ToDictionary();
+        var planned = BookContentRender.Number(ctx.State.Draft.GetValueOrDefault(CardFields.PlannedChapters.Key));
+        string note;
         if (ctx.State.ItemId is int id)
-            return (await content.UpdateChapterOutlineAsync(ctx.Book!.Id, id, ctx.State.Draft, AgentCreatedBy.Telegram)).Note;
-        // A new chapter goes next to the chapter it was inserted from, at the end of the section it was added from, or at
-        // the end of the book as a section of its own.
-        var change = ctx.State.InsertNearChapterId is int nearId
-            ? await InsertNearAsync(ctx.Book!.Id, nearId, ctx.State.InsertBefore, ctx.State.Draft)
-            : await content.AddChapterAsync(ctx.Book!.Id, ctx.State.Draft, ctx.State.SectionId);
-        ctx.State.ItemId = change.ChapterId;
-        ctx.State.SectionId = null;
-        ctx.State.InsertNearChapterId = null;
-        ctx.State.InsertBefore = false;
-        return change.Note;
+            note = plan.Count > 0 || planned is null
+                ? (await content.UpdateChapterOutlineAsync(bookId, id, plan, AgentCreatedBy.Telegram)).Note
+                : "";
+        else
+        {
+            // A new chapter goes next to the chapter it was inserted from, at the end of the section it was added from,
+            // or at the end of the book as a section of its own.
+            var change = ctx.State.InsertNearChapterId is int nearId
+                ? await InsertNearAsync(bookId, nearId, ctx.State.InsertBefore, plan)
+                : await content.AddChapterAsync(bookId, plan, ctx.State.SectionId);
+            ctx.State.ItemId = change.ChapterId;
+            ctx.State.SectionId = null;
+            ctx.State.InsertNearChapterId = null;
+            ctx.State.InsertBefore = false;
+            note = change.Note;
+        }
+        if (planned is int n && ctx.State.ItemId is int chapterId
+            && (await repo.GetChapterAsync(bookId, chapterId))?.SectionId is int sectionId)
+        {
+            var sectionNote = (await content.UpdateSectionPlanAsync(bookId, sectionId,
+                new Dictionary<string, string> { [CardFields.PlannedChapters.Key] = n.ToString() }, AgentCreatedBy.Telegram)).Note;
+            note = note.Length == 0 ? sectionNote : $"{note} {sectionNote}";
+        }
+        return note + ManyChaptersNote(planned);
     }
+
+    /// <summary>A reminder when a section is planned for more chapters than recommended; empty otherwise.</summary>
+    private static string ManyChaptersNote(int? planned) =>
+        planned > Section.RecommendedMaxChapters ? Texts.T("cards.svc.manyChapters", new { max = Section.RecommendedMaxChapters }) : "";
 
     /// <summary>
     /// ➕ Before / after a chapter: in its section when that section has several chapters (the section grows), otherwise
@@ -870,9 +896,11 @@ public sealed partial class TelegramCardService(
             case "thread" when s.ItemId is int id:
                 return (await repo.GetAllPlotThreadsAsync(bookId)).FirstOrDefault(t => t.Id == id) is { } thread ? BookContentRender.Fields(thread) : null;
             case "chapter" when s.ItemId is int id:
-                return await repo.GetChapterAsync(bookId, id) is { } chapter ? BookContentRender.Fields(chapter) : null;
+                return await repo.GetChapterAsync(bookId, id) is { } chapter
+                    ? CardFields.Of(chapter, chapter.SectionId is int sid ? await repo.GetSectionAsync(bookId, sid) : null)
+                    : null;
             case "section" when s.ItemId is int id:
-                return await repo.GetSectionAsync(bookId, id) is { } section ? BookContentRender.Fields(section) : null;
+                return await repo.GetSectionAsync(bookId, id) is { } section ? BookContentRender.PlanFields(section) : null;
             default:
                 return null;
         }

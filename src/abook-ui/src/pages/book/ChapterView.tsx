@@ -9,6 +9,7 @@ import { chapterStatusColor } from '../../utils/chapterStatus'
 import ChapterContent from '../../components/ChapterContent'
 import IllustrationFigure from '../../components/IllustrationFigure'
 import ChapterActions from '../../components/ChapterActions'
+import PlannedChaptersField from '../../components/PlannedChaptersField'
 import { useChapterStructure } from '../../hooks/useChapterStructure'
 import { splitParagraphs } from '../../utils/paragraphs'
 import { Rich, enumLabel, formatDateTime, formatNumber, useT } from '../../i18n'
@@ -165,6 +166,10 @@ export default function ChapterView() {
     }
   }
 
+  // A chapter alone in its section stands for the section: its planned chapter count is shown and edited here.
+  const section = structure.sectionOf(chapter)
+  const ownSection = section && !chapter.isArchived && structure.chapterCount(section) === 1 ? section : null
+
   const sortedChapters = inBookOrder(book.chapters ?? []).filter(c => !c.isArchived)
   const currentIdx = sortedChapters.findIndex(c => c.id === chapter.id)
   const prevChapter = currentIdx > 0 ? sortedChapters[currentIdx - 1] : null
@@ -263,6 +268,7 @@ export default function ChapterView() {
             <div className="blc-meta">
               <span className="status-badge" style={{ background: statusColor(chapter.status) }}>{enumLabel(t, 'chapterStatus', chapter.status)}</span>
               {chapter.isArchived && <span className="history-source-badge">{t('archive.badge')}</span>}
+              {ownSection && <PlannedChaptersField section={ownSection} change={structure.change} busy={structure.busy} />}
               {!!chapter.content?.trim() && <span className="blc-lang">{t('chapters.words', { count: chapter.content.trim().split(/\s+/).length, words: formatNumber(chapter.content.trim().split(/\s+/).length) })}</span>}
             </div>
             <ChapterActions chapter={chapter} structure={structure}
