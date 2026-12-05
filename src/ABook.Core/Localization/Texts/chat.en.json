@@ -73,6 +73,8 @@
     "sectionNotAdded": "The section to break down was not added.",
     "summaryFailed": "⚠️ The chapter summary could not be written: {detail}",
     "summaryAfterFixes": "📝 The chapter summary is written once the fixes are applied or rejected.",
+    "extendNotes": "📌 The new chapter stands right next to the range of some notes. Extend them to take it in?",
+    "extendNote": "Extend N{n} to Chapter {chapter}",
     "summarizeLabel": "Summarize Chapter {n} again",
     "summarizedSettled": "📝 {name} is summarized now that its fixes are settled.",
     "checkFailed": "⚠️ The continuity check failed: {detail}",

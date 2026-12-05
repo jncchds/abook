@@ -491,13 +491,17 @@ export const inBookOrder = (chapters: Chapter[]) =>
   [...chapters].sort((a, b) => (a.sortOrder ?? 0) - (b.sortOrder ?? 0) || a.id - b.id)
 export const updateChapter = (bookId: number, chapterId: number, data: Partial<Chapter>) =>
   api.put<Chapter>(`/books/${bookId}/chapters/${chapterId}`, data)
-export const clearChapterContent = (bookId: number, chapter: Chapter) =>
-  api.put<Chapter>(`/books/${bookId}/chapters/${chapter.id}`, {
-    title: chapter.title,
-    outline: chapter.outline,
-    content: '',
-    status: 'Outlined',
-  })
+/**
+ * 🧹 Clears a written chapter back to its outline (a new empty version — the text stays in its history — with its
+ * summary and RAG passages dropped), then returns the chapter as it is now.
+ */
+export const clearChapterContent = async (bookId: number, chapter: Chapter) => {
+  await api.post(`/books/${bookId}/agent/clear/${chapter.id}`)
+  return getChapter(bookId, chapter.id)
+}
+/** 🧹✍️ Clears the chapter, then writes it again from its outline — the writer never sees the old text. */
+export const startCleanRewrite = (bookId: number, chapterId: number) =>
+  api.post(`/books/${bookId}/agent/cleanrewrite/${chapterId}`)
 export const archiveChapter = (bookId: number, chapterId: number) =>
   api.post(`/books/${bookId}/chapters/${chapterId}/archive`)
 export const restoreChapter = (bookId: number, chapterId: number) =>
@@ -699,15 +703,35 @@ export interface Clarification {
   isOpen: boolean
   /** Who answered (or added) it when not in the web UI, e.g. "Telegram · @anna · Writers' room". */
   origin?: string | null
+  /** Where it reaches the prompts: with the premise (Memo), as a rule never to break, as the current state, as style. */
+  kind: ClarificationKind
+  /** First / last chapter it applies to (ids; null = from the start / to the end). Both null = the whole book. */
+  fromChapterId?: number | null
+  toChapterId?: number | null
+  /** Display numbers of those chapters as loaded. */
+  fromChapterNumber?: number | null
+  toChapterNumber?: number | null
   createdAt: string
   updatedAt: string
 }
+export type ClarificationKind = 'Memo' | 'Rule' | 'State' | 'Style'
+export const CLARIFICATION_KINDS: ClarificationKind[] = ['Memo', 'Rule', 'State', 'Style']
+/** What a create or edit sends: the kind and range are kept when left out. */
+export interface ClarificationInput {
+  question: string
+  answer: string
+  kind?: ClarificationKind
+  range?: { fromChapterId: number | null; toChapterId: number | null }
+}
 export const getClarifications = (bookId: number, includeArchived = false, signal?: AbortSignal) =>
   api.get<Clarification[]>(`/books/${bookId}/clarifications`, { params: includeArchived ? { includeArchived: true } : undefined, signal })
-export const createClarification = (bookId: number, data: { question: string; answer: string }) =>
+export const createClarification = (bookId: number, data: ClarificationInput) =>
   api.post<Clarification>(`/books/${bookId}/clarifications`, data)
-export const updateClarification = (bookId: number, id: number, data: { question: string; answer: string }) =>
+export const updateClarification = (bookId: number, id: number, data: ClarificationInput) =>
   api.put<Clarification>(`/books/${bookId}/clarifications/${id}`, data)
+/** Notes whose range ends right before / starts right after a just-inserted chapter — to offer extending them. */
+export const getAdjacentClarifications = (bookId: number, chapterId: number) =>
+  api.get<{ clarification: Clarification; extendEnd: boolean }[]>(`/books/${bookId}/clarifications/adjacent/${chapterId}`)
 export const archiveClarification = (bookId: number, id: number) =>
   api.post<Clarification>(`/books/${bookId}/clarifications/${id}/archive`)
 export const unarchiveClarification = (bookId: number, id: number) =>

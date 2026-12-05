@@ -214,6 +214,18 @@ public class BookChatService(
                     changes: chapters is int n ? [new(BookContentRender.PlannedChaptersField, n.ToString())] : []));
         });
 
+    private static async Task SetStatusAsync(IBookRepository repo, IBookNotifier notifier, IReadOnlyList<ChatProposal> proposals,
+        ChatProposalStatus status, string? note)
+    {
+        foreach (var p in proposals)
+        {
+            p.Status = status;
+            p.ResultNote = note;
+            await repo.UpdateProposalAsync(p);
+        }
+        if (proposals.Count > 0) await notifier.NotifyBookChatAsync(proposals[0].BookId, proposals[0].MessageId, CancellationToken.None);
+    }
+
     private static string? Trimmed(string? text) => string.IsNullOrWhiteSpace(text) ? null : text.Trim();
 
     private static RawChatAction Action(string type, string label, int? chapter = null, int? section = null,
@@ -234,11 +246,17 @@ public class BookChatService(
         if (proposal.Content is null) return new(BookChatResult.Invalid, proposal.Refusal);
         var message = await scope.ServiceProvider.GetRequiredService<BookChatAgent>()
             .ProposeAsync(bookId, proposal.Content, proposal.Actions);
-        var ids = message.Proposals.Where(ProposalExecutor.CanApply).Select(p => p.Id).ToList();
-        if (ids.Count == 0)
+        var proposals = message.Proposals.Where(ProposalExecutor.CanApply).ToList();
+        if (proposals.Count == 0)
             return new(BookChatResult.Invalid, message.Proposals.FirstOrDefault()?.ResultNote ?? Texts.T("api.chat.cannotNow"), message.Id);
-        var started = Start(bookId, (o, c) => o.ApplyProposalsAsync(bookId, ids, c));
-        return started.Result == BookChatResult.Started ? started with { MessageId = message.Id } : started;
+        // The author pressed the button: these are not suggestions to accept. They are queued at once (no Apply/Reject)
+        // and go back to Pending only if the run cannot start; the card stays as the record, with undo once done.
+        var notifier = scope.ServiceProvider.GetRequiredService<IBookNotifier>();
+        await SetStatusAsync(repo, notifier, proposals, ChatProposalStatus.Queued, Texts.T("api.chat.startingNow"));
+        var started = Start(bookId, (o, c) => o.ApplyProposalsAsync(bookId, proposals.Select(p => p.Id).ToList(), c));
+        if (started.Result == BookChatResult.Started) return started with { MessageId = message.Id };
+        await SetStatusAsync(repo, notifier, proposals, ChatProposalStatus.Pending, null);
+        return started;
     }
 
     /// <summary>

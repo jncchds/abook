@@ -33,6 +33,7 @@
       "sectionGone": "Tej części nie ma już w książce.",
       "askedRewrite": "✍️ Autor poprosił o przepisanie tego rozdziału.",
       "askedWrite": "✍️ Autor poprosił o napisanie tego rozdziału.",
+      "startingNow": "Uruchamianie…",
       "rewriteLabel": "Przepisz rozdział {n}: {title}",
       "writeLabel": "Napisz rozdział {n}: {title}",
       "sectionAllWritten": "Wszystkie rozdziały części {n} są napisane — przepisuj je po jednym.",
@@ -70,6 +71,7 @@
       "publicOnly": "W trybie niepublicznym wymagane jest uwierzytelnienie."
     },
     "clarificationBoth": "Wymagane są zarówno pytanie, jak i odpowiedź.",
+    "clarificationRange": "Rozdziały zakresu muszą być aktywnymi rozdziałami tej książki.",
     "autonomousNeedsCount": "Książka autonomiczna potrzebuje docelowej liczby rozdziałów.",
     "ragNeedsEmbedding": "Ustaw EmbeddingModelName w ustawieniach LLM, aby włączyć RAG.",
     "vectorUnavailable": "Wyszukiwanie wektorowe jest niedostępne.",

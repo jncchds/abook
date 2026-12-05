@@ -120,15 +120,21 @@ public class BookChatAgent : AgentBase
     /// Posts a reply that did not come from the chat model — e.g. the follow-up after a chapter is written —
     /// with <paramref name="actions"/> checked and turned into proposals like the model's own.
     /// </summary>
-    /// <param name="maxActions">Most proposals kept — more than a reply's <see cref="BookChatActions.MaxActions"/> for a section's chapters.</param>
+    /// <param name="maxActions">
+    /// Most proposals kept. No limit by default: these come from abook itself (a check's fixes, a section's chapters), not
+    /// from the chat model, whose replies are held to <see cref="BookChatActions.MaxActions"/>.
+    /// </param>
     public async Task<BookChatMessage> ProposeAsync(int bookId, string content, IReadOnlyList<RawChatAction> actions,
-        int maxActions = BookChatActions.MaxActions)
+        int maxActions = int.MaxValue)
     {
         var book = await Repo.GetByIdAsync(bookId) ?? throw new InvalidOperationException($"Book {bookId} not found.");
         var chapters = (await Repo.GetChaptersAsync(bookId)).ToList();
         var state = BookChatState.Of(book, BookContentService.IsBibleLocked(book), await Repo.GetCharacterCardsAsync(bookId),
             await Repo.GetPlotThreadsAsync(bookId), chapters, await Repo.GetSectionsAsync(bookId));
-        var (normalized, _) = BookChatActions.Normalize(actions, state, Math.Max(maxActions, BookChatActions.MaxActions));
+        var (normalized, dropped) = BookChatActions.Normalize(actions, state, Math.Max(maxActions, BookChatActions.MaxActions));
+        // Never silently: an action that could not be made into a card is listed, as in a chat reply.
+        if (dropped.Count > 0)
+            content += "\n\n" + Texts.T("chat.leftOut") + "\n" + string.Join("\n", dropped.Select(d => $"- {d}"));
         var proposals = new List<ChatProposal>();
         foreach (var (action, ordinal) in normalized.Select((a, i) => (a, i)))
         {
@@ -259,8 +265,10 @@ public class BookChatAgent : AgentBase
             if (BookChatActions.Parse(fixedRaw) is { } fixedReply)
             {
                 var (fixedActions, fixedDropped) = BookChatActions.Normalize(fixedReply.Actions, state);
+                // Only the corrected actions are taken: the message and conflicts stay the first answer's — the fix-up's
+                // own message is about the fix ("sorry, I fixed the parameters"), not an answer to the author.
                 if (fixedDropped.Count < dropped.Count && fixedActions.Count > actions.Count)
-                    (parsed, actions, dropped) = (fixedReply, fixedActions, fixedDropped);
+                    (actions, dropped) = (fixedActions, fixedDropped);
             }
         }
 

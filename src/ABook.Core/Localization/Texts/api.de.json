@@ -33,6 +33,7 @@
       "sectionGone": "Dieser Teil ist nicht mehr im Buch.",
       "askedRewrite": "✍️ Der Autor hat gebeten, dieses Kapitel neu zu schreiben.",
       "askedWrite": "✍️ Der Autor hat gebeten, dieses Kapitel zu schreiben.",
+      "startingNow": "Wird gestartet…",
       "rewriteLabel": "Kapitel {n} neu schreiben: {title}",
       "writeLabel": "Kapitel {n} schreiben: {title}",
       "sectionAllWritten": "Alle Kapitel von Teil {n} sind geschrieben — schreibe sie einzeln neu.",
@@ -70,6 +71,7 @@
       "publicOnly": "Im nicht öffentlichen Modus ist eine Anmeldung erforderlich."
     },
     "clarificationBoth": "Frage und Antwort sind beide erforderlich.",
+    "clarificationRange": "Die Kapitel des Bereichs müssen aktive Kapitel dieses Buches sein.",
     "autonomousNeedsCount": "Ein autonomes Buch braucht eine Ziel-Kapitelzahl.",
     "ragNeedsEmbedding": "Setze EmbeddingModelName in den LLM-Einstellungen, um RAG zu aktivieren.",
     "vectorUnavailable": "Vektorsuche nicht verfügbar.",

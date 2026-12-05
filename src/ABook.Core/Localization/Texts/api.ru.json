@@ -33,6 +33,7 @@
       "sectionGone": "Этой части уже нет в книге.",
       "askedRewrite": "✍️ Автор попросил переписать эту главу.",
       "askedWrite": "✍️ Автор попросил написать эту главу.",
+      "startingNow": "Запускается…",
       "rewriteLabel": "Переписать главу {n}: {title}",
       "writeLabel": "Написать главу {n}: {title}",
       "sectionAllWritten": "Все главы части {n} написаны — переписывайте их по одной.",
@@ -70,6 +71,7 @@
       "publicOnly": "В непубличном режиме требуется аутентификация."
     },
     "clarificationBoth": "Нужны и вопрос, и ответ.",
+    "clarificationRange": "Главы диапазона должны быть действующими главами этой книги.",
     "autonomousNeedsCount": "Автономной книге нужно целевое число глав.",
     "ragNeedsEmbedding": "Задайте EmbeddingModelName в настройках LLM, чтобы включить RAG.",
     "vectorUnavailable": "Векторный поиск недоступен.",

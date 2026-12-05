@@ -22,10 +22,10 @@ public class SectionPlanningTests
     }
 
     [Fact]
-    public void SectionContext_OnlyForASectionWithSeveralChapters()
+    public void SectionContext_ForSeveralChaptersOrADifferentPlan()
     {
         var section = new Section { Id = 7, Number = 2, Title = "The Flight", Outline = "They escape the city." };
-        var one = new Chapter { Id = 1, Number = 3, Title = "Gate", Outline = "At the gate." };
+        var one = new Chapter { Id = 1, Number = 3, Title = "Gate", Outline = "They escape the city." };
         var two = new Chapter { Id = 2, Number = 4, Title = "Road", Outline = "On the road." };
 
         Assert.Equal("", Prompts.Current.SectionContext(section, [one], one));

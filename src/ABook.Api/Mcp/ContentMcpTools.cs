@@ -31,28 +31,59 @@ public class ContentMcpTools : McpToolBase
     // ── Clarifications ────────────────────────────────────────────────────────
 
     [McpServerTool(Name = "list_clarifications", ReadOnly = true)]
-    [Description("List a book's clarifications: the planner's clarifying questions with the author's answers, and notes added after planning phases. Open ones (isOpen: true) still await an answer — a planning run waits for them; answer with update_clarification. Answered clarifications are appended to the premise in every prompt; archived ones are ignored.")]
+    [Description("List a book's clarifications: the planner's clarifying questions with the author's answers, and notes added after planning phases. Open ones (isOpen: true) still await an answer — a planning run waits for them; answer with update_clarification. Answered clarifications reach the prompts by kind (Memo: with the premise; Rule: a rule the writer must never break and the checker flags; State: how things stand, next to the chapter outline; Style: how to write) and only for the chapters in their range (fromChapterId–toChapterId; both null = the whole book); archived ones are ignored.")]
     public async Task<string> ListClarifications(
         [Description("The book ID.")] int bookId,
         [Description("Include archived clarifications.")] bool includeArchived = false)
     {
         await GetOwnedBookAsync(bookId, _repo);
         var items = await _repo.GetClarificationsAsync(bookId, includeArchived);
-        return JsonSerializer.Serialize(items.Select(c => new { c.Id, c.Question, c.Answer, c.IsOpen, c.IsArchived, c.CreatedAt }), JsonOptions);
+        return JsonSerializer.Serialize(items.Select(c => new
+        {
+            c.Id, c.Question, c.Answer, c.IsOpen, c.IsArchived, Kind = c.Kind.ToString(),
+            c.FromChapterId, c.FromChapterNumber, c.ToChapterId, c.ToChapterNumber, c.CreatedAt,
+        }), JsonOptions);
     }
 
     [McpServerTool(Name = "add_clarification")]
-    [Description("Add a clarification (a question and the author's answer) to a book. It is appended to the premise in every prompt.")]
+    [Description("Add a clarification (a question and the author's answer) to a book. Its kind decides where it reaches the prompts (see list_clarifications); a chapter range limits it to those chapters.")]
     public async Task<string> AddClarification(
         [Description("The book ID.")] int bookId,
         [Description("The question being settled.")] string question,
-        [Description("The author's answer.")] string answer)
+        [Description("The author's answer.")] string answer,
+        [Description("Memo (default), Rule, State or Style.")] string? kind = null,
+        [Description("Chapter ID of the first chapter it applies to; omit for the start of the book.")] int? fromChapterId = null,
+        [Description("Chapter ID of the last chapter it applies to; omit for the end of the book.")] int? toChapterId = null)
     {
         await GetOwnedBookAsync(bookId, _repo);
         if (string.IsNullOrWhiteSpace(question) || string.IsNullOrWhiteSpace(answer))
             throw new McpException("Both the question and the answer are required.");
-        var c = await _repo.AddClarificationAsync(new Clarification { BookId = bookId, Question = question.Trim(), Answer = answer.Trim() });
-        return JsonSerializer.Serialize(new { c.Id, c.Question, c.Answer, c.IsArchived }, JsonOptions);
+        var c = new Clarification { BookId = bookId, Question = question.Trim(), Answer = answer.Trim() };
+        await ApplyScopeAsync(bookId, c, kind, fromChapterId ?? 0, toChapterId ?? 0);
+        c = await _repo.AddClarificationAsync(c);
+        return JsonSerializer.Serialize(new { c.Id, c.Question, c.Answer, c.IsArchived, Kind = c.Kind.ToString(), c.FromChapterId, c.ToChapterId }, JsonOptions);
+    }
+
+    /// <summary>Sets the kind (when given) and the range bounds (null = keep, 0 = open, else an active chapter of the book).</summary>
+    private async Task ApplyScopeAsync(int bookId, Clarification c, string? kind, int? fromChapterId, int? toChapterId)
+    {
+        if (kind is not null)
+            c.Kind = Enum.TryParse<ClarificationKind>(kind, true, out var k) && !int.TryParse(kind, out _)
+                ? k : throw new McpException("kind must be Memo, Rule, State or Style.");
+        if (fromChapterId is null && toChapterId is null) return;
+        var chapters = (await _repo.GetChaptersAsync(bookId)).ToList();
+        int? Bound(int? requested, int? current) => requested switch
+        {
+            null => current,
+            0 => null,
+            int id when chapters.Any(ch => ch.Id == id) => id,
+            int id => throw new McpException($"Chapter {id} is not an active chapter of book {bookId}."),
+        };
+        var from = Bound(fromChapterId, c.FromChapterId);
+        var to = Bound(toChapterId, c.ToChapterId);
+        if (from is int f && to is int t && chapters.First(ch => ch.Id == f).SortOrder > chapters.First(ch => ch.Id == t).SortOrder) (from, to) = (to, from);
+        c.FromChapterId = from;
+        c.ToChapterId = to;
     }
 
     [McpServerTool(Name = "update_clarification")]
@@ -62,15 +93,19 @@ public class ContentMcpTools : McpToolBase
         [Description("The clarification ID.")] int clarificationId,
         [Description("New question text.")] string? question = null,
         [Description("New answer text.")] string? answer = null,
-        [Description("true to archive, false to restore.")] bool? archived = null)
+        [Description("true to archive, false to restore.")] bool? archived = null,
+        [Description("New kind: Memo, Rule, State or Style.")] string? kind = null,
+        [Description("Chapter ID of the first chapter it applies to; 0 = from the start of the book; omit to keep.")] int? fromChapterId = null,
+        [Description("Chapter ID of the last chapter it applies to; 0 = to the end of the book; omit to keep.")] int? toChapterId = null)
     {
         await GetOwnedBookAsync(bookId, _repo);
         var c = await _repo.GetClarificationAsync(bookId, clarificationId)
             ?? throw new McpException($"Clarification {clarificationId} not found in book {bookId}.");
+        await ApplyScopeAsync(bookId, c, kind, fromChapterId, toChapterId);
         if (question is not null && string.IsNullOrWhiteSpace(question)) throw new McpException("The question cannot be empty.");
         if (answer is not null && string.IsNullOrWhiteSpace(answer)) throw new McpException("The answer cannot be empty.");
         c = await _clarifications.UpdateAsync(c, question, answer, archived);
-        return JsonSerializer.Serialize(new { c.Id, c.Question, c.Answer, c.IsArchived, c.IsOpen }, JsonOptions);
+        return JsonSerializer.Serialize(new { c.Id, c.Question, c.Answer, c.IsArchived, c.IsOpen, Kind = c.Kind.ToString(), c.FromChapterId, c.ToChapterId }, JsonOptions);
     }
 
     // ── Story Bible ───────────────────────────────────────────────────────────

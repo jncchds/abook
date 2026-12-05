@@ -74,6 +74,7 @@
     "textNotFound": "текст для замены не найден в главе {n} ({reason}).",
     "editPassage": "Исправить отрывок главы {n}",
     "noNoteText": "нет текста заметки.",
+    "noteKind": "«{kind}» — не вид заметки: используй memo, rule, state или style.",
     "noNoteNumber": "нет номера заметки («name»: «N2»).",
     "noNote": "нет заметки N{n}.",
     "archiveNote": "Заархивировать заметку N{n}",

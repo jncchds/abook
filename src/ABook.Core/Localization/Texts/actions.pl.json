@@ -74,6 +74,7 @@
     "textNotFound": "nie znaleziono tekstu do zastąpienia w rozdziale {n} ({reason}).",
     "editPassage": "Popraw fragment rozdziału {n}",
     "noNoteText": "brak tekstu notatki.",
+    "noteKind": "„{kind}” nie jest rodzajem notatki — użyj memo, rule, state lub style.",
     "noNoteNumber": "brak numeru notatki („name”: „N2”).",
     "noNote": "nie ma notatki N{n}.",
     "archiveNote": "Zarchiwizuj notatkę N{n}",

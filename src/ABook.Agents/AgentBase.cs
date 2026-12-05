@@ -512,12 +512,12 @@ public abstract class AgentBase
 
     internal static string InterpolateSystemPrompt(
         string prompt, Book book, ABook.Core.Models.StoryBible? bible = null, string? chapterSynopses = null,
-        string? visualStyle = null, string? negativePrompts = null)
+        string? visualStyle = null, string? negativePrompts = null, PromptTemplates.ChapterNotes? notes = null)
     {
         var result = prompt
             .Replace(PromptPlaceholders.Title, book.Title ?? "")
             .Replace(PromptPlaceholders.Genre, book.Genre ?? "")
-            .Replace(PromptPlaceholders.Premise, Prompts.Current.Premise(book))
+            .Replace(PromptPlaceholders.Premise, Prompts.Current.Premise(book, notes))
             .Replace(PromptPlaceholders.Language, book.Language ?? "English")
             .Replace(PromptPlaceholders.AuthorLanguage, Prompts.Current.AuthorLanguage)
             .Replace(PromptPlaceholders.ChapterCount, Prompts.Current.ChapterCount(book));
@@ -554,6 +554,46 @@ public abstract class AgentBase
             ? throw new InvalidOperationException(
                 Texts.T("agents.archivedChapter", new { n = chapter.Number }))
             : chapter;
+
+    /// <summary>
+    /// The section's plan and its other chapters, for a chapter of a section with several; for a one-chapter section, its
+    /// plan when the author wrote it differently from the chapter's. Empty otherwise.
+    /// </summary>
+    protected async Task<string> BuildSectionContextAsync(int bookId, Chapter chapter)
+    {
+        if (chapter.SectionId is not int sid || await Repo.GetSectionAsync(bookId, sid) is not { } section) return "";
+        var sectionChapters = (await Repo.GetChaptersAsync(bookId)).Where(c => c.SectionId == sid).ToList();
+        return Prompts.Current.SectionContext(section, sectionChapters, chapter);
+    }
+
+    /// <summary>
+    /// The character cards and plot threads a chapter involves: the ones its plan names, otherwise the protagonists and
+    /// antagonists and the threads active by its section.
+    /// </summary>
+    protected async Task<(List<CharacterCard> Cards, List<PlotThread> Threads)> ChapterCastAsync(int bookId, Chapter chapter)
+    {
+        var allCards = await Repo.GetCharacterCardsAsync(bookId);
+        var involvedNames = ParseNameList(chapter.CharactersInvolvedJson);
+        var cards = involvedNames.Count > 0
+            ? allCards.Where(c => involvedNames.Contains(c.Name, StringComparer.OrdinalIgnoreCase)).ToList()
+            : allCards.Where(c => c.Role == CharacterRole.Protagonist || c.Role == CharacterRole.Antagonist).ToList();
+
+        var allThreads = await Repo.GetPlotThreadsAsync(bookId);
+        var activeThreadNames = ParseNameList(chapter.PlotThreadsJson);
+        // Threads' "introduced in" counts sections.
+        var sectionNumber = chapter.SectionId is int sid && await Repo.GetSectionAsync(bookId, sid) is { } section
+            ? section.Number : chapter.Number;
+        var threads = activeThreadNames.Count > 0
+            ? allThreads.Where(t => activeThreadNames.Contains(t.Name, StringComparer.OrdinalIgnoreCase)).ToList()
+            : allThreads.Where(t => t.Status == PlotThreadStatus.Active
+                && (t.IntroducedChapterNumber == null || t.IntroducedChapterNumber <= sectionNumber)).ToList();
+        return (cards, threads);
+    }
+
+    /// <summary>The author's notes that apply while <paramref name="chapter"/> is worked on, by kind.</summary>
+    protected async Task<PromptTemplates.ChapterNotes> ChapterNotesAsync(Book book, Chapter chapter) =>
+        PromptTemplates.NotesFor(book.Clarifications, chapter,
+            (await Repo.GetChaptersAsync(book.Id, includeArchived: true)).ToList());
 
     protected async Task<string> GetPreviousChapterEndingAsync(int bookId, int currentChapterNumber, int paragraphCount = 3)
     {

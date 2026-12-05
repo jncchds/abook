@@ -221,6 +221,9 @@ public partial class AppDbContext : DbContext
         {
             c.HasKey(x => x.Id);
             c.Property(x => x.Source).HasConversion<string>().HasMaxLength(20);
+            c.Property(x => x.Kind).HasConversion<string>().HasMaxLength(20).HasDefaultValue(ClarificationKind.Memo);
+            c.Ignore(x => x.FromChapterNumber);
+            c.Ignore(x => x.ToChapterNumber);
             c.Property(x => x.Question).IsRequired();
             c.Property(x => x.Answer).IsRequired();
             c.Property(x => x.IsArchived).HasDefaultValue(false);

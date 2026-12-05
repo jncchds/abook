@@ -20,6 +20,36 @@ public class ChapterRunService(IServiceScopeFactory scopeFactory, AgentRunnerSer
             : Start(AgentRole.Writer, bookId, chapterId, (o, c) => o.StartWritingAsync(bookId, chapterId, c)));
 
     /// <summary>
+    /// 🧹 Clear a written chapter back to its outline (both modes): a new empty version — the old prose stays in its
+    /// history — with its summary and RAG passages dropped. Refused while a run is busy with the book.
+    /// </summary>
+    public Task<BookChatOutcome> ClearChapterAsync(int bookId, int chapterId, string createdBy) =>
+        ChapterAsync(bookId, chapterId, async (_, chapter) =>
+        {
+            if (chapter.Content.Trim().Length == 0) return await Refused(Texts.T("api.notWrittenFirst", new { n = chapter.Number }));
+            if (chat.IsBusy(bookId)) return new(BookChatResult.Busy, Texts.T("api.chat.busy"));
+            return new(BookChatResult.Done, await ClearAsync(bookId, chapterId, createdBy));
+        });
+
+    /// <summary>
+    /// /cleanrewrite: clears the chapter, then writes it again (✍️ Write) — from its outline and the book, never from the
+    /// text it had: the old version's summary and passages are gone before the writer starts.
+    /// </summary>
+    public Task<BookChatOutcome> CleanRewriteChapterAsync(int bookId, int chapterId, string createdBy, string? instructions = null) =>
+        ChapterAsync(bookId, chapterId, async (_, chapter) =>
+        {
+            if (chat.IsBusy(bookId)) return new(BookChatResult.Busy, Texts.T("api.chat.busy"));
+            if (chapter.Content.Trim().Length > 0) await ClearAsync(bookId, chapterId, createdBy);
+            return await WriteChapterAsync(bookId, chapterId, instructions);
+        });
+
+    private async Task<string> ClearAsync(int bookId, int chapterId, string createdBy)
+    {
+        using var scope = scopeFactory.CreateScope();
+        return (await scope.ServiceProvider.GetRequiredService<BookContentService>().ClearProseAsync(bookId, chapterId, createdBy)).Note;
+    }
+
+    /// <summary>
     /// 🖋 Edit prose of a written chapter: Autonomous books run the Editor's polish; Interactive books revise it in the
     /// book chat (with <paramref name="instructions"/>, or a polish when there are none), checked afterwards.
     /// </summary>

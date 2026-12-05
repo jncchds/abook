@@ -191,10 +191,24 @@ public class EditorAgent : AgentBase
         return new PatchOutcome(applied, skippedIssues, patchVersion.Id);
     }
 
-    private static string EditorSystemPrompt(Book book, StoryBible? bible) =>
-        InterpolateSystemPrompt(
+    /// <summary>
+    /// The editor's system prompt with the chapter's context — its plan, the book's canon it touches and the author's
+    /// notes for it (<see cref="PromptTemplates.EditorChapterContext"/>) — and whether the chapter has rules to keep.
+    /// </summary>
+    private async Task<(string System, bool HasRules)> EditorSystemPromptAsync(Book book, StoryBible? bible, Chapter chapter)
+    {
+        var notes = await ChapterNotesAsync(book, chapter);
+        var (cards, threads) = await ChapterCastAsync(book.Id, chapter);
+        var section = await BuildSectionContextAsync(book.Id, chapter);
+        var system = InterpolateSystemPrompt(
             !string.IsNullOrWhiteSpace(book.EditorSystemPrompt) ? book.EditorSystemPrompt : DefaultPrompts.Editor,
-            book, bible);
+            book, bible, notes: notes);
+        return (system + "\n" + Prompts.Current.EditorChapterContext(book, chapter, notes, section, bible, cards, threads),
+            notes.Rules.Count > 0);
+    }
+
+    private static string WithRulesReminder(string user, bool hasRules) =>
+        hasRules ? user.TrimEnd() + "\n\n" + Prompts.Current.KeepRulesReminder : user;
 
     private async Task EditWithLlmAsync(int bookId, int chapterId, string? humanAttentionPoints,
         bool finalizeStatus, CancellationToken ct)
@@ -210,10 +224,11 @@ public class EditorAgent : AgentBase
         var synopsesBlock = await BuildChapterSynopsesAsync(bookId, chapter.Number, ct);
         var rag = await GetChapterRagAsync(bookId, chapter, config, includeRepeatedPhrases: true, ct);
 
+        var (system, hasRules) = await EditorSystemPromptAsync(book, bible, chapter);
         var messages = new List<LlmChatMessage>
         {
-            new(LlmChatRole.System, EditorSystemPrompt(book, bible)),
-            new(LlmChatRole.User, Prompts.Current.EditorPolishUser(chapter, synopsesBlock, rag, humanAttentionPoints)),
+            new(LlmChatRole.System, system),
+            new(LlmChatRole.User, WithRulesReminder(Prompts.Current.EditorPolishUser(chapter, synopsesBlock, rag, humanAttentionPoints), hasRules)),
         };
 
         var edited = await StreamResponseAsync(client, config, messages, bookId, chapterId, AgentRole.Editor, ct,
@@ -272,10 +287,11 @@ public class EditorAgent : AgentBase
         var synopsesBlock = await BuildChapterSynopsesAsync(bookId, chapter.Number, ct);
         var rag = await GetChapterRagAsync(bookId, chapter, config, includeRepeatedPhrases: true, ct);
 
+        var (system, hasRules) = await EditorSystemPromptAsync(book, bible, chapter);
         var messages = new List<LlmChatMessage>
         {
-            new(LlmChatRole.System, EditorSystemPrompt(book, bible)),
-            new(LlmChatRole.User, Prompts.Current.EditorRewriteUser(chapter, synopsesBlock, rag, rewrites, authorNotes)),
+            new(LlmChatRole.System, system),
+            new(LlmChatRole.User, WithRulesReminder(Prompts.Current.EditorRewriteUser(chapter, synopsesBlock, rag, rewrites, authorNotes), hasRules)),
         };
 
         var edited = await StreamResponseAsync(client, config, messages, bookId, chapterId, AgentRole.Editor, ct,

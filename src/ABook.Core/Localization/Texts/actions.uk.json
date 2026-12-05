@@ -74,6 +74,7 @@
     "textNotFound": "текст для заміни не знайдено в розділі {n} ({reason}).",
     "editPassage": "Виправити уривок розділу {n}",
     "noNoteText": "немає тексту нотатки.",
+    "noteKind": "«{kind}» — не вид нотатки: використовуй memo, rule, state або style.",
     "noNoteNumber": "немає номера нотатки («name»: «N2»).",
     "noNote": "немає нотатки N{n}.",
     "archiveNote": "Заархівувати нотатку N{n}",

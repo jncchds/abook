@@ -143,7 +143,9 @@ public class ProposalExecutor(
     {
         foreach (var q in await repo.GetProposalsByStatusAsync(bookId, ChatProposalStatus.Queued))
         {
-            var before = q.QueuedAfterProposalId is int id ? await repo.GetProposalAsync(bookId, id) : null;
+            // Queued behind nothing: a button's action starting in its own run (BookChatService) — not this queue's.
+            if (q.QueuedAfterProposalId is null) continue;
+            var before = await repo.GetProposalAsync(bookId, q.QueuedAfterProposalId.Value);
             switch (before?.Status)
             {
                 case ChatProposalStatus.Pending or ChatProposalStatus.Queued or ChatProposalStatus.Applying:
@@ -186,6 +188,7 @@ public class ProposalExecutor(
 
         // Offered before the prose runs, so these offers don't hold up the chapters queued below.
         await OfferNextStepsAsync(bookId, quick, prose);
+        await OfferNoteRangesAsync(bookId, quick);
 
         // One chapter may shape the next: only the first write/revision runs now. Each later one is queued behind
         // the one before it and starts once that chapter is written, checked and its follow-ups are settled.
@@ -289,6 +292,36 @@ public class ProposalExecutor(
             await FinishAsync(bookId, p, ChatProposalStatus.Failed, ex.Message);
             return [];
         }
+    }
+
+    /// <summary>
+    /// A chapter added right after the last chapter of a note's range, or right before its first: offers to extend the
+    /// note to take it in (an update_note card per note). Chapters added inside a range are in it already.
+    /// </summary>
+    private async Task OfferNoteRangesAsync(int bookId, IReadOnlyList<ChatProposal> quick)
+    {
+        var added = quick.Where(p => p.Status == ChatProposalStatus.Applied && p.Type == BookChatActions.AddChapter)
+            .Select(p => TargetIdOrZero(p, "chapter:"))
+            .Where(id => id > 0).ToList();
+        if (added.Count == 0) return;
+        var chapters = (await repo.GetChaptersAsync(bookId)).ToList();
+        var clarifications = await repo.GetClarificationsAsync(bookId);
+        var notes = BookChatNote.Of(clarifications);
+        var actions = new List<RawChatAction>();
+        foreach (var chapterId in added)
+        {
+            if (chapters.FirstOrDefault(c => c.Id == chapterId) is not { } chapter) continue;
+            foreach (var (c, extendEnd) in ClarificationScope.AdjacentTo(chapter, chapters, clarifications))
+            {
+                if (notes.FirstOrDefault(n => n.Id == c.Id) is not { } note) continue;
+                var from = extendEnd ? c.FromChapterNumber : chapter.Number;
+                var to = extendEnd ? chapter.Number : c.ToChapterNumber;
+                actions.Add(Raw(BookChatActions.UpdateNote, Texts.T("chat.extendNote", new { n = note.Number, chapter = chapter.Number }),
+                    name: $"N{note.Number}",
+                    changes: [new("from", from?.ToString() ?? ""), new("to", to?.ToString() ?? "")]));
+            }
+        }
+        if (actions.Count > 0) await chat.ProposeAsync(bookId, Texts.T("chat.extendNotes"), actions);
     }
 
     /// <summary>
@@ -613,12 +646,22 @@ public class ProposalExecutor(
                 return (await content.ArchiveLastChapterAsync(bookId, a.ChapterId!.Value), null);
             case BookChatActions.AddNote:
             {
-                var change = await content.AddNoteAsync(bookId, a.Text ?? "");
+                var change = await content.AddNoteAsync(bookId, a.Text ?? "", NoteScope.From(a.Changes));
                 p.Target = $"{BookContentService.NoteTarget}:{change.ClarificationId}";
                 return (change, null);
             }
             case BookChatActions.UpdateNote:
-                return (await content.UpdateNoteAsync(bookId, TargetId(p, "note:"), a.Text ?? ""), null);
+            {
+                var noteId = TargetId(p, "note:");
+                if (NoteScope.From(a.Changes) is { } scope)
+                {
+                    // The scope it replaces, for the undo.
+                    var undo = (await content.NoteScopeAsync(bookId, noteId)).ToChanges(NoteScope.UndoPrefix);
+                    p.PayloadJson = (a with { Changes = new Dictionary<string, string>(a.Changes.Concat(undo)) }).ToJson();
+                    return (await content.UpdateNoteAsync(bookId, noteId, a.Text, scope), null);
+                }
+                return (await content.UpdateNoteAsync(bookId, noteId, a.Text ?? ""), null);
+            }
             case BookChatActions.ArchiveNote:
                 return (await content.ArchiveNoteAsync(bookId, TargetId(p, "note:")), null);
             case BookChatActions.SetPartRequests:
@@ -889,10 +932,19 @@ public class ProposalExecutor(
     {
         await state.ReportStepAsync(notifier, bookId, AgentRole.ContinuityChecker, chapter.Id);
         var result = await checker.CheckAsync(bookId, chapter.Id, ct);
-        var patches = result.HasIssues ? EditorAgent.SelectPatches(result) : [];
+        var found = result.HasIssues ? EditorAgent.SelectPatches(result) : [];
         var rewrites = result.HasIssues ? EditorAgent.SelectRewrites(result) : [];
-        foreach (var issue in patches.Take(BookChatActions.MaxActions - 1))
-            actions.Add(Raw(BookChatActions.PatchChapter, issue.Description, chapter: chapter.Number,
+        // A patch whose text is not in the chapter as quoted would be dropped when its card is made: it goes to the
+        // revision instead, as an instruction, so every issue the check found reaches the author.
+        var patches = found.Where(i => EditorAgent.FindPatchLocation(chapter.Content, i).Offset >= 0).ToArray();
+        rewrites.AddRange(found.Except(patches).Select(i => i with
+        {
+            Type = "rewrite",
+            Problem = i.Problem ?? i.Description,
+            SuggestedRewrite = i.SuggestedRewrite ?? Prompts.Current.UnlocatedPatch(i.OriginalText, i.ReplacementText),
+        }));
+        foreach (var issue in patches)
+            actions.Add(Raw(BookChatActions.PatchChapter, PatchLabel(issue), chapter: chapter.Number,
                 originalText: issue.OriginalText, replacementText: issue.ReplacementText));
         if (rewrites.Count > 0)
             actions.Add(Raw(BookChatActions.ReviseChapter, Texts.T("chat.reviseForIssues", new { n = chapter.Number, count = rewrites.Count }),
@@ -900,6 +952,22 @@ public class ProposalExecutor(
         return patches.Length + rewrites.Count == 0
             ? Texts.T("chat.checkNoIssues")
             : Texts.T("chat.checkFound", new { count = patches.Length + rewrites.Count, summary = result.Summary });
+    }
+
+    /// <summary>
+    /// A fix's caption: the checker's short description, cut to its first sentence and a few words when it ran long (the
+    /// patch itself shows the change).
+    /// </summary>
+    internal static string PatchLabel(CheckerIssue issue)
+    {
+        var text = issue.Description.Trim();
+        var end = new[] { text.IndexOf(". ", StringComparison.Ordinal), text.IndexOf(';'), text.IndexOf('\n') }
+            .Where(i => i > 0).DefaultIfEmpty(-1).Min();
+        if (end > 0) text = text[..end].Trim();
+        text = text.TrimEnd('.');
+        const int max = 80;
+        if (text.Length > max) text = text[..(text.LastIndexOf(' ', max) is var space and > 20 ? space : max)].TrimEnd(',', ' ', '—', '-') + "…";
+        return text.Length > 0 ? text : issue.Type;
     }
 
     /// <summary>
@@ -1060,7 +1128,8 @@ public class ProposalExecutor(
                     a.UndoAtStart ? null : a.UndoAfterSectionId),
                 BookChatActions.ArchiveSection => await content.RestoreSectionAsync(bookId, a.SectionId!.Value),
                 BookChatActions.AddNote => await content.ArchiveNoteAsync(bookId, TargetId(p, "note:")),
-                BookChatActions.UpdateNote => await content.UpdateNoteAsync(bookId, TargetId(p, "note:"), before),
+                BookChatActions.UpdateNote => await content.UpdateNoteAsync(bookId, TargetId(p, "note:"), before,
+                    NoteScope.From(a.Changes, NoteScope.UndoPrefix)),
                 BookChatActions.ArchiveNote => await content.RestoreNoteAsync(bookId, TargetId(p, "note:")),
                 BookChatActions.SetPartRequests => await content.SetPartRequestsAsync(bookId, before == "on"),
                 _ => await content.RestoreProseAsync(bookId, TargetId(p, "prose:"), p.BeforeVersionId, ct),

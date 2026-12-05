@@ -65,6 +65,13 @@ public enum PlotThreadStatus { Active, Resolved, Dormant }
 /// </summary>
 public enum ClarificationSource { Planner, PhaseNote, Author, Imported, ChatSummary, ChatNote }
 
+/// <summary>
+/// What a clarification is, which decides where it reaches the prompts: a Memo goes with the premise; Rules get a block of
+/// their own that the writer must never break (and the checker flags breaking); State says how things stand during its
+/// chapters (next to the chapter's outline); Style is a how-to-write instruction (next to the tone and style).
+/// </summary>
+public enum ClarificationKind { Memo, Rule, State, Style }
+
 public enum AgentRunPersistStatus
 {
     Running,

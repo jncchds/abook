@@ -1,7 +1,7 @@
 import { useState } from 'react'
 import { useNavigate, useParams, useSearchParams } from 'react-router-dom'
 import { useBookContext } from '../../contexts/BookContext'
-import { createChapter, archiveSection, restoreSection, updateSection, nameList } from '../../api'
+import { createChapter, archiveSection, restoreSection, updateSection, nameList, getAdjacentClarifications, updateClarification } from '../../api'
 import type { Chapter, Section } from '../../api'
 import { parsePlanningStream } from '../../utils/streamParsers'
 import { chapterStatusColor } from '../../utils/chapterStatus'
@@ -43,7 +43,7 @@ export default function Chapters() {
   const navigate = useNavigate()
   const [searchParams, setSearchParams] = useSearchParams()
 
-  const { book, canEdit, isRunning, plannerBuffer, runStatus, handleSectionRun, reloadStructure } = useBookContext()
+  const { book, canEdit, isRunning, plannerBuffer, runStatus, handleSectionRun, reloadStructure, refreshClarifications } = useBookContext()
   const t = useT()
 
   const [showArchived, setShowArchived] = useState(false)
@@ -84,7 +84,26 @@ export default function Chapters() {
       createdId = r.data.id
     })
     closeAdd()
+    if (createdId !== null) await offerNoteExtension(createdId)
     if (createdId !== null && place.kind === 'end') navigate(`/books/${id}/chapters/${createdId}`)
+  }
+
+  /** A chapter inserted right next to some notes' chapter ranges: offer to extend them to take it in. */
+  const offerNoteExtension = async (chapterId: number) => {
+    try {
+      const adjacent = (await getAdjacentClarifications(id, chapterId)).data
+      if (adjacent.length === 0) return
+      const notes = adjacent.map(a => `• ${a.clarification.answer.length > 80 ? a.clarification.answer.slice(0, 80) + '…' : a.clarification.answer}`).join('\n')
+      if (!confirm(t('clarifications.extendConfirm', { notes }))) return
+      for (const { clarification: c, extendEnd } of adjacent)
+        await updateClarification(id, c.id, {
+          question: c.question, answer: c.answer,
+          range: extendEnd
+            ? { fromChapterId: c.fromChapterId ?? null, toChapterId: chapterId }
+            : { fromChapterId: chapterId, toChapterId: c.toChapterId ?? null },
+        })
+      refreshClarifications()
+    } catch { /* the chapter is added; extending notes is optional */ }
   }
 
   const startEditSection = (s: Section) => {

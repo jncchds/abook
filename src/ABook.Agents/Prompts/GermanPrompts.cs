@@ -197,7 +197,7 @@ public class GermanPrompts : PromptTemplates
           "hasIssues" (boolean — true, wenn irgendein Problem gefunden wurde),
           "issues" (Array von Objekten — jedes Objekt hat diese Felder:
             "type": eines von "continuity", "grammar", "repetition" oder "style",
-            "description": konkrete Beschreibung des Problems — was genau falsch ist und wo,
+            "description": eine kurze Überschrift der Korrektur für den Autor, höchstens 8 Wörter (z. B. "Zeitformwechsel beheben", "Wiederholte Beschreibung der Halle streichen") — der Patch selbst zeigt die Änderung,
             "proposedFix": eine konkrete, umsetzbare Textänderung, die das Problem vollständig behebt,
             "originalText": der EXAKTE wörtliche Text aus dem Kapitel, der ersetzt werden soll.
               Kopiere ZEICHEN FÜR ZEICHEN aus der nummerierten Quelle — mit aller Zeichensetzung,
@@ -216,6 +216,7 @@ public class GermanPrompts : PromptTemplates
 
     private const string IssuesJsonRules =
         """
+        Melde JEDES gefundene Problem — ihre Anzahl ist nicht begrenzt. Behebe jedes, wo immer möglich, durch einfaches Ersetzen: ein wörtlicher Patch (originalText → replacementText), so klein, wie die Kontextregel oben erlaubt.
         KRITISCH: Für jedes Problem außer rewrite MUSST du wörtliche originalText und replacementText angeben.
         Der Editor wendet Patches ohne jeden LLM-Aufruf an — ist originalText nicht Zeichen für Zeichen
         identisch mit dem Kapiteltext, wird der Patch stillschweigend verworfen und das Problem bleibt unbehoben.
@@ -274,7 +275,7 @@ public class GermanPrompts : PromptTemplates
           „wartete zwei Stunden“, obwohl es jetzt 16 Uhr ist)
         - Zustandswechsel ohne Übergang (z. B. Figur sitzt → steht mitten im Satz
           ohne beschriebene Handlung dazwischen)
-        Gib jedes gefundene Problem innerhalb des Kapitels mit dem Typ "rewrite" aus (kein wörtlicher Patch).
+        Gib für jedes Problem innerhalb des Kapitels einen wörtlichen Patch an, wenn das Ersetzen einer Passage es behebt; verwende den Typ "rewrite" nur, wenn es Umformulierungen über mehrere Passagen erfordert.
         Füge die Felder hinzu: Problem (was falsch ist), CanonicalFact (der richtige Zustand, falls er sich aus den
         Figurenkarten oder dem Kapitel-Exposé bestimmen lässt, sonst "choose consistently"), Location (Hinweis auf den
         Absatz, z. B. "Paragraph 3-4"), SuggestedRewrite (optionaler Hinweis). Gib für rewrite-Probleme KEINE
@@ -341,6 +342,25 @@ public class GermanPrompts : PromptTemplates
     // ══ Shared blocks ══════════════════════════════════════════════════════════
 
     public override string AuthorClarificationsHeading => "Klarstellungen des Autors:";
+    public override string AuthorRulesHeading => "Regeln des Autors (brich sie nie):";
+    public override string AuthorStateHeading => "Wie die Dinge stehen (Notizen des Autors zum aktuellen Stand):";
+    public override string AuthorStyleHeading => "Stilvorgaben des Autors:";
+    public override string KindName(ClarificationKind kind) => kind switch
+    {
+        ClarificationKind.Rule => "Regel",
+        ClarificationKind.State => "Stand",
+        ClarificationKind.Style => "Stil",
+        _ => "Notiz",
+    };
+    public override (string Only, string Between, string From, string UpTo) RangeWords =>
+        ("nur Kapitel {a}", "Kapitel {a}–{b}", "ab Kapitel {a}", "bis Kapitel {b}");
+    public override string KeepRulesReminder => "Halte jede der obigen Regeln des Autors ein — brich keine davon.";
+    public override string UnlocatedPatch(string original, string replacement) =>
+        $"Ersetze \"{original}\" durch \"{replacement}\" — im Kapitel kann die Stelle leicht anders lauten; finde sie und korrigiere nur sie.";
+    public override string CheckerRulesInstruction =>
+        "Eine Passage, die eine der obigen Regeln des Autors bricht, ist ein Kontinuitätsproblem: melde sie, mit einem wörtlichen Patch, wenn das Ersetzen der Passage es behebt.";
+    public override string EditorPlanHeading =>
+        "## Das Buch und der Plan dieses Kapitels (Referenz — halte das Kapitel ihm treu und nutze es für alles, was du hinzufügst)";
     public override string BookChatNotesHeading => "Klarstellungen des Autors (Notizen — verweise darauf als N1, N2 …):";
     public override string OpenEnded => "offen (keine feste Zahl)";
 
@@ -682,6 +702,9 @@ public class GermanPrompts : PromptTemplates
         {"message":"Ich lese zuerst Kapitel 3.","conflicts":[],"actions":[],"parts":[{"kind":"chapter_text","chapter":3,"section":null,"name":null}]}
         """;
 
+    public override string BookChatNoteScopeHelp =>
+        "Optional \"changes\": \"kind\" = memo (eine Entscheidung oder Tatsache, Standard), rule (darf nie gebrochen werden — der Writer bekommt sie als Regel, der Checker meldet Verstöße), state (wie die Dinge in ihren Kapiteln stehen) oder style (wie geschrieben wird); \"from\" / \"to\" = Nummer des ersten / letzten Kapitels, für das sie gilt (weglassen für das ganze Buch) — bei der Arbeit an anderen Kapiteln wird sie nicht mitgeschickt. update_note darf nur diese ändern, ohne \"text\".";
+
     protected override string BookChatActionHelp(string type) => type switch
     {
         BookChatActions.UpdatePremise => "\"text\" = die neue Prämisse.",
@@ -716,9 +739,9 @@ public class GermanPrompts : PromptTemplates
         BookChatActions.ReviseChapter => "\"chapter\"; \"instructions\" = was an der geschriebenen Prosa geändert werden soll.",
         BookChatActions.PatchChapter => "\"chapter\"; \"originalText\" = exakt aus dem Kapitel kopierter Text (ein ganzer Satz oder mehr); " +
                                         "\"replacementText\" = was ihn ersetzt. Für kleine, präzise Korrekturen.",
-        BookChatActions.AddNote => "\"text\" = die zu merkende Entscheidung — nur wenn keine vorhandene Notiz (N1, N2 …) dasselbe Thema abdeckt.",
+        BookChatActions.AddNote => "\"text\" = die zu merkende Entscheidung — nur wenn keine vorhandene Notiz (N1, N2 …) dasselbe Thema abdeckt." + " " + BookChatNoteScopeHelp,
         BookChatActions.UpdateNote => "\"name\" = die Notiz (\"N2\"); \"text\" = ihr vollständiger neuer Text, der den alten ersetzt. " +
-                                      "Für eine Entscheidung, die eine vorhandene Notiz ändert, erweitert oder ihr widerspricht.",
+                                      "Für eine Entscheidung, die eine vorhandene Notiz ändert, erweitert oder ihr widerspricht." + " " + BookChatNoteScopeHelp,
         BookChatActions.ArchiveNote => "\"name\" = die Notiz (\"N2\") — entfernt eine Entscheidung, die nicht mehr gilt (bleibt im Archiv).",
         BookChatActions.SetPartRequests => "\"text\" = \"on\" oder \"off\". Schaltet zweistufige Antworten für dieses Buch ein oder aus: Wenn eingeschaltet, " +
                                            "kannst du zuerst den vollständigen Text von Kapiteln, vollständige Kapitelpläne, Figurenkarten " +

@@ -33,6 +33,7 @@
       "sectionGone": "That section isn't in the book any more.",
       "askedRewrite": "✍️ The author asked to rewrite this chapter.",
       "askedWrite": "✍️ The author asked to write this chapter.",
+      "startingNow": "Starting…",
       "rewriteLabel": "Rewrite Chapter {n}: {title}",
       "writeLabel": "Write Chapter {n}: {title}",
       "sectionAllWritten": "Every chapter of Section {n} is written — rewrite them one by one instead.",
@@ -70,6 +71,7 @@
       "publicOnly": "Authentication required in non-public mode."
     },
     "clarificationBoth": "Both the question and the answer are required.",
+    "clarificationRange": "The range's chapters must be active chapters of this book.",
     "autonomousNeedsCount": "An Autonomous book needs a target chapter count.",
     "ragNeedsEmbedding": "Set EmbeddingModelName in LLM settings to enable RAG.",
     "vectorUnavailable": "Vector search unavailable.",

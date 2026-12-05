@@ -73,6 +73,8 @@
     "sectionNotAdded": "Der aufzuteilende Teil wurde nicht hinzugefügt.",
     "summaryFailed": "⚠️ Die Kapitelzusammenfassung konnte nicht geschrieben werden: {detail}",
     "summaryAfterFixes": "📝 Die Kapitelzusammenfassung wird geschrieben, sobald die Korrekturen übernommen oder abgelehnt sind.",
+    "extendNotes": "📌 Das neue Kapitel steht direkt neben dem Bereich einiger Notizen. Sollen sie es einschließen?",
+    "extendNote": "N{n} auf Kapitel {chapter} erweitern",
     "summarizeLabel": "Kapitel {n} erneut zusammenfassen",
     "summarizedSettled": "📝 {name} ist zusammengefasst, jetzt da seine Korrekturen erledigt sind.",
     "checkFailed": "⚠️ Die Kontinuitätsprüfung ist fehlgeschlagen: {detail}",

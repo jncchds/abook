@@ -21,6 +21,8 @@ public sealed class CardState
     public bool InsertBefore { get; set; }
     /// <summary>✍️ Write was pressed while chapters before it are unwritten: the card asks to confirm (Write anyway).</summary>
     public bool ConfirmWrite { get; set; }
+    /// <summary>🧹 Clear was pressed: the card asks to confirm (Clear the text).</summary>
+    public bool ConfirmClear { get; set; }
     /// <summary>main, versions, version, archived, presets, full.</summary>
     public string View { get; set; } = "main";
     /// <summary>The field the next reply to the card fills.</summary>
@@ -61,6 +63,7 @@ public sealed class CardState
         InsertNearChapterId = null;
         InsertBefore = false;
         ConfirmWrite = false;
+        ConfirmClear = false;
     }
 }
 

@@ -74,6 +74,7 @@
     "textNotFound": "the text to replace was not found in Chapter {n} ({reason}).",
     "editPassage": "Edit a passage of Chapter {n}",
     "noNoteText": "no note text.",
+    "noteKind": "\"{kind}\" is not a note kind — use memo, rule, state or style.",
     "noNoteNumber": "no note number (\"name\": \"N2\").",
     "noNote": "there is no note N{n}.",
     "archiveNote": "Archive note N{n}",

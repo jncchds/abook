@@ -417,7 +417,7 @@ public class PromptTemplates
           "waiting two hours" when current time is 4pm)
         - State changes without transition (e.g., character seated → standing mid-sentence
           with no intervening action described)
-        For each intra-chapter issue found, output as type "rewrite" (not verbatim patch).
+        For each intra-chapter issue, give a verbatim patch when replacing one passage resolves it; use type "rewrite" only when it needs rewording across several passages.
         Include fields: Problem (what's wrong), CanonicalFact (correct state if determinable from
         Character Cards or Chapter Outline, otherwise "choose consistently"), Location (paragraph
         hint like "Paragraph 3-4"), SuggestedRewrite (optional guidance). Do NOT provide
@@ -427,7 +427,7 @@ public class PromptTemplates
           "hasIssues" (boolean — true if any issues were found),
           "issues" (array of objects — each object has these fields:
             "type": one of "continuity", "grammar", "repetition", or "style",
-            "description": specific description of the problem, naming what is wrong and where,
+            "description": a short caption of the fix for the author, at most 8 words (e.g. "Fix the tense shift", "Cut the repeated hall description") — the patch itself shows the change,
             "proposedFix": a concrete, actionable text change that fully resolves the issue,
             "originalText": the EXACT verbatim text from the chapter to be replaced.
               Copy CHARACTER-FOR-CHARACTER from the numbered source — including all punctuation,
@@ -443,6 +443,7 @@ public class PromptTemplates
               Provide this even when the phrase appears only once; it is the primary tool for locating the patch.
             use empty array if no issues),
           "summary" (string — one concise sentence describing the overall chapter quality).
+        Report EVERY issue you find — there is no limit on how many. Fix each one by simple replacement whenever you can: a verbatim patch (originalText → replacementText), as small as the context rule above allows.
         CRITICAL: For every non-rewrite issue you MUST provide verbatim originalText and replacementText.
         The editor applies patches without any LLM call — if originalText is not character-for-character
         identical to the chapter text the patch will be silently dropped and the issue goes unfixed.
@@ -493,7 +494,7 @@ public class PromptTemplates
           "hasIssues" (boolean — true if any issues were found),
           "issues" (array of objects — each object has these fields:
             "type": one of "continuity", "grammar", "repetition", or "style",
-            "description": specific description naming the problem and affected chapter(s),
+            "description": a short caption of the fix for the author, at most 8 words, naming the chapter when it is not obvious,
             "proposedFix": a concrete, actionable text change that fully resolves the issue,
             "originalText": the EXACT verbatim text from the chapter to be replaced.
               Copy CHARACTER-FOR-CHARACTER from the numbered source — including all punctuation,
@@ -509,6 +510,7 @@ public class PromptTemplates
               Provide this even when the phrase appears only once; it is the primary tool for locating the patch.
             use empty array if no issues),
           "summary" (string — one concise sentence summarising the overall manuscript quality).
+        Report EVERY issue you find — there is no limit on how many. Fix each one by simple replacement whenever you can: a verbatim patch (originalText → replacementText), as small as the context rule above allows.
         CRITICAL: For every non-rewrite issue you MUST provide verbatim originalText and replacementText.
         The editor applies patches without any LLM call — if originalText is not character-for-character
         identical to the chapter text the patch will be silently dropped and the issue goes unfixed.
@@ -531,17 +533,114 @@ public class PromptTemplates
     public virtual string AuthorClarificationsHeading => "Author clarifications:";
     public virtual string BookChatNotesHeading => "Author clarifications (notes — refer to them as N1, N2 …):";
 
-    /// <summary>
-    /// The premise with the author's active clarifications appended. Use it wherever the premise reaches
-    /// a prompt, so decisions made in the clarification round are never lost.
-    /// </summary>
-    public string Premise(Book book)
+    public virtual string AuthorRulesHeading => "Author's rules (never break them):";
+    public virtual string AuthorStateHeading => "How things stand (the author's notes on the current state):";
+    public virtual string AuthorStyleHeading => "Author's style instructions:";
+
+    /// <summary>The kind's name as the book chat and the notes list show it.</summary>
+    public virtual string KindName(ClarificationKind kind) => kind switch
     {
+        ClarificationKind.Rule => "rule",
+        ClarificationKind.State => "state",
+        ClarificationKind.Style => "style",
+        _ => "memo",
+    };
+
+    /// <summary>How a range reads: one chapter, chapters {a}–{b}, from chapter {a}, up to chapter {b}.</summary>
+    public virtual (string Only, string Between, string From, string UpTo) RangeWords =>
+        ("chapter {a} only", "chapters {a}–{b}", "from chapter {a}", "up to chapter {b}");
+
+    /// <summary>" (chapters 3–5)", " (from chapter 3)", " (up to chapter 5)" — empty for the whole book.</summary>
+    public string RangeSuffix(Clarification c)
+    {
+        var a = c.FromChapterNumber?.ToString() ?? "?";
+        var b = c.ToChapterNumber?.ToString() ?? "?";
+        var words = RangeWords;
+        var text = (c.FromChapterId, c.ToChapterId) switch
+        {
+            (null, null) => null,
+            (not null, not null) when c.FromChapterId == c.ToChapterId => words.Only,
+            (not null, not null) => words.Between,
+            (not null, null) => words.From,
+            _ => words.UpTo,
+        };
+        return text is null ? "" : $" ({text.Replace("{a}", a).Replace("{b}", b)})";
+    }
+
+    /// <summary>The author's notes that apply while one chapter is worked on, by kind (<see cref="ClarificationKind"/>).</summary>
+    public sealed record ChapterNotes(
+        IReadOnlyList<Clarification> Memos, IReadOnlyList<Clarification> Rules,
+        IReadOnlyList<Clarification> States, IReadOnlyList<Clarification> Styles)
+    {
+        public static readonly ChapterNotes None = new([], [], [], []);
+    }
+
+    /// <summary>
+    /// The answered, active clarifications that apply to <paramref name="chapter"/> (its range takes it in), by kind.
+    /// <paramref name="chapters"/> are the book's chapters, archived ones included (a range bound may be archived).
+    /// </summary>
+    public static ChapterNotes NotesFor(IEnumerable<Clarification> clarifications, Chapter chapter, IReadOnlyList<Chapter> chapters)
+    {
+        var applying = AnsweredClarifications(clarifications).Where(c => ClarificationScope.Applies(c, chapter, chapters)).ToList();
+        IReadOnlyList<Clarification> Of(ClarificationKind kind) => applying.Where(c => c.Kind == kind).ToList();
+        return new(Of(ClarificationKind.Memo), Of(ClarificationKind.Rule), Of(ClarificationKind.State), Of(ClarificationKind.Style));
+    }
+
+    private string NoteLines(IEnumerable<Clarification> notes, bool withRange) =>
+        string.Join("\n", notes.Select(c =>
+            QuestionAndAnswer(c.Question.Trim(), c.Answer.Trim() + (withRange ? RangeSuffix(c) : "")).TrimEnd()));
+
+    /// <summary>
+    /// The premise with the author's notes appended. Use it wherever the premise reaches a prompt, so decisions made in the
+    /// clarification round are never lost. With <paramref name="notes"/> (one chapter is worked on) only its memos come
+    /// along — its rules, state and style have blocks of their own (<see cref="ChapterNotesBlock"/>). Without (planning,
+    /// the whole book), every note comes along by kind, the ones for some chapters only marked with their range.
+    /// </summary>
+    public string Premise(Book book, ChapterNotes? notes = null)
+    {
+        if (notes is not null)
+            return notes.Memos.Count == 0 ? book.Premise : $"{book.Premise}\n\n{AuthorClarificationsHeading}\n{NoteLines(notes.Memos, false)}";
         var answered = AnsweredClarifications(book.Clarifications);
         if (answered.Count == 0) return book.Premise;
-        return $"{book.Premise}\n\n{AuthorClarificationsHeading}\n" +
-               string.Join("\n", answered.Select(c => QuestionAndAnswer(c.Question.Trim(), c.Answer.Trim()).TrimEnd()));
+        var sb = new StringBuilder(book.Premise);
+        foreach (var (kind, heading) in new[]
+                 {
+                     (ClarificationKind.Memo, AuthorClarificationsHeading), (ClarificationKind.Rule, AuthorRulesHeading),
+                     (ClarificationKind.State, AuthorStateHeading), (ClarificationKind.Style, AuthorStyleHeading),
+                 })
+        {
+            var ofKind = answered.Where(c => c.Kind == kind).ToList();
+            if (ofKind.Count > 0) sb.Append($"\n\n{heading}\n{NoteLines(ofKind, true)}");
+        }
+        return sb.ToString();
     }
+
+    /// <summary>
+    /// The chapter's rules, state and style notes as blocks of their own, for the writer, the editor and the checker of
+    /// that chapter (its memos go with the premise). Empty when there are none.
+    /// </summary>
+    public string ChapterNotesBlock(ChapterNotes notes) => RulesBlock(notes) + StyleBlock(notes) + StateBlock(notes);
+
+    /// <summary>The chapter's rules as a block of their own — with the system prompt, so they bind the whole answer.</summary>
+    public string RulesBlock(ChapterNotes notes) => NotesBlock(AuthorRulesHeading, notes.Rules);
+    /// <summary>The chapter's style instructions — with the tone and style of the system prompt.</summary>
+    public string StyleBlock(ChapterNotes notes) => NotesBlock(AuthorStyleHeading, notes.Styles);
+    /// <summary>How things stand during the chapter — right before the chapter's outline.</summary>
+    public string StateBlock(ChapterNotes notes) => NotesBlock(AuthorStateHeading, notes.States);
+
+    private string NotesBlock(string heading, IReadOnlyList<Clarification> notes) =>
+        notes.Count == 0 ? "" : $"\n## {heading.TrimEnd(':')}\n{NoteLines(notes, false)}\n";
+
+    /// <summary>The last line of a writing or editing request when the chapter has rules: a reminder to keep them.</summary>
+    public virtual string KeepRulesReminder => "Keep every one of the author's rules above — never break any of them.";
+
+    /// <summary>A check fix whose quoted text was not found in the chapter, as an instruction for the revision.</summary>
+    public virtual string UnlocatedPatch(string original, string replacement) =>
+        $"Replace \"{original}\" with \"{replacement}\" — the chapter may word that passage slightly differently; find it and fix only it.";
+
+    /// <summary>Tells the checker of a chapter with rules that breaking one is an issue.</summary>
+    public virtual string CheckerRulesInstruction =>
+        "A passage that breaks one of the author's rules above is a continuity issue: report it, with a verbatim patch when replacing the passage fixes it.";
 
     /// <summary>The clarifications prompts carry — active and answered, oldest first. The book chat numbers them N1, N2… in this order.</summary>
     public static IReadOnlyList<Clarification> AnsweredClarifications(IEnumerable<Clarification> clarifications) =>
@@ -557,7 +656,16 @@ public class PromptTemplates
         if (answered.Count == 0) return book.Premise;
         return $"{book.Premise}\n\n{BookChatNotesHeading}\n" +
                string.Join("\n", answered.Select((c, i) =>
-                   $"[N{i + 1}] " + QuestionAndAnswer(c.Question.Trim(), c.Answer.Trim()).TrimEnd().Replace("\n", " ")));
+                   $"[N{i + 1}] {NoteTag(c)}" +
+                   QuestionAndAnswer(c.Question.Trim(), c.Answer.Trim()).TrimEnd().Replace("\n", " ")));
+    }
+
+    /// <summary>"(rule, chapters 3–5) " — a note's kind and range for the book chat; empty for a memo on the whole book.</summary>
+    private string NoteTag(Clarification c)
+    {
+        var range = RangeSuffix(c).Trim().TrimStart('(').TrimEnd(')');
+        if (c.Kind == ClarificationKind.Memo && range.Length == 0) return "";
+        return $"({KindName(c.Kind)}{(range.Length > 0 ? ", " + range : "")}) ";
     }
 
     protected static string Ancestor(string ancestorReference) =>
@@ -880,7 +988,12 @@ public class PromptTemplates
     /// </summary>
     public string SectionContext(Section section, IReadOnlyList<Chapter> sectionChapters, Chapter chapter)
     {
-        if (sectionChapters.Count < 2) return "";
+        if (sectionChapters.Count < 2)
+            // A one-chapter section mirrors its chapter's plan — unless the author wrote it differently (it may hold
+            // instructions for the whole section): then it goes along too.
+            return string.IsNullOrWhiteSpace(section.Outline) || section.Outline.Trim() == chapter.Outline.Trim()
+                ? ""
+                : $"\n## {Section(section.Number)}: {section.Title}\n{SectionOutlineLabel}: {section.Outline.Trim()}\n";
         var sb = new StringBuilder();
         sb.AppendLine($"\n## {Section(section.Number)}: {section.Title}");
         sb.AppendLine(SectionPartOf(sectionChapters.ToList().FindIndex(c => c.Id == chapter.Id) + 1, sectionChapters.Count));
@@ -992,6 +1105,29 @@ public class PromptTemplates
     }
 
     // ══ Editor ═════════════════════════════════════════════════════════════════
+
+    public virtual string EditorPlanHeading =>
+        "## The book and this chapter's plan (reference — keep the chapter true to it, and use it for anything you add)";
+
+    /// <summary>
+    /// What the editor needs to know beyond the prose when it revises or expands a chapter: the premise with the chapter's
+    /// memos, the chapter's plan (and its section's), the Story Bible, characters and threads it involves, and the
+    /// author's style, state and rules for this chapter. Appended to the editor's system prompt.
+    /// </summary>
+    public string EditorChapterContext(Book book, Chapter chapter, ChapterNotes notes, string sectionContext,
+        StoryBible? bible, IReadOnlyList<CharacterCard> cards, IReadOnlyList<PlotThread> threads)
+    {
+        var sb = new StringBuilder();
+        sb.AppendLine($"\n{EditorPlanHeading}");
+        sb.AppendLine($"{PremiseLabel}: {Premise(book, notes)}");
+        if (sectionContext.Length > 0) sb.AppendLine(sectionContext);
+        sb.AppendLine($"\n{Chapter(chapter.Number)}: {chapter.Title}");
+        if (!string.IsNullOrWhiteSpace(chapter.Outline)) sb.AppendLine($"{OutlineLabel}: {chapter.Outline.Trim()}");
+        if (chapter.PovCharacter.Length > 0) sb.AppendLine($"{PovLabel}: {chapter.PovCharacter}");
+        sb.Append(WriterContext(bible, cards, threads, ChapterRag.Empty));
+        sb.Append(StyleBlock(notes)).Append(StateBlock(notes)).Append(RulesBlock(notes));
+        return sb.ToString();
+    }
 
     public virtual string StorySoFarHeading => "## Story So Far — Chapter Synopses";
     public virtual string EditorRagCharactersHeading => "### Character Details";
@@ -1210,6 +1346,10 @@ public class PromptTemplates
         {"message":"Let me read Chapter 3 first.","conflicts":[],"actions":[],"parts":[{"kind":"chapter_text","chapter":3,"section":null,"name":null}]}
         """;
 
+    /// <summary>The scope fields of add_note / update_note.</summary>
+    public virtual string BookChatNoteScopeHelp =>
+        "Optional \"changes\": \"kind\" = memo (a decision or fact, the default), rule (must never be broken — the writer gets it as a rule and the checker flags breaking it), state (how things stand during its chapters) or style (how to write); \"from\" / \"to\" = the number of the first / last chapter it applies to (leave them out for the whole book) — while other chapters are worked on it is not sent. update_note may change only these, without \"text\".";
+
     protected virtual string BookChatActionHelp(string type) => type switch
     {
         BookChatActions.UpdatePremise => "\"text\" = the new premise.",
@@ -1244,9 +1384,9 @@ public class PromptTemplates
         BookChatActions.ReviseChapter => "\"chapter\"; \"instructions\" = what to change in the written prose.",
         BookChatActions.PatchChapter => "\"chapter\"; \"originalText\" = text copied exactly from the chapter (a whole sentence or more); " +
                                         "\"replacementText\" = what replaces it. For small, precise fixes.",
-        BookChatActions.AddNote => "\"text\" = the decision to remember — only when no existing note (N1, N2 …) covers the same subject.",
+        BookChatActions.AddNote => "\"text\" = the decision to remember — only when no existing note (N1, N2 …) covers the same subject." + " " + BookChatNoteScopeHelp,
         BookChatActions.UpdateNote => "\"name\" = the note (\"N2\"); \"text\" = its complete new text, replacing the old one. " +
-                                      "For a decision that changes, extends or contradicts an existing note.",
+                                      "For a decision that changes, extends or contradicts an existing note." + " " + BookChatNoteScopeHelp,
         BookChatActions.ArchiveNote => "\"name\" = the note (\"N2\") — removes a decision that no longer holds (kept in the archive).",
         BookChatActions.SetPartRequests => "\"text\" = \"on\" or \"off\". Turns two-step replies on or off for this book: when on, " +
                                            "you may first ask for the full text of chapters, full chapter plans, character cards " +

@@ -197,7 +197,7 @@ public class RussianPrompts : PromptTemplates
           "hasIssues" (boolean — true, если найдена хотя бы одна проблема),
           "issues" (массив объектов — у каждого объекта такие поля:
             "type": одно из "continuity", "grammar", "repetition" или "style",
-            "description": конкретное описание проблемы — что именно не так и где,
+            "description": короткая подпись правки для автора, не больше 8 слов (например, "Исправить смену времени", "Убрать повтор описания зала") — что меняется, показывает сам патч,
             "proposedFix": конкретное действенное изменение текста, полностью устраняющее проблему,
             "originalText": ТОЧНЫЙ дословный текст главы, который нужно заменить.
               Копируй СИМВОЛ В СИМВОЛ из пронумерованного источника — со всей пунктуацией,
@@ -216,6 +216,7 @@ public class RussianPrompts : PromptTemplates
 
     private const string IssuesJsonRules =
         """
+        Сообщай о КАЖДОЙ найденной проблеме — их число не ограничено. Исправляй каждую, где только можно, простой заменой: дословный патч (originalText → replacementText), настолько короткий, насколько позволяет правило о контексте выше.
         КРИТИЧНО: для каждой проблемы, кроме rewrite, ты ОБЯЗАН дать дословные originalText и replacementText.
         Редактор применяет патчи без какого-либо вызова LLM — если originalText не совпадает символ в символ
         с текстом главы, патч будет молча отброшен, и проблема останется неисправленной.
@@ -274,7 +275,7 @@ public class RussianPrompts : PromptTemplates
           «ждал два часа», когда сейчас 16:00)
         - Смены состояния без перехода (например, персонаж сидит → стоит посреди предложения
           без какого-либо описанного действия)
-        Каждую найденную проблему внутри главы выводи с типом "rewrite" (не дословный патч).
+        Для каждой проблемы внутри главы давай дословный патч, если её решает замена одного фрагмента; тип "rewrite" используй, только когда нужно переписать несколько фрагментов.
         Добавь поля: Problem (что не так), CanonicalFact (правильное состояние, если его можно определить из
         карточек персонажей или плана главы, иначе "choose consistently"), Location (подсказка
         абзаца, например "Paragraph 3-4"), SuggestedRewrite (необязательный совет). НЕ давай
@@ -341,6 +342,25 @@ public class RussianPrompts : PromptTemplates
     // ══ Shared blocks ══════════════════════════════════════════════════════════
 
     public override string AuthorClarificationsHeading => "Уточнения автора:";
+    public override string AuthorRulesHeading => "Правила автора (никогда их не нарушай):";
+    public override string AuthorStateHeading => "Положение дел (заметки автора о текущем состоянии):";
+    public override string AuthorStyleHeading => "Указания автора по стилю:";
+    public override string KindName(ClarificationKind kind) => kind switch
+    {
+        ClarificationKind.Rule => "правило",
+        ClarificationKind.State => "состояние",
+        ClarificationKind.Style => "стиль",
+        _ => "заметка",
+    };
+    public override (string Only, string Between, string From, string UpTo) RangeWords =>
+        ("только глава {a}", "главы {a}–{b}", "с главы {a}", "до главы {b}");
+    public override string KeepRulesReminder => "Соблюдай каждое из правил автора выше — не нарушай ни одного.";
+    public override string UnlocatedPatch(string original, string replacement) =>
+        $"Замени \"{original}\" на \"{replacement}\" — в главе этот фрагмент может звучать немного иначе; найди его и исправь только его.";
+    public override string CheckerRulesInstruction =>
+        "Фрагмент, нарушающий одно из правил автора выше, — проблема непрерывности: сообщи о нём, с дословным патчем, если его исправляет замена фрагмента.";
+    public override string EditorPlanHeading =>
+        "## Книга и план этой главы (справка — держи главу верной ему и опирайся на него во всём, что добавляешь)";
     public override string BookChatNotesHeading => "Уточнения автора (заметки — ссылайся на них как N1, N2 …):";
     public override string OpenEnded => "открытое (без фиксированного числа)";
 
@@ -682,6 +702,9 @@ public class RussianPrompts : PromptTemplates
         {"message":"Сначала прочитаю главу 3.","conflicts":[],"actions":[],"parts":[{"kind":"chapter_text","chapter":3,"section":null,"name":null}]}
         """;
 
+    public override string BookChatNoteScopeHelp =>
+        "Необязательно \"changes\": \"kind\" = memo (решение или факт, по умолчанию), rule (нельзя нарушать никогда — writer получает её как правило, checker отмечает нарушения), state (положение дел в её главах) или style (как писать); \"from\" / \"to\" = номер первой / последней главы, к которой она относится (не указывай для всей книги) — при работе над другими главами она не передаётся. update_note может менять только их, без \"text\".";
+
     protected override string BookChatActionHelp(string type) => type switch
     {
         BookChatActions.UpdatePremise => "\"text\" = новый замысел.",
@@ -716,9 +739,9 @@ public class RussianPrompts : PromptTemplates
         BookChatActions.ReviseChapter => "\"chapter\"; \"instructions\" = что изменить в написанной прозе.",
         BookChatActions.PatchChapter => "\"chapter\"; \"originalText\" = текст, точно скопированный из главы (целое предложение или больше); " +
                                         "\"replacementText\" = чем его заменить. Для мелких точных исправлений.",
-        BookChatActions.AddNote => "\"text\" = решение, которое нужно запомнить, — только когда ни одна существующая заметка (N1, N2 …) не охватывает ту же тему.",
+        BookChatActions.AddNote => "\"text\" = решение, которое нужно запомнить, — только когда ни одна существующая заметка (N1, N2 …) не охватывает ту же тему." + " " + BookChatNoteScopeHelp,
         BookChatActions.UpdateNote => "\"name\" = заметка (\"N2\"); \"text\" = её полный новый текст, заменяющий старый. " +
-                                      "Для решения, которое меняет, расширяет или противоречит существующей заметке.",
+                                      "Для решения, которое меняет, расширяет или противоречит существующей заметке." + " " + BookChatNoteScopeHelp,
         BookChatActions.ArchiveNote => "\"name\" = заметка (\"N2\") — удаляет решение, которое больше не действует (сохраняется в архиве).",
         BookChatActions.SetPartRequests => "\"text\" = \"on\" или \"off\". Включает или выключает двухшаговые ответы для этой книги: когда включено, " +
                                            "ты можешь сначала попросить полный текст глав, полные планы глав, карточки персонажей " +

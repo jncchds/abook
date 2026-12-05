@@ -172,6 +172,7 @@ public class BookChatSectionApplyTests
                             .Where(p => p.CreatedAt >= (DateTime)args![1]! && p.Status is ChatProposalStatus.Pending or ChatProposalStatus.Failed).ToList();
                     case nameof(IBookRepository.UpdateProposalAsync): return null;
                     case nameof(IBookRepository.DiscardPendingChanges): return null;
+                    case nameof(IBookRepository.GetClarificationsAsync): return (IReadOnlyList<Clarification>)[];
                     default: throw new NotSupportedException(method.Name);
                 }
             }

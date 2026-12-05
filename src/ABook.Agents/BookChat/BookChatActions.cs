@@ -242,6 +242,12 @@ public static partial class BookChatActions
     }
 
     /// <summary>The fields each action may change (canonical spelling).</summary>
+    /// <summary>
+    /// A note's scope fields: "kind" (memo, rule, state, style) and its chapter range "from" / "to" (chapter numbers; ""
+    /// or 0 = the start / the end of the book).
+    /// </summary>
+    public static readonly string[] NoteFields = ["kind", "from", "to"];
+
     public static IReadOnlyList<string> FieldsOf(string type) => type switch
     {
         UpdateStoryBible => BookContentRender.BibleFields,
@@ -250,6 +256,7 @@ public static partial class BookChatActions
         AddChapter or UpdateChapterOutline => BookContentRender.ChapterFields,
         AddSection or UpdateSectionPlan => BookContentRender.SectionPlanFields,
         MoveChapter or MoveSection => ["after"],
+        AddNote or UpdateNote => NoteFields,
         BreakDownSection => [BookContentRender.PlannedChaptersField],
         _ => [],
     };
@@ -701,9 +708,12 @@ public static partial class BookChatActions
                 }
 
                 case AddNote:
+                {
                     if ((a.Text ?? a.Instructions) is not string note) return Texts.T("actions.noNoteText");
-                    actions.Add(Make(Payload(a.Type, text: note), "Note a decision", BookContentService.NoteTarget));
+                    if (NoteScopeOf(changes) is { Error: { } scopeError }) return scopeError;
+                    actions.Add(Make(Payload(a.Type, text: note, changes: NoteScopeOf(changes).Scope?.ToChanges()), "Note a decision", BookContentService.NoteTarget));
                     return null;
+                }
 
                 case UpdateNote or ArchiveNote:
                 {
@@ -718,9 +728,13 @@ public static partial class BookChatActions
                         actions.Add(Make(Payload(a.Type, name: $"N{number}"), Texts.T("actions.archiveNote", new { n = number }), BookContentService.NoteIdTarget(target.Id)));
                         return null;
                     }
-                    if ((a.Text ?? a.Instructions) is not string text) return Texts.T("actions.noNewNoteText");
-                    if (text.Trim() == target.Text.Trim()) return Texts.T("actions.noteSame", new { n = number });
-                    actions.Add(Make(Payload(a.Type, name: $"N{number}", text: text), Texts.T("actions.updateNote", new { n = number }), BookContentService.NoteIdTarget(target.Id)));
+                    var (scope, error) = NoteScopeOf(changes);
+                    if (error is not null) return error;
+                    var text = a.Text ?? a.Instructions;
+                    if (text is null && scope is null) return Texts.T("actions.noNewNoteText");
+                    if (scope is null && text!.Trim() == target.Text.Trim()) return Texts.T("actions.noteSame", new { n = number });
+                    actions.Add(Make(Payload(a.Type, name: $"N{number}", text: text, changes: scope?.ToChanges()),
+                        Texts.T("actions.updateNote", new { n = number }), BookContentService.NoteIdTarget(target.Id)));
                     return null;
                 }
 
@@ -734,6 +748,35 @@ public static partial class BookChatActions
                 }
             }
             return Texts.T("actions.unknown", new { type = a.Type });
+        }
+
+        // A note's "kind" / "from" / "to" as a scope with chapter ids (chapters may move before it is applied).
+        (NoteScope? Scope, string? Error) NoteScopeOf(Dictionary<string, string> fields)
+        {
+            ClarificationKind? kind = null;
+            if (fields.TryGetValue("kind", out var k) && k.Trim().Length > 0)
+            {
+                if (!Enum.TryParse<ClarificationKind>(k.Trim(), true, out var parsed) || int.TryParse(k, out _))
+                    return (null, Texts.T("actions.noteKind", new { kind = k }));
+                kind = parsed;
+            }
+            var hasRange = fields.ContainsKey("from") || fields.ContainsKey("to");
+            int? Bound(string key, out string? err)
+            {
+                err = null;
+                if (!fields.TryGetValue(key, out var v) || v.Trim() is "" or "0" or "start" or "end") return null;
+                var n = BookContentRender.Number(v);
+                var chapter = n is null ? null : chapters.FirstOrDefault(c => c.Number == n);
+                if (chapter is null) err = Texts.T("actions.noChapter", new { n = v.Trim() });
+                return chapter?.Id;
+            }
+            var from = Bound("from", out var fromError);
+            var to = Bound("to", out var toError);
+            if ((fromError ?? toError) is { } e) return (null, e);
+            if (from is int f && to is int t
+                && chapters.FindIndex(c => c.Id == f) > chapters.FindIndex(c => c.Id == t)) (from, to) = (to, from);
+            var scope = new NoteScope(kind, hasRange, from, to);
+            return (scope.IsEmpty ? null : scope, null);
         }
 
         (Dictionary<string, string> Known, List<string> Unknown) Fields(RawChatAction a)

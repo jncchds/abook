@@ -454,6 +454,11 @@ public sealed partial class TelegramCardService
                 ? B(ctx, Texts.T("cards.r.writeAnyway"), "write!", style: "danger")
                 : B(ctx, string.IsNullOrWhiteSpace(chapter.Content) ? Texts.T("cards.r.write") : Texts.T("cards.r.rewrite"), "write"));
             rows.Add(actions);
+            // 🧹 Clear the text back to the outline (asks first) — anyone who can write it.
+            if (!string.IsNullOrWhiteSpace(chapter.Content))
+                rows.Add([s.ConfirmClear
+                    ? B(ctx, Texts.T("cards.r.clearConfirm"), "clr!", style: "danger")
+                    : B(ctx, Texts.T("cards.r.clear"), "clr")]);
             // The same runs as the web UI's chapter menu (ChapterRunService) — for written chapters, with Control.
             if (ctx.CanControl && !string.IsNullOrWhiteSpace(chapter.Content))
             {

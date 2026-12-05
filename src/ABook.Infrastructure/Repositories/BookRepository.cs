@@ -41,10 +41,10 @@ public class BookRepository : IBookRepository
     private async Task<Book?> WithClarificationsAsync(Book? book)
     {
         if (book is not null)
-            book.Clarifications = await _db.Clarifications.AsNoTracking()
+            book.Clarifications = await WithChapterNumbersAsync(await _db.Clarifications.AsNoTracking()
                 .Where(c => c.BookId == book.Id && !c.IsArchived)
                 .OrderBy(c => c.CreatedAt).ThenBy(c => c.Id)
-                .ToListAsync();
+                .ToListAsync());
         return book;
     }
 
@@ -1083,7 +1083,9 @@ public class BookRepository : IBookRepository
             .Where(m => m.Status == BookChatMessageStatus.Pending)
             .ExecuteUpdateAsync(s => s.SetProperty(m => m.Status, BookChatMessageStatus.Failed));
         // Tracked, not ExecuteUpdate: proposals are in the change log (ContentRevision), which only sees tracked saves.
-        var interrupted = await _db.ChatProposals.Where(p => p.Status == ChatProposalStatus.Applying).ToListAsync();
+        // Applying, or queued behind nothing (a button's action whose run never got to it).
+        var interrupted = await _db.ChatProposals.Where(p => p.Status == ChatProposalStatus.Applying
+            || (p.Status == ChatProposalStatus.Queued && p.QueuedAfterProposalId == null)).ToListAsync();
         foreach (var p in interrupted)
         {
             p.Status = ChatProposalStatus.Failed;
@@ -1098,13 +1100,29 @@ public class BookRepository : IBookRepository
 
     // Untracked: a planning run polls this while the author answers in other requests.
     public async Task<IReadOnlyList<Clarification>> GetClarificationsAsync(int bookId, bool includeArchived = false) =>
-        await _db.Clarifications.AsNoTracking()
+        await WithChapterNumbersAsync(await _db.Clarifications.AsNoTracking()
             .Where(c => c.BookId == bookId && (includeArchived || !c.IsArchived))
             .OrderBy(c => c.CreatedAt).ThenBy(c => c.Id)
-            .ToListAsync();
+            .ToListAsync());
 
     public async Task<Clarification?> GetClarificationAsync(int bookId, int clarificationId) =>
-        await _db.Clarifications.FirstOrDefaultAsync(c => c.BookId == bookId && c.Id == clarificationId);
+        (await WithChapterNumbersAsync(await _db.Clarifications
+            .Where(c => c.BookId == bookId && c.Id == clarificationId).ToListAsync())).FirstOrDefault();
+
+    /// <summary>Fills the display numbers of each clarification's range bounds (<see cref="Clarification.FromChapterNumber"/>).</summary>
+    private async Task<List<Clarification>> WithChapterNumbersAsync(List<Clarification> clarifications)
+    {
+        var ids = clarifications.SelectMany(c => new[] { c.FromChapterId, c.ToChapterId }).OfType<int>().Distinct().ToList();
+        if (ids.Count == 0) return clarifications;
+        var numbers = await _db.Chapters.AsNoTracking().Where(c => ids.Contains(c.Id) && !c.IsArchived)
+            .ToDictionaryAsync(c => c.Id, c => c.Number);
+        foreach (var c in clarifications)
+        {
+            c.FromChapterNumber = c.FromChapterId is int f && numbers.TryGetValue(f, out var from) ? from : null;
+            c.ToChapterNumber = c.ToChapterId is int t && numbers.TryGetValue(t, out var to) ? to : null;
+        }
+        return clarifications;
+    }
 
     // AnsweredAt records the first answer, whichever path gives it — the metadata timeline relies on it.
     public async Task<Clarification> AddClarificationAsync(Clarification clarification, string? createdBy = null)

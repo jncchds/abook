@@ -197,7 +197,7 @@ public class PolishPrompts : PromptTemplates
           "hasIssues" (boolean — true, jeśli znaleziono jakikolwiek problem),
           "issues" (tablica obiektów — każdy obiekt ma te pola:
             "type": jedno z "continuity", "grammar", "repetition" lub "style",
-            "description": konkretny opis problemu — co dokładnie jest nie tak i gdzie,
+            "description": krótki podpis poprawki dla autora, najwyżej 8 słów (np. "Popraw zmianę czasu", "Usuń powtórzony opis sali") — sama łatka pokazuje zmianę,
             "proposedFix": konkretna, wykonalna zmiana tekstu, która w pełni rozwiązuje problem,
             "originalText": DOKŁADNY, dosłowny tekst rozdziału do zastąpienia.
               Kopiuj ZNAK PO ZNAKU z ponumerowanego źródła — z całą interpunkcją,
@@ -216,6 +216,7 @@ public class PolishPrompts : PromptTemplates
 
     private const string IssuesJsonRules =
         """
+        Zgłoś KAŻDY znaleziony problem — ich liczba nie jest ograniczona. Każdy naprawiaj, gdy tylko się da, prostą zamianą: dosłowna łatka (originalText → replacementText), tak mała, jak pozwala powyższa reguła kontekstu.
         KRYTYCZNE: dla każdego problemu poza rewrite MUSISZ podać dosłowne originalText i replacementText.
         Redaktor nakłada łatki bez żadnego wywołania LLM — jeśli originalText nie jest identyczny znak po znaku
         z tekstem rozdziału, łatka zostanie po cichu odrzucona, a problem pozostanie nienaprawiony.
@@ -274,7 +275,7 @@ public class PolishPrompts : PromptTemplates
           „czekał dwie godziny”, gdy jest 16:00)
         - Zmiany stanu bez przejścia (np. postać siedzi → stoi w połowie zdania
           bez opisanej czynności pośredniej)
-        Każdy znaleziony problem w obrębie rozdziału zwracaj z typem "rewrite" (nie dosłowna łatka).
+        Dla każdego problemu w obrębie rozdziału podaj dosłowną łatkę, gdy zamiana jednego fragmentu go rozwiązuje; typu "rewrite" używaj tylko wtedy, gdy wymaga przeredagowania kilku fragmentów.
         Dodaj pola: Problem (co jest nie tak), CanonicalFact (właściwy stan, jeśli da się go ustalić z
         kart postaci lub planu rozdziału, w przeciwnym razie "choose consistently"), Location (wskazówka
         akapitu, np. "Paragraph 3-4"), SuggestedRewrite (opcjonalna wskazówka). NIE podawaj
@@ -341,6 +342,25 @@ public class PolishPrompts : PromptTemplates
     // ══ Shared blocks ══════════════════════════════════════════════════════════
 
     public override string AuthorClarificationsHeading => "Doprecyzowania autora:";
+    public override string AuthorRulesHeading => "Zasady autora (nigdy ich nie łam):";
+    public override string AuthorStateHeading => "Jak stoją sprawy (notatki autora o bieżącym stanie):";
+    public override string AuthorStyleHeading => "Wskazówki stylistyczne autora:";
+    public override string KindName(ClarificationKind kind) => kind switch
+    {
+        ClarificationKind.Rule => "zasada",
+        ClarificationKind.State => "stan",
+        ClarificationKind.Style => "styl",
+        _ => "notatka",
+    };
+    public override (string Only, string Between, string From, string UpTo) RangeWords =>
+        ("tylko rozdział {a}", "rozdziały {a}–{b}", "od rozdziału {a}", "do rozdziału {b}");
+    public override string KeepRulesReminder => "Przestrzegaj każdej z powyższych zasad autora — nie łam żadnej z nich.";
+    public override string UnlocatedPatch(string original, string replacement) =>
+        $"Zamień \"{original}\" na \"{replacement}\" — w rozdziale ten fragment może brzmieć nieco inaczej; znajdź go i popraw tylko jego.";
+    public override string CheckerRulesInstruction =>
+        "Fragment łamiący którąś z powyższych zasad autora to problem ciągłości: zgłoś go, z dosłowną łatką, gdy zamiana fragmentu go naprawia.";
+    public override string EditorPlanHeading =>
+        "## Książka i plan tego rozdziału (odniesienie — trzymaj się go w rozdziale i korzystaj z niego przy wszystkim, co dodajesz)";
     public override string BookChatNotesHeading => "Doprecyzowania autora (notatki — odwołuj się do nich jako N1, N2 …):";
     public override string OpenEnded => "otwarta (bez ustalonej liczby)";
 
@@ -682,6 +702,9 @@ public class PolishPrompts : PromptTemplates
         {"message":"Najpierw przeczytam rozdział 3.","conflicts":[],"actions":[],"parts":[{"kind":"chapter_text","chapter":3,"section":null,"name":null}]}
         """;
 
+    public override string BookChatNoteScopeHelp =>
+        "Opcjonalnie \"changes\": \"kind\" = memo (decyzja lub fakt, domyślnie), rule (nigdy nie wolno jej złamać — writer dostaje ją jako zasadę, checker zgłasza jej złamanie), state (jak stoją sprawy w jej rozdziałach) lub style (jak pisać); \"from\" / \"to\" = numer pierwszego / ostatniego rozdziału, którego dotyczy (pomiń dla całej książki) — przy pracy nad innymi rozdziałami nie jest wysyłana. update_note może zmienić tylko je, bez \"text\".";
+
     protected override string BookChatActionHelp(string type) => type switch
     {
         BookChatActions.UpdatePremise => "\"text\" = nowe założenie fabuły.",
@@ -716,9 +739,9 @@ public class PolishPrompts : PromptTemplates
         BookChatActions.ReviseChapter => "\"chapter\"; \"instructions\" = co zmienić w napisanej prozie.",
         BookChatActions.PatchChapter => "\"chapter\"; \"originalText\" = tekst skopiowany dokładnie z rozdziału (całe zdanie lub więcej); " +
                                         "\"replacementText\" = czym go zastąpić. Do drobnych, precyzyjnych poprawek.",
-        BookChatActions.AddNote => "\"text\" = decyzja do zapamiętania — tylko gdy żadna istniejąca notatka (N1, N2 …) nie obejmuje tego samego tematu.",
+        BookChatActions.AddNote => "\"text\" = decyzja do zapamiętania — tylko gdy żadna istniejąca notatka (N1, N2 …) nie obejmuje tego samego tematu." + " " + BookChatNoteScopeHelp,
         BookChatActions.UpdateNote => "\"name\" = notatka (\"N2\"); \"text\" = jej pełny nowy tekst, zastępujący stary. " +
-                                      "Dla decyzji, która zmienia, rozszerza lub przeczy istniejącej notatce.",
+                                      "Dla decyzji, która zmienia, rozszerza lub przeczy istniejącej notatce." + " " + BookChatNoteScopeHelp,
         BookChatActions.ArchiveNote => "\"name\" = notatka (\"N2\") — usuwa decyzję, która już nie obowiązuje (zostaje w archiwum).",
         BookChatActions.SetPartRequests => "\"text\" = \"on\" lub \"off\". Włącza lub wyłącza dwuetapowe odpowiedzi dla tej książki: gdy są włączone, " +
                                            "możesz najpierw poprosić o pełny tekst rozdziałów, pełne plany rozdziałów, karty postaci " +

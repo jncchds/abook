@@ -74,6 +74,7 @@
     "textNotFound": "der zu ersetzende Text wurde in Kapitel {n} nicht gefunden ({reason}).",
     "editPassage": "Eine Passage von Kapitel {n} bearbeiten",
     "noNoteText": "kein Notiztext.",
+    "noteKind": "„{kind}“ ist keine Notizart — verwende memo, rule, state oder style.",
     "noNoteNumber": "keine Notiznummer („name“: „N2“).",
     "noNote": "es gibt keine Notiz N{n}.",
     "archiveNote": "Notiz N{n} archivieren",

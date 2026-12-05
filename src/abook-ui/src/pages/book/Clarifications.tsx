@@ -4,19 +4,21 @@ import {
   createClarification, updateClarification, archiveClarification, unarchiveClarification,
   getClarificationHistory, restoreClarificationVersion,
 } from '../../api'
-import type { Clarification, ClarificationVersion } from '../../api'
+import { CLARIFICATION_KINDS } from '../../api'
+import type { Clarification, ClarificationKind, ClarificationVersion } from '../../api'
 import PhaseActionBar from '../../components/PhaseActionBar'
 import ActionMenu from '../../components/ActionMenu'
 import { formatDateTime, useT } from '../../i18n'
 
-type Draft = { question: string; answer: string }
+type Draft = { question: string; answer: string; kind: ClarificationKind; fromChapterId: number | null; toChapterId: number | null }
+const emptyDraft: Draft = { question: '', answer: '', kind: 'Memo', fromChapterId: null, toChapterId: null }
 
 export default function Clarifications() {
   const { book, clarifications, setClarifications, refreshClarifications, refreshBook, runStatus } = useBookContext()
   const t = useT()
 
   const [editingId, setEditingId] = useState<number | 'new' | null>(null)
-  const [draft, setDraft] = useState<Draft>({ question: '', answer: '' })
+  const [draft, setDraft] = useState<Draft>(emptyDraft)
   const [answers, setAnswers] = useState<Record<number, string>>({})
   const [busyId, setBusyId] = useState<number | 'new' | null>(null)
   const [error, setError] = useState<string | null>(null)
@@ -32,6 +34,23 @@ export default function Clarifications() {
   const answered = clarifications.filter(c => !c.isOpen && !c.isArchived)
   const archived = clarifications.filter(c => c.isArchived)
   const plannerWaiting = runStatus?.state === 'WaitingForInput' && runStatus.role === 'Planner'
+  const chapters = (book.chapters ?? []).filter(c => !c.isArchived).sort((a, b) => a.number - b.number)
+
+  /** "Rule · Ch. 3–5": the kind (when not a plain memo) and the range (when not the whole book). */
+  const scopeBadges = (c: Clarification) => {
+    const a = c.fromChapterNumber ?? '?', b = c.toChapterNumber ?? '?'
+    const range = c.fromChapterId == null && c.toChapterId == null ? null
+      : c.fromChapterId != null && c.fromChapterId === c.toChapterId ? t('clarifications.rangeOnly', { a })
+      : c.fromChapterId != null && c.toChapterId != null ? t('clarifications.rangeBetween', { a, b })
+      : c.fromChapterId != null ? t('clarifications.rangeFrom', { a }) : t('clarifications.rangeUpTo', { b })
+    if (c.kind === 'Memo' && !range) return null
+    return (
+      <span style={{ display: 'inline-flex', gap: '0.35rem', marginLeft: '0.5rem', verticalAlign: 'middle' }}>
+        {c.kind !== 'Memo' && <span className="history-source-badge" title={t(`clarifications.kindHints.${c.kind}`)}>{t(`clarifications.kinds.${c.kind}`)}</span>}
+        {range && <span className="history-source-badge" title={t('clarifications.rangeHint')}>{range}</span>}
+      </span>
+    )
+  }
 
   const replace = (c: Clarification) => setClarifications(prev => prev.map(x => x.id === c.id ? c : x))
 
@@ -67,18 +86,24 @@ export default function Clarifications() {
 
   const startEdit = (c: Clarification | null) => {
     setEditingId(c ? c.id : 'new')
-    setDraft(c ? { question: c.question, answer: c.answer } : { question: '', answer: '' })
+    setDraft(c
+      ? { question: c.question, answer: c.answer, kind: c.kind ?? 'Memo', fromChapterId: c.fromChapterId ?? null, toChapterId: c.toChapterId ?? null }
+      : emptyDraft)
   }
 
   const saveEdit = () => {
     if (!draft.question.trim() || !draft.answer.trim() || editingId === null) return
     const id = editingId
+    const data = {
+      question: draft.question, answer: draft.answer, kind: draft.kind,
+      range: { fromChapterId: draft.fromChapterId, toChapterId: draft.toChapterId },
+    }
     return run(id, async () => {
       if (id === 'new') {
-        const r = await createClarification(bookId, draft)
+        const r = await createClarification(bookId, data)
         setClarifications(prev => [...prev, r.data])
       } else {
-        replace((await updateClarification(bookId, id, draft)).data)
+        replace((await updateClarification(bookId, id, data)).data)
       }
       setEditingId(null)
     }, false)
@@ -135,6 +160,27 @@ export default function Clarifications() {
     <div className="char-edit-form">
       <label>{t('clarifications.question')}<textarea autoFocus rows={2} value={draft.question} onChange={e => setDraft(d => ({ ...d, question: e.target.value }))} /></label>
       <label>{t('clarifications.answer')}<textarea rows={3} value={draft.answer} onChange={e => setDraft(d => ({ ...d, answer: e.target.value }))} /></label>
+      <label>{t('clarifications.kind')}
+        <select value={draft.kind} onChange={e => setDraft(d => ({ ...d, kind: e.target.value as ClarificationKind }))}>
+          {CLARIFICATION_KINDS.map(k => <option key={k} value={k}>{t(`clarifications.kinds.${k}`)}</option>)}
+        </select>
+        <small className="empty">{t(`clarifications.kindHints.${draft.kind}`)}</small>
+      </label>
+      <div style={{ display: 'flex', gap: '0.75rem', flexWrap: 'wrap' }}>
+        <label style={{ flex: '1 1 12rem' }}>{t('clarifications.fromChapter')}
+          <select value={draft.fromChapterId ?? ''} onChange={e => setDraft(d => ({ ...d, fromChapterId: e.target.value ? Number(e.target.value) : null }))}>
+            <option value="">— {t('clarifications.bookStart')}</option>
+            {chapters.map(c => <option key={c.id} value={c.id}>{c.number}. {c.title}</option>)}
+          </select>
+        </label>
+        <label style={{ flex: '1 1 12rem' }}>{t('clarifications.toChapter')}
+          <select value={draft.toChapterId ?? ''} onChange={e => setDraft(d => ({ ...d, toChapterId: e.target.value ? Number(e.target.value) : null }))}>
+            <option value="">— {t('clarifications.bookEnd')}</option>
+            {chapters.map(c => <option key={c.id} value={c.id}>{c.number}. {c.title}</option>)}
+          </select>
+        </label>
+      </div>
+      <small className="empty">{t('clarifications.rangeHint')}</small>
       <div className="actions">
         <button disabled={busyId !== null || !draft.question.trim() || !draft.answer.trim()} onClick={saveEdit}>
           {busyId === editingId ? t('common.saving') : t('common.save')}
@@ -203,7 +249,7 @@ export default function Clarifications() {
             <div className="book-list-card-left">
               {editingId === c.id ? editor : (
                 <>
-                  <h3>{c.question}</h3>
+                  <h3>{c.question}{scopeBadges(c)}</h3>
                   <p className="blc-premise" style={{ whiteSpace: 'pre-wrap' }}>{c.answer}</p>
                   {c.origin && <p className="message-origin">✈️ {c.origin}</p>}
                   {history(c)}

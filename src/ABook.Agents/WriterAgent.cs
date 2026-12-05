@@ -34,14 +34,20 @@ public class WriterAgent : AgentBase
         var synopsesBlock = await BuildChapterSynopsesAsync(bookId, chapter.Number, ct);
         var prevEnding = await GetPreviousChapterEndingAsync(bookId, chapter.Number, paragraphCount: 3);
         var sectionContext = await BuildSectionContextAsync(bookId, chapter);
+        // The author's notes for this chapter: memos with the premise, rules and style with the system prompt, the
+        // state right before the outline, and a closing reminder to keep the rules.
+        var notes = await ChapterNotesAsync(book, chapter);
 
         var basePrompt = !string.IsNullOrWhiteSpace(book.WriterSystemPrompt)
-            ? InterpolateSystemPrompt(book.WriterSystemPrompt, book, bible)
-            : InterpolateSystemPrompt(DefaultPrompts.Writer, book, bible);
+            ? InterpolateSystemPrompt(book.WriterSystemPrompt, book, bible, notes: notes)
+            : InterpolateSystemPrompt(DefaultPrompts.Writer, book, bible, notes: notes);
+        var user = Prompts.Current.WriterUser(chapter, synopsesBlock, authorInstructions, sectionContext + Prompts.Current.StateBlock(notes));
+        if (notes.Rules.Count > 0) user = user.TrimEnd() + "\n" + Prompts.Current.KeepRulesReminder;
         var messages = new List<LlmChatMessage>
         {
-            new(LlmChatRole.System, Prompts.Current.WriterSystem(basePrompt, book, chapter, contextBlock, prevEnding)),
-            new(LlmChatRole.User, Prompts.Current.WriterUser(chapter, synopsesBlock, authorInstructions, sectionContext)),
+            new(LlmChatRole.System, Prompts.Current.WriterSystem(basePrompt, book, chapter,
+                contextBlock + Prompts.Current.StyleBlock(notes) + Prompts.Current.RulesBlock(notes), prevEnding)),
+            new(LlmChatRole.User, user),
         };
 
         var content = await StreamResponseAsync(client, config, messages, bookId, chapterId, AgentRole.Writer, ct);
@@ -61,36 +67,12 @@ public class WriterAgent : AgentBase
         }
     }
 
-    /// <summary>The section's plan and its other chapters, for a chapter of a section with several; empty otherwise.</summary>
-    private async Task<string> BuildSectionContextAsync(int bookId, Chapter chapter)
-    {
-        if (chapter.SectionId is not int sid || await Repo.GetSectionAsync(bookId, sid) is not { } section) return "";
-        var sectionChapters = (await Repo.GetChaptersAsync(bookId)).Where(c => c.SectionId == sid).ToList();
-        return Prompts.Current.SectionContext(section, sectionChapters, chapter);
-    }
-
     /// <summary>Loads the cards, threads and prior-chapter passages relevant to this chapter and formats them.</summary>
     private async Task<string> BuildWriterContextAsync(
         int bookId, Chapter chapter, StoryBible? bible, LlmConfiguration config, CancellationToken ct)
     {
-        var allCards = await Repo.GetCharacterCardsAsync(bookId);
-        var involvedNames = ParseNameList(chapter.CharactersInvolvedJson);
-        var cards = involvedNames.Count > 0
-            ? allCards.Where(c => involvedNames.Contains(c.Name, StringComparer.OrdinalIgnoreCase)).ToList()
-            : allCards.Where(c => c.Role == CharacterRole.Protagonist || c.Role == CharacterRole.Antagonist).ToList();
-
-        var allThreads = await Repo.GetPlotThreadsAsync(bookId);
-        var activeThreadNames = ParseNameList(chapter.PlotThreadsJson);
-        // Threads' "introduced in" counts sections.
-        var sectionNumber = chapter.SectionId is int sid && await Repo.GetSectionAsync(bookId, sid) is { } section
-            ? section.Number : chapter.Number;
-        var threads = activeThreadNames.Count > 0
-            ? allThreads.Where(t => activeThreadNames.Contains(t.Name, StringComparer.OrdinalIgnoreCase)).ToList()
-            : allThreads.Where(t => t.Status == PlotThreadStatus.Active
-                && (t.IntroducedChapterNumber == null || t.IntroducedChapterNumber <= sectionNumber)).ToList();
-
+        var (cards, threads) = await ChapterCastAsync(bookId, chapter);
         var rag = await GetChapterRagAsync(bookId, chapter, config, includeRepeatedPhrases: false, ct);
-
         return Prompts.Current.WriterContext(bible, cards, threads, rag);
     }
 }

@@ -707,6 +707,28 @@ public class BookContentService : AgentBase
 
     // ── Prose ───────────────────────────────────────────────────────────────────
 
+    /// <summary>
+    /// 🧹 Clears a chapter back to its outline: a new, empty version (the written one stays in its history, where it can
+    /// be restored), its summary dropped and its passages removed from RAG — so nothing written later leans on the old
+    /// text. <paramref name="createdBy"/> is who asked ("user", "telegram").
+    /// </summary>
+    public async Task<ContentChange> ClearProseAsync(int bookId, int chapterId, string createdBy, CancellationToken ct = default)
+    {
+        var chapter = await LoadActiveChapterAsync(bookId, chapterId);
+        var before = chapter.Content;
+        if (before.Trim().Length == 0) throw new InvalidOperationException(Texts.T("chat.notWritten", new { n = chapter.Number }));
+        await Repo.AddChapterVersionAsync(CreateChapterVersion(chapter, "", ChapterStatus.Outlined, createdBy));
+        try { await VectorStore.DeleteChapterChunksAsync(bookId, chapterId, ct); }
+        catch (Exception ex) { Logger.LogWarning(ex, "[Book {BookId}] Removing chapter chunks failed.", bookId); }
+        chapter = await LoadActiveChapterAsync(bookId, chapterId);
+        chapter.Summary = string.Empty;
+        chapter.SummaryVersionId = null;
+        chapter.Status = ChapterStatus.Outlined;
+        await Repo.UpdateChapterAsync(chapter);
+        await Notifier.NotifyChapterUpdatedAsync(bookId, chapterId, ct);
+        return new ContentChange(Texts.T("content.proseCleared", new { n = chapter.Number }), before, "", chapterId);
+    }
+
     /// <summary>The chapter's active version id, or null when it has none (never written).</summary>
     public async Task<int?> ActiveVersionIdAsync(int bookId, int chapterId) =>
         (await Repo.GetActiveChapterVersionIdsAsync(bookId)).TryGetValue(chapterId, out var id) ? id : null;
@@ -749,34 +771,42 @@ public class BookContentService : AgentBase
     // ── Notes ───────────────────────────────────────────────────────────────────
 
     /// <summary>Saves a lasting decision as a clarification, so every later prompt carries it.</summary>
-    public async Task<ContentChange> AddNoteAsync(int bookId, string text)
+    public async Task<ContentChange> AddNoteAsync(int bookId, string text, NoteScope? scope = null)
     {
         if (string.IsNullOrWhiteSpace(text)) throw new InvalidOperationException(Texts.T("content.noteEmpty"));
-        var note = await Repo.AddClarificationAsync(new Clarification
+        var clarification = new Clarification
         {
             BookId = bookId,
             Source = ClarificationSource.ChatNote,
             Question = Prompts.Current.BookChatNoteQuestion,
             Answer = text.Trim(),
-        }, AgentCreatedBy.BookChat);
+        };
+        scope?.ApplyTo(clarification);
+        var note = await Repo.AddClarificationAsync(clarification, AgentCreatedBy.BookChat);
         await Notifier.NotifyMessagesUpdatedAsync(bookId);   // the UI re-reads clarifications on this event
         return new ContentChange(Texts.T("content.noteAdded"), "", note.Answer, ClarificationId: note.Id);
     }
 
     /// <summary>
-    /// Rewrites a clarification's answer (a note, or the author's answer to a planner question) — a new version of it;
-    /// also the undo of that, with the text it had.
+    /// Rewrites a clarification's answer (a note, or the author's answer to a planner question) — a new version of it —
+    /// and/or its kind and chapter range; also the undo of that, with the text and scope it had. A null
+    /// <paramref name="text"/> keeps the answer.
     /// </summary>
-    public async Task<ContentChange> UpdateNoteAsync(int bookId, int clarificationId, string text)
+    public async Task<ContentChange> UpdateNoteAsync(int bookId, int clarificationId, string? text, NoteScope? scope = null)
     {
-        if (string.IsNullOrWhiteSpace(text)) throw new InvalidOperationException(Texts.T("content.noteEmpty"));
+        if (text is not null && string.IsNullOrWhiteSpace(text)) throw new InvalidOperationException(Texts.T("content.noteEmpty"));
         var note = await LoadActiveNoteAsync(bookId, clarificationId);
         var before = note.Answer;
-        note.Answer = text.Trim();
+        if (text is not null) note.Answer = text.Trim();
+        scope?.ApplyTo(note);
         await Repo.UpdateClarificationAsync(note, AgentCreatedBy.BookChat);
         await Notifier.NotifyMessagesUpdatedAsync(bookId);
         return new ContentChange(Texts.T("content.noteUpdated"), before, note.Answer, ClarificationId: note.Id);
     }
+
+    /// <summary>The kind and chapter range a note has now — what an update_note's undo puts back.</summary>
+    public async Task<NoteScope> NoteScopeAsync(int bookId, int clarificationId) =>
+        NoteScope.Of(await LoadActiveNoteAsync(bookId, clarificationId));
 
     public async Task<ContentChange> ArchiveNoteAsync(int bookId, int clarificationId)
     {
@@ -824,4 +854,52 @@ public class BookContentService : AgentBase
     }
 
     internal static string ToJson<T>(T value) => JsonSerializer.Serialize(value);
+}
+
+/// <summary>
+/// A note's kind and chapter range as a book-chat proposal carries them, in its payload's changes: "kind", and
+/// "fromChapterId" / "toChapterId" (chapter ids; "" = open on that side). A key that is missing leaves that part as it is.
+/// </summary>
+public sealed record NoteScope(ClarificationKind? Kind, bool HasRange, int? FromChapterId, int? ToChapterId)
+{
+    public const string KindKey = "kind";
+    public const string FromKey = "fromChapterId";
+    public const string ToKey = "toChapterId";
+    /// <summary>Prefix of the keys an applied update_note keeps the scope it replaced under, for its undo.</summary>
+    public const string UndoPrefix = "undo.";
+
+    public bool IsEmpty => Kind is null && !HasRange;
+
+    public static NoteScope Of(Clarification c) => new(c.Kind, true, c.FromChapterId, c.ToChapterId);
+
+    /// <summary>The scope in <paramref name="changes"/> (keys with <paramref name="prefix"/>); null when there is none.</summary>
+    public static NoteScope? From(IReadOnlyDictionary<string, string> changes, string prefix = "")
+    {
+        ClarificationKind? kind = changes.TryGetValue(prefix + KindKey, out var k) && Enum.TryParse<ClarificationKind>(k, true, out var parsed)
+            ? parsed : null;
+        var hasRange = changes.ContainsKey(prefix + FromKey) || changes.ContainsKey(prefix + ToKey);
+        int? Id(string key) => changes.TryGetValue(prefix + key, out var v) && int.TryParse(v, out var id) ? id : null;
+        var scope = new NoteScope(kind, hasRange, Id(FromKey), Id(ToKey));
+        return scope.IsEmpty ? null : scope;
+    }
+
+    public Dictionary<string, string> ToChanges(string prefix = "")
+    {
+        var changes = new Dictionary<string, string>();
+        if (Kind is { } kind) changes[prefix + KindKey] = kind.ToString();
+        if (HasRange)
+        {
+            changes[prefix + FromKey] = FromChapterId?.ToString() ?? "";
+            changes[prefix + ToKey] = ToChapterId?.ToString() ?? "";
+        }
+        return changes;
+    }
+
+    public void ApplyTo(Clarification c)
+    {
+        if (Kind is { } kind) c.Kind = kind;
+        if (!HasRange) return;
+        c.FromChapterId = FromChapterId;
+        c.ToChapterId = ToChapterId;
+    }
 }

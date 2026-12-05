@@ -1,5 +1,16 @@
 # Release Notes
 
+## v0.7.4 — 2026-12-06
+
+- feat(clarifications): **kinds and chapter ranges** — every clarification has a kind: a *memo* (goes with the premise), a *rule* (its own block the writer must never break, with a closing reminder; the checker reports breaking it), the *current state* (sent right before the chapter's outline) or *style* (next to tone and style). An optional range (from / to chapter, the whole book by default) limits a note to those chapters: while a chapter outside it is written, checked or edited, the note is not sent. Ranges follow their chapters when they move; a chapter inserted right next to a range offers to extend it (web confirm, book-chat card). Set them on the Clarifications page, in the book chat (`add_note` / `update_note` with kind, from, to) and through MCP
+- feat(editor): **edits and revisions get the whole picture** — the premise with the chapter's notes, the chapter's and its section's plan, the Story Bible, the chapter's characters and plot threads, and its rules, state and style
+- feat(writer): the section's outline also goes to the writer when a one-chapter section's plan was written differently from the chapter's
+- feat(check): **no more limit of 6 fixes** — the checker reports every issue, fixes it by simple replacement whenever it can, and captions each fix in a few words; a fix whose quoted text is not found in the chapter goes into the revision instead of being dropped, and nothing abook proposes is ever dropped silently
+- feat(chapters): **🧹 Clear** (web, Telegram `/clear N` and the chapter card) and **Clean rewrite** (web menu, Telegram `/cleanrewrite N [instructions]`) — clear a chapter back to its outline (the text stays in its version history, the summary and search passages go), or clear it and write it again without leaning on the old text
+- fix(book chat): ✍️ Write and the other buttons no longer show their action as a suggestion first — it starts at once, the card stays as the record with undo
+- fix(book chat): when the model's actions needed fixing, the chat shows its first answer instead of the "fixed the parameters" reply
+- fix(telegram): `/write N` with instructions on the next line wrote nothing ("all chapters are written") — the number is now read whatever follows it
+
 ## v0.7.3 — 2026-12-02
 
 - feat(sections): **a section can be split into any number of chapters** — the old limits (6 in the book chat and planning, 10 for ⋔ Break down) are gone; up to 10 is recommended, and the planner, the book chat and the web UI say so (the UI and Telegram warn above it). **Each section's planned chapter count is now shown and editable in place**: on the Chapters page (section header, and the card of a one-chapter section), on a one-chapter section's chapter page, in Telegram's chapter and section cards ("Chapters planned for the section"), and through MCP `update_section` / `list_sections`. ⋔ Break down uses the planned count by default

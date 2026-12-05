@@ -6,7 +6,7 @@ import type { Book, AgentMessage, AgentRunStatus, StoryBible, CharacterCard, Plo
 import {
   getBook, getMessages, postAnswer, getAgentStatus,
   startPlanning, completePlanningPhase, reopenPlanningPhase, clearPlanningPhase,
-  startWorkflow, stopWorkflow, startWriting, startEditing, startSummarizing, startContinuityCheck, startSectionWriting, breakDownSection,
+  startWorkflow, stopWorkflow, startWriting, startCleanRewrite, startEditing, startSummarizing, startContinuityCheck, startSectionWriting, breakDownSection,
   getTokenUsage, clearMessages, clearTokenUsage,
   getStoryBible, getCharacters, getPlotThreads, getChapters, getChapter, getSections,
   getIllustrations, planIllustrations, renderIllustrations, getClarifications,
@@ -115,7 +115,7 @@ interface BookContextValue {
   handlePlanBook: () => Promise<void>
   /** Single-chapter runs: the Writer, the Editor, or a continuity check of that chapter. */
   /** Chapter runs, the same in both modes (the server runs them in the book chat for Interactive books). */
-  handleChapterRun: (kind: 'write' | 'edit' | 'check' | 'summarize', chapterId: number) => Promise<void>
+  handleChapterRun: (kind: 'write' | 'cleanrewrite' | 'edit' | 'check' | 'summarize', chapterId: number) => Promise<void>
   /** Section runs: write its unwritten chapters, check each written one, or break it down (`chapters`: how many). */
   handleSectionRun: (kind: 'write' | 'check' | 'breakdown', sectionId: number, chapters?: number) => Promise<void>
   handleStop: () => Promise<void>
@@ -632,8 +632,9 @@ export function BookContextProvider({ bookId, children }: { bookId: number; chil
   }, [])
 
   // One button per run for both modes: the server runs it in the book chat (Interactive) or with the pipeline's agents.
-  const handleChapterRun = useCallback((kind: 'write' | 'edit' | 'check' | 'summarize', chapterId: number) => {
+  const handleChapterRun = useCallback((kind: 'write' | 'cleanrewrite' | 'edit' | 'check' | 'summarize', chapterId: number) => {
     const book = bookRef.current
+    if (kind === 'cleanrewrite') return startReportedRun(() => startCleanRewrite(bookId, chapterId), runRoleOf(book, 'Writer'))
     if (kind === 'write') {
       if (!confirmSkipping(book?.chapters?.find(c => c.id === chapterId)?.number)) return Promise.resolve()
       return startReportedRun(() => startWriting(bookId, chapterId), runRoleOf(book, 'Writer'))

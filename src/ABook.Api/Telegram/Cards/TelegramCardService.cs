@@ -223,6 +223,7 @@ public sealed partial class TelegramCardService(
         var s = ctx.State;
         s.Note = null;
         s.ConfirmWrite = false;   // a "Write anyway" lasts until the next press
+        s.ConfirmClear = false;
         if (NeedsControlFor(s.Kind, op) && !ctx.CanControl) return NeedsControl;
         switch (op)
         {
@@ -232,6 +233,17 @@ public sealed partial class TelegramCardService(
                 return null;
             case "write!":
                 return await StartRunAsync(ctx, "write");
+            case "clr":   // 🧹 clear the chapter's text: asks first
+                s.ConfirmClear = true;
+                s.Note = Texts.T("cards.svc.clearAsk");
+                return null;
+            case "clr!":
+                if (s.ItemId is int clearId)
+                {
+                    var cleared = await runs.ClearChapterAsync(ctx.Book!.Id, clearId, AgentCreatedBy.Telegram);
+                    s.Note = cleared.Result == BookChatResult.Done ? "🧹 " + cleared.Message : RunNote(cleared, "");
+                }
+                return null;
             case "wsec!":
                 return await StartSectionRunAsync(ctx, write: true);
             case "ed":   // ✏️ a field: the next reply fills it (choices also offer buttons)

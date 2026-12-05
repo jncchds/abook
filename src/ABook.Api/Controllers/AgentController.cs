@@ -67,6 +67,19 @@ public class AgentController : ControllerBase
     public Task<IActionResult> Write(int bookId, int chapterId, [FromBody] BookChatSendRequest? req) =>
         RunAsync(bookId, () => _runs.WriteChapterAsync(bookId, chapterId, req?.Message));
 
+    /// <summary>🧹 Clears a written chapter back to its outline (the text stays in its version history).</summary>
+    [HttpPost("clear/{chapterId:int}")]
+    public Task<IActionResult> Clear(int bookId, int chapterId) =>
+        RunAsync(bookId, () => _runs.ClearChapterAsync(bookId, chapterId, "user"));
+
+    /// <summary>
+    /// 🧹✍️ Clean rewrite: clears the chapter, then writes it again from its outline — nothing of the old text reaches
+    /// the writer. Optional <c>{message}</c> = instructions for the writer (Interactive).
+    /// </summary>
+    [HttpPost("cleanrewrite/{chapterId:int}")]
+    public Task<IActionResult> CleanRewrite(int bookId, int chapterId, [FromBody] BookChatSendRequest? req) =>
+        RunAsync(bookId, () => _runs.CleanRewriteChapterAsync(bookId, chapterId, "user", req?.Message));
+
     /// <summary>⋔ Divides a section into chapters (optional <c>chapters</c> = how many; else the model decides 2-4).</summary>
     [HttpPost("breakdown/{sectionId:int}")]
     public Task<IActionResult> BreakDown(int bookId, int sectionId, [FromQuery] int? chapters = null) =>

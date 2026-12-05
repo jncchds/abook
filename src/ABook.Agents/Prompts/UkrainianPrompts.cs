@@ -197,7 +197,7 @@ public class UkrainianPrompts : PromptTemplates
           "hasIssues" (boolean — true, якщо знайдено хоч одну проблему),
           "issues" (масив об'єктів — кожен об'єкт має такі поля:
             "type": одне з "continuity", "grammar", "repetition" або "style",
-            "description": конкретний опис проблеми — що саме не так і де,
+            "description": короткий підпис правки для автора, не більше 8 слів (наприклад, "Виправити зміну часу", "Прибрати повтор опису зали") — що змінюється, показує сама латка,
             "proposedFix": конкретна дієва зміна тексту, яка повністю усуває проблему,
             "originalText": ТОЧНИЙ дослівний текст розділу, який треба замінити.
               Копіюй СИМВОЛ У СИМВОЛ із пронумерованого джерела — з усією пунктуацією,
@@ -216,6 +216,7 @@ public class UkrainianPrompts : PromptTemplates
 
     private const string IssuesJsonRules =
         """
+        Повідомляй про КОЖНУ знайдену проблему — їхня кількість не обмежена. Виправляй кожну, де тільки можна, простою заміною: дослівна латка (originalText → replacementText), настільки коротка, наскільки дозволяє правило про контекст вище.
         КРИТИЧНО: для кожної проблеми, крім rewrite, ти МУСИШ надати дослівні originalText і replacementText.
         Редактор накладає латки без жодного виклику LLM — якщо originalText не збігається символ у символ
         із текстом розділу, латку буде мовчки відкинуто, і проблема залишиться невиправленою.
@@ -274,7 +275,7 @@ public class UkrainianPrompts : PromptTemplates
           «чекав дві години», коли зараз 16:00)
         - Зміни стану без переходу (наприклад, персонаж сидить → стоїть посеред речення
           без жодної описаної дії)
-        Кожну знайдену проблему в межах розділу виводь із типом "rewrite" (не дослівна латка).
+        Для кожної проблеми в межах розділу давай дослівну латку, якщо її розв'язує заміна одного фрагмента; тип "rewrite" використовуй, лише коли треба переписати кілька фрагментів.
         Додай поля: Problem (що не так), CanonicalFact (правильний стан, якщо його можна визначити з
         карток персонажів чи плану розділу, інакше "choose consistently"), Location (підказка
         абзацу, наприклад "Paragraph 3-4"), SuggestedRewrite (необов'язкова порада). НЕ надавай
@@ -341,6 +342,25 @@ public class UkrainianPrompts : PromptTemplates
     // ══ Shared blocks ══════════════════════════════════════════════════════════
 
     public override string AuthorClarificationsHeading => "Уточнення автора:";
+    public override string AuthorRulesHeading => "Правила автора (ніколи їх не порушуй):";
+    public override string AuthorStateHeading => "Стан справ (нотатки автора про поточний стан):";
+    public override string AuthorStyleHeading => "Вказівки автора щодо стилю:";
+    public override string KindName(ClarificationKind kind) => kind switch
+    {
+        ClarificationKind.Rule => "правило",
+        ClarificationKind.State => "стан",
+        ClarificationKind.Style => "стиль",
+        _ => "нотатка",
+    };
+    public override (string Only, string Between, string From, string UpTo) RangeWords =>
+        ("лише розділ {a}", "розділи {a}–{b}", "з розділу {a}", "до розділу {b}");
+    public override string KeepRulesReminder => "Дотримуйся кожного з правил автора вище — не порушуй жодного.";
+    public override string UnlocatedPatch(string original, string replacement) =>
+        $"Заміни \"{original}\" на \"{replacement}\" — у розділі цей фрагмент може звучати трохи інакше; знайди його й виправ лише його.";
+    public override string CheckerRulesInstruction =>
+        "Фрагмент, що порушує одне з правил автора вище, — проблема послідовності: повідом про нього, з дослівною латкою, якщо його виправляє заміна фрагмента.";
+    public override string EditorPlanHeading =>
+        "## Книга і план цього розділу (довідка — тримай розділ вірним йому і спирайся на нього в усьому, що додаєш)";
     public override string BookChatNotesHeading => "Уточнення автора (нотатки — посилайся на них як N1, N2 …):";
     public override string OpenEnded => "відкрита (без фіксованої кількості)";
 
@@ -682,6 +702,9 @@ public class UkrainianPrompts : PromptTemplates
         {"message":"Спершу прочитаю розділ 3.","conflicts":[],"actions":[],"parts":[{"kind":"chapter_text","chapter":3,"section":null,"name":null}]}
         """;
 
+    public override string BookChatNoteScopeHelp =>
+        "Необов'язково \"changes\": \"kind\" = memo (рішення чи факт, типово), rule (ніколи не можна порушувати — writer отримує її як правило, checker позначає порушення), state (стан справ у її розділах) або style (як писати); \"from\" / \"to\" = номер першого / останнього розділу, до якого вона належить (не вказуй для всієї книги) — під час роботи над іншими розділами вона не передається. update_note може змінювати лише їх, без \"text\".";
+
     protected override string BookChatActionHelp(string type) => type switch
     {
         BookChatActions.UpdatePremise => "\"text\" = новий задум.",
@@ -716,9 +739,9 @@ public class UkrainianPrompts : PromptTemplates
         BookChatActions.ReviseChapter => "\"chapter\"; \"instructions\" = що змінити в написаній прозі.",
         BookChatActions.PatchChapter => "\"chapter\"; \"originalText\" = текст, точно скопійований із розділу (ціле речення чи більше); " +
                                         "\"replacementText\" = чим його замінити. Для дрібних точних виправлень.",
-        BookChatActions.AddNote => "\"text\" = рішення, яке треба запам'ятати, — лише коли жодна наявна нотатка (N1, N2 …) не охоплює ту саму тему.",
+        BookChatActions.AddNote => "\"text\" = рішення, яке треба запам'ятати, — лише коли жодна наявна нотатка (N1, N2 …) не охоплює ту саму тему." + " " + BookChatNoteScopeHelp,
         BookChatActions.UpdateNote => "\"name\" = нотатка (\"N2\"); \"text\" = її повний новий текст, що замінює старий. " +
-                                      "Для рішення, яке змінює, розширює чи суперечить наявній нотатці.",
+                                      "Для рішення, яке змінює, розширює чи суперечить наявній нотатці." + " " + BookChatNoteScopeHelp,
         BookChatActions.ArchiveNote => "\"name\" = нотатка (\"N2\") — видаляє рішення, яке вже не чинне (зберігається в архіві).",
         BookChatActions.SetPartRequests => "\"text\" = \"on\" або \"off\". Вмикає чи вимикає двокрокові відповіді для цієї книги: коли ввімкнено, " +
                                            "ти можеш спершу попросити повний текст розділів, повні плани розділів, картки персонажів " +

@@ -41,7 +41,7 @@ public sealed class TelegramUpdateHandler(
     private readonly ConcurrentDictionary<(long Chat, long User), (bool IsAdmin, DateTime Until)> _admins = new();
 
     private static readonly string[] CommandNames =
-        ["status", "run", "plan", "continue", "stop", "export", "note", "questions", "lock", "write", "rewind", "unbind", "newbook", "books", "book", "help"];
+        ["status", "run", "plan", "continue", "stop", "export", "note", "questions", "lock", "write", "clear", "cleanrewrite", "rewind", "unbind", "newbook", "books", "book", "help"];
 
     /// <summary>The command menu, described in the current text language.</summary>
     public static (string Command, string Description)[] Commands() =>
@@ -339,6 +339,12 @@ public sealed class TelegramUpdateHandler(
                 await ReplyAsync(message, reply, keyboard);
                 break;
             }
+            case "clear" or "cleanrewrite":
+            {
+                if (!await RequireAsync(binding, TelegramAccessLevel.Participate, message.From, message)) return;
+                await ReplyAsync(message, await ClearCommandAsync(sp, binding, command, args));
+                break;
+            }
             case "run":
                 if (!await RequireAsync(binding, TelegramAccessLevel.Control, message.From, message)) return;
                 await ReplyAsync(message, await StartRunAsync(sp, binding, RunKind.Start, origin));
@@ -399,7 +405,7 @@ public sealed class TelegramUpdateHandler(
     {
         var repo = sp.GetRequiredService<IBookRepository>();
         var chapters = (await repo.GetChaptersAsync(binding.BookId)).Where(c => !c.IsArchived).ToList();
-        var words = args.Trim().Split(' ', 2, StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries);
+        var words = args.Trim().Split((char[]?)null, 2, StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries);
         Chapter? chapter;
         if (words.Length > 0 && int.TryParse(words[0], out var number))
         {
@@ -427,6 +433,30 @@ public sealed class TelegramUpdateHandler(
             : "⚠️ " + H(outcome.Message ?? Texts.T("tg.notPossible")), null);
     }
 
+    /// <summary>
+    /// /clear N: Chapter N back to its outline (its text stays in the version history). /cleanrewrite N [instructions]:
+    /// cleared, then written again — the writer never sees the old text, its summary or its passages.
+    /// </summary>
+    private async Task<string> ClearCommandAsync(IServiceProvider sp, TelegramBinding binding, string command, string args)
+    {
+        var words = args.Trim().Split((char[]?)null, 2, StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries);
+        if (words.Length == 0 || !int.TryParse(words[0], out var number)) return Texts.T("tg.whichChapter", new { command });
+        var chapters = (await sp.GetRequiredService<IBookRepository>().GetChaptersAsync(binding.BookId)).Where(c => !c.IsArchived).ToList();
+        if (chapters.FirstOrDefault(c => c.Number == number) is not { } chapter) return Texts.T("tg.noChapter", new { n = number });
+        var createdBy = AgentCreatedBy.Telegram;
+        var outcome = command == "clear"
+            ? await runs.ClearChapterAsync(binding.BookId, chapter.Id, createdBy)
+            : await runs.CleanRewriteChapterAsync(binding.BookId, chapter.Id, createdBy, words.Length > 1 ? words[1] : null);
+        dispatcher.Worker(binding.Id)?.SyncChatSoon();
+        dispatcher.Worker(binding.Id)?.RefreshStatus();
+        return outcome.Result switch
+        {
+            BookChatResult.Done => Texts.T("tg.chapterCleared", new { n = chapter.Number, title = H(chapter.Title) }),
+            BookChatResult.Started => Texts.T("tg.cleanRewriting", new { n = chapter.Number, title = H(chapter.Title) }),
+            _ => "⚠️ " + H(outcome.Message ?? Texts.T("tg.notPossible")),
+        };
+    }
+
     /// <summary>/help as a rich message: what the thread follows and can do, then the commands for its level.</summary>
     private async Task<string> HelpAsync(IServiceProvider sp, TelegramBinding binding)
     {
@@ -452,6 +482,8 @@ public sealed class TelegramUpdateHandler(
             commands.Add(("/questions", Texts.T("tg.help.questions")));
             if (interactive) commands.Add(("/lock", Texts.T("tg.help.lock")));
             commands.Add((interactive ? Texts.T("tg.help.writeArgs") : "/write [N]", Texts.T("tg.help.write")));
+            commands.Add(("/clear N", Texts.T("tg.help.clearHelp")));
+            commands.Add((interactive ? "/cleanrewrite N […]" : "/cleanrewrite N", Texts.T("tg.help.cleanRewriteHelp")));
             commands.Add(("/book", binding.Level == TelegramAccessLevel.Control
                 ? Texts.T("tg.help.bookControl")
                 : Texts.T("tg.help.bookParticipate")));

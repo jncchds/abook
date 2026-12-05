@@ -64,7 +64,9 @@ public class ContinuityCheckerAgent : AgentBase
         await ReportRunningAsync(bookId, AgentRole.ContinuityChecker, chapterId, ct);
 
         var (client, config) = await GetChatClientAsync(bookId);
-        var establishedFacts = await BuildEstablishedFactsAsync(bookId, chapter);
+        // The outline must keep the author's rules for this chapter and fit how things stand.
+        var establishedFacts = await BuildEstablishedFactsAsync(bookId, chapter)
+                               + Prompts.Current.ChapterNotesBlock(await ChapterNotesAsync(book, chapter));
 
         // ── Step 1: Detect ────────────────────────────────────────────────────
         var detectHistory = new List<LlmChatMessage>
@@ -145,11 +147,19 @@ public class ContinuityCheckerAgent : AgentBase
                 ragContext = PromptTemplates.JoinRagGroups(ragParts);
         }
 
+        // A chapter is checked against the author's notes for it: its rules, state and style (memos come with the premise).
+        var notes = currentChapter != null ? await ChapterNotesAsync(book, currentChapter) : null;
+        if (notes is not null)
+        {
+            structuredContext += Prompts.Current.ChapterNotesBlock(notes);
+            if (notes.Rules.Count > 0) structuredContext += "\n" + Prompts.Current.CheckerRulesInstruction + "\n";
+        }
+
         string systemPrompt;
         if (!string.IsNullOrWhiteSpace(book.ContinuityCheckerSystemPrompt))
-            systemPrompt = InterpolateSystemPrompt(book.ContinuityCheckerSystemPrompt, book, bible);
+            systemPrompt = InterpolateSystemPrompt(book.ContinuityCheckerSystemPrompt, book, bible, notes: notes);
         else if (currentChapter != null)
-            systemPrompt = InterpolateSystemPrompt(DefaultPrompts.ContinuityCheckerPerChapter, book, bible)
+            systemPrompt = InterpolateSystemPrompt(DefaultPrompts.ContinuityCheckerPerChapter, book, bible, notes: notes)
                 + Prompts.Current.CheckerPerChapterFocus(currentChapter);
         else
             systemPrompt = InterpolateSystemPrompt(DefaultPrompts.ContinuityCheckerFull, book, bible);

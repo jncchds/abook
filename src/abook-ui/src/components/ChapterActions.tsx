@@ -112,6 +112,8 @@ export default function ChapterActions({ chapter, structure, onEdit, onHistory, 
     ] : [],
     canEdit ? [
       hasText && { label: `↺ ${t('chapterMenu.clearText')}`, danger: true, title: t('chapterMenu.clearTextHint'), onClick: clear },
+      idle && hasText && { label: `🧹 ${t('chapterMenu.cleanRewrite')}`, danger: true, title: t('chapterMenu.cleanRewriteHint'),
+        onClick: () => { if (confirm(t('chapterMenu.cleanRewriteConfirm', { n: chapter.number, title: chapter.title }))) handleChapterRun('cleanrewrite', chapter.id) } },
       { label: `🗄 ${t('common.archive')}`, danger: true, disabled: busy, title: single ? t('chapterMenu.archiveWithSectionHint') : t('chapterMenu.archiveHint'), onClick: archive },
     ] : [],
   ]

@@ -26,6 +26,20 @@ public class Clarification
     /// </summary>
     public int? QuestionMessageId { get; set; }
     public bool IsArchived { get; set; }
+    /// <summary>Where it reaches the prompts (<see cref="ClarificationKind"/>).</summary>
+    public ClarificationKind Kind { get; set; } = ClarificationKind.Memo;
+    /// <summary>
+    /// The first chapter it applies to (by id, so it follows the chapter when chapters move); null = from the start of the
+    /// book. With <see cref="ToChapterId"/> null too it applies to the whole book. While a chapter outside the range is
+    /// written, checked or edited, it is not sent (<see cref="ClarificationScope"/>).
+    /// </summary>
+    public int? FromChapterId { get; set; }
+    /// <summary>The last chapter it applies to; null = to the end of the book.</summary>
+    public int? ToChapterId { get; set; }
+    /// <summary>Display number of <see cref="FromChapterId"/> as loaded (not stored; null when open or the chapter is archived).</summary>
+    public int? FromChapterNumber { get; set; }
+    /// <summary>Display number of <see cref="ToChapterId"/> as loaded (not stored).</summary>
+    public int? ToChapterNumber { get; set; }
     /// <summary>Who answered (or added) it when not in the web UI, e.g. "Telegram · @anna · Writers' room".</summary>
     public string? Origin { get; set; }
 

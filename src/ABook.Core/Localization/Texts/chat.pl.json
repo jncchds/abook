@@ -79,6 +79,8 @@
     "sectionNotAdded": "Część do podziału nie została dodana.",
     "summaryFailed": "⚠️ Nie udało się napisać podsumowania rozdziału: {detail}",
     "summaryAfterFixes": "📝 Podsumowanie rozdziału zostanie napisane, gdy poprawki zostaną zastosowane lub odrzucone.",
+    "extendNotes": "📌 Nowy rozdział stoi tuż obok zakresu niektórych notatek. Rozszerzyć je, by go obejmowały?",
+    "extendNote": "Rozszerz N{n} na rozdział {chapter}",
     "summarizeLabel": "Ponownie podsumuj rozdział {n}",
     "summarizedSettled": "📝 {name} — podsumowanie napisane, poprawki są rozstrzygnięte.",
     "checkFailed": "⚠️ Kontrola spójności się nie powiodła: {detail}",
