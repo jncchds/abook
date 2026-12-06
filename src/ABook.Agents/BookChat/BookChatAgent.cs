@@ -184,7 +184,7 @@ public class BookChatAgent : AgentBase
             .Where(n => authorText.Contains(n, StringComparison.OrdinalIgnoreCase))
             .ToList();
         var digest = Prompts.Current.BookChatDigest(book, locked, bible, characters, threads, chapters, focus, sections: sections, locations: locations,
-            changes: changes);
+            changes: changes, pace: PlotThreadPace.Of(threads, chapters, sections));
         // Two-step replies: the model may first name the parts it needs in full. Not for the opening reply — the
         // new book has nothing to read yet.
         var twoStep = book.ChatPartRequestsEnabled && author is not null;

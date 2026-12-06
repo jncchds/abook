@@ -18,7 +18,7 @@ public static class BookContentRender
         ["role", "physicalDescription", "personality", "backstory", "goalMotivation", "arc", "firstAppearanceChapterNumber", "notes"];
 
     public static readonly string[] ThreadFields =
-        ["description", "type", "status", "introducedChapterNumber", "resolvedChapterNumber"];
+        ["description", "type", "status", "introducedChapterNumber", "resolvedChapterNumber", "payoff"];
 
     /// <summary>Location fields the chat may change; the name identifies the location.</summary>
     public static readonly string[] LocationFields = ["description", "rules", "notes"];
@@ -63,6 +63,7 @@ public static class BookContentRender
         ["status"] = t.Status.ToString(),
         ["introducedChapterNumber"] = t.IntroducedChapterNumber?.ToString() ?? "",
         ["resolvedChapterNumber"] = t.ResolvedChapterNumber?.ToString() ?? "",
+        ["payoff"] = t.Payoff,
     };
 
     public static Dictionary<string, string> Fields(LocationCard l) => new()

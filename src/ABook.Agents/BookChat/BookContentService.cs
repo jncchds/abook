@@ -352,6 +352,7 @@ public class BookContentService : AgentBase
         if (Enum.TryParse<PlotThreadStatus>(fields["status"], true, out var status)) thread.Status = status;
         thread.IntroducedChapterNumber = BookContentRender.Number(fields["introducedChapterNumber"]);
         thread.ResolvedChapterNumber = BookContentRender.Number(fields["resolvedChapterNumber"]);
+        thread.Payoff = fields.GetValueOrDefault("payoff", "");
 
         if (thread.Id == 0) thread = await Repo.AddPlotThreadAsync(thread);
         else await Repo.UpdatePlotThreadAsync(thread);

@@ -440,6 +440,13 @@ public class RussianPrompts : PromptTemplates
         """;
 
     public override string ThreadIntroducedIn(string section) => $"появляется в части {section}";
+    public override string PayoffLabel => "ведёт к";
+    public override string WriterPayoffLabel => "направление (не разрешай её, если план главы этого не требует)";
+    public override string ThreadLastMoved(int section) => $"последний сдвиг в части {section}";
+    public override string ThreadQuiet(int sections) => $"⚠ молчит уже {sections} частей — продвинь её или оставь в покое намеренно";
+    public override string OpenThreadsHeading =>
+        "Открытые сюжетные линии (куда ведёт каждая и как долго она молчит — продвигай молчащие, где часть позволяет; " +
+        "разрешай линию, только если план части этого требует):";
 
     public override string ExistingChapterOutlines(string json) =>
         $"""
@@ -734,7 +741,8 @@ public class RussianPrompts : PromptTemplates
                                            "personality, backstory, goalMotivation, arc, firstAppearanceChapterNumber, notes. Добавляет персонажа или обновляет того, у кого это имя.",
         BookChatActions.ArchiveCharacter => "\"name\" — удаляет персонажа (сохраняется в архиве).",
         BookChatActions.UpsertPlotThread => "\"name\"; \"changes\" среди description, type (MainPlot|Subplot|CharacterArc|Mystery|Foreshadowing|" +
-                                            "WorldBuilding|ThematicThread), status (Active|Resolved|Dormant), introducedChapterNumber, resolvedChapterNumber.",
+                                            "WorldBuilding|ThematicThread), status (Active|Resolved|Dormant), introducedChapterNumber, resolvedChapterNumber, " +
+                                            "payoff (куда ведёт линия — её конечное состояние, без фиксированной части).",
         BookChatActions.ArchivePlotThread => "\"name\" — удаляет сюжетную линию (сохраняется в архиве).",
         BookChatActions.UpsertLocation => "\"name\"; \"changes\" из description, rules (что там всегда действует — писатель никогда это не нарушает), notes. Добавляет место или обновляет место с этим названием. Глобальные правила мира остаются в Story Bible.",
         BookChatActions.ArchiveLocation => "\"name\" — удаляет место (сохраняется в архиве).",
@@ -994,6 +1002,11 @@ public class RussianPrompts : PromptTemplates
              "name", "role" (Protagonist, Antagonist, Supporting или Minor) и "description" (одно предложение).
           "threadChanges": известные сюжетные линии, состояние которых меняет глава, — каждая с "name" (точно как в
              списке), "status" (Active, Resolved или Dormant) и "note" (одно предложение о том, что изменилось).
+          "threadsAdvanced": названия известных сюжетных линий, которые эта глава продвигает, — настоящий шаг к их концу,
+             а не упоминание (точно как в списке).
+          "setups": детали, которые глава закладывает на потом и которые не покрывает ни одна известная линия, —
+             необъяснённый шрам, обещание, предмет, который станет важным, — каждая с "name" (короткое название) и
+             "description" (что заложено и к чему может привести). Только намеренно заложенное, не более 3.
           "stateChanges": долгосрочные изменения, которые глава вносит в известного персонажа или известное место, — ранение,
              потеря, новая верность или убеждение, разрушенное или захваченное место, — каждое с "name" (точно как в списке) и
              "change" (одно предложение: что верно о нём с этого момента). Не мимолётные настроения и ничего, что было верно ещё до главы.

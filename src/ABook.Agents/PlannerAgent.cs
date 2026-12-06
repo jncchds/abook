@@ -170,11 +170,14 @@ public class PlannerAgent : AgentBase
         var bible = await Repo.GetStoryBibleAsync(bookId);
         var characters = await Repo.GetCharacterCardsAsync(bookId);
         var sections = await Repo.GetSectionsAsync(bookId);
+        // The open threads, with where each is heading and how long it has been quiet: the section is where to move them.
+        var threads = (await Repo.GetPlotThreadsAsync(bookId)).ToList();
+        var openThreads = Prompts.Current.OpenThreadsBlock(threads, PlotThreadPace.Of(threads, active, sections));
         var messages = new List<LlmChatMessage>
         {
             new(LlmChatRole.System, Prompts.Current.SectionBreakdownSystem),
             new(LlmChatRole.User, Prompts.Current.SectionBreakdownUser(book, bible, characters, sections, section,
-                chapterCount, await BuildAncestorReferenceAsync(bookId, ct))),
+                chapterCount, await BuildAncestorReferenceAsync(bookId, ct)).TrimEnd() + "\n" + openThreads),
         };
         var (raw, failure) = await StreamJsonResponseAsync(
             client, config, messages, bookId, null, AgentRole.ChaptersAgent, JsonSchemas.SectionBreakdown, ct, forwardToUi: false);

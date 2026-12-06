@@ -14,12 +14,19 @@ public sealed record SummaryThreadChange(string Name, PlotThreadStatus Status, s
 /// <summary>A lasting change a chapter made to a known character or location (a <see cref="StoryChange"/> to propose).</summary>
 public sealed record SummaryStateChange(string Name, string Change);
 
+/// <summary>A detail a chapter plants for later that no known thread covers (a Foreshadowing thread to propose).</summary>
+public sealed record SummarySetup(string Name, string Description);
+
 /// <summary>What the summarizer recorded about one chapter.</summary>
 public sealed record ChapterSummaryResult(
     string Summary, IReadOnlyList<SummaryCharacter> NewCharacters, IReadOnlyList<SummaryThreadChange> ThreadChanges,
-    IReadOnlyList<SummaryStateChange>? StateChanges = null, string State = "")
+    IReadOnlyList<SummaryStateChange>? StateChanges = null, string State = "",
+    IReadOnlyList<string>? ThreadsAdvanced = null, IReadOnlyList<SummarySetup>? Setups = null)
 {
     public IReadOnlyList<SummaryStateChange> StateChanges { get; init; } = StateChanges ?? [];
+    /// <summary>Known threads the chapter moved forward (exact names).</summary>
+    public IReadOnlyList<string> ThreadsAdvanced { get; init; } = ThreadsAdvanced ?? [];
+    public IReadOnlyList<SummarySetup> Setups { get; init; } = Setups ?? [];
 }
 
 /// <summary>
@@ -48,7 +55,8 @@ public class ChapterSummarizer : AgentBase
 
         var versionId = (await Repo.GetActiveChapterVersionIdsAsync(bookId)).GetValueOrDefault(chapterId);
         var characters = (await Repo.GetCharacterCardsAsync(bookId)).Select(c => c.Name).ToList();
-        var threads = (await Repo.GetPlotThreadsAsync(bookId)).Select(t => t.Name).ToList();
+        var threadRows = (await Repo.GetPlotThreadsAsync(bookId)).ToList();
+        var threads = threadRows.Select(t => t.Name).ToList();
         var locations = (await Repo.GetLocationsAsync(bookId)).Select(l => l.Name).ToList();
         // The state is rolled forward: the one after the previous written chapter, updated with this one.
         var before = await StoryStateBeforeAsync(bookId, chapter);
@@ -71,7 +79,29 @@ public class ChapterSummarizer : AgentBase
         fresh.SummaryVersionId = versionId == 0 ? null : versionId;
         await Repo.UpdateChapterAsync(fresh);
         await Notifier.NotifyChapterUpdatedAsync(bookId, chapterId, ct);
+
+        // Threads the chapter moved (or changed): metadata for dormancy, recorded directly, never proposed.
+        var moved = result.ThreadsAdvanced.Concat(result.ThreadChanges.Select(t => t.Name)).ToHashSet(StringComparer.OrdinalIgnoreCase);
+        foreach (var thread in threadRows.Where(t => moved.Contains(t.Name) && t.LastAdvancedChapterId != chapterId))
+            await MarkAdvancedAsync(bookId, thread.Id, chapterId);
         return result;
+    }
+
+    /// <summary>
+    /// Records that a chapter moved a thread — unless the thread already moved in a later chapter (re-summarizing
+    /// an earlier chapter must not make a thread look quieter than it is).
+    /// </summary>
+    private async Task MarkAdvancedAsync(int bookId, int threadId, int chapterId)
+    {
+        var thread = await Repo.GetPlotThreadAsync(bookId, threadId);
+        if (thread is null) return;
+        if (thread.LastAdvancedChapterId is int current && current != chapterId)
+        {
+            var chapters = (await Repo.GetChaptersAsync(bookId)).ToDictionary(c => c.Id, c => c.SortOrder);
+            if (chapters.TryGetValue(current, out var at) && chapters.TryGetValue(chapterId, out var now) && at > now) return;
+        }
+        thread.LastAdvancedChapterId = chapterId;
+        await Repo.UpdatePlotThreadAsync(thread);
     }
 
     /// <summary>
@@ -147,7 +177,22 @@ public class ChapterSummarizer : AgentBase
             .ToList();
 
         var state = LenientJson.Text(root, "state").Trim();
-        return new ChapterSummaryResult(Prompts.Current.ChapterSummaryText(summary, facts), newCharacters, threadChanges, stateChanges, state);
+
+        var advanced = Items(root, "threadsAdvanced")
+            .Select(e => LenientJson.Text(e).Trim())
+            .Where(threads.ContainsKey)
+            .Select(n => threads[n])
+            .Distinct(StringComparer.OrdinalIgnoreCase)
+            .ToList();
+        // Setups that name a known thread are that thread, not a new one.
+        var setups = Items(root, "setups")
+            .Select(e => new SummarySetup(LenientJson.Text(e, "name").Trim(), LenientJson.Text(e, "description").Trim()))
+            .Where(s => s.Name.Length > 0 && s.Description.Length > 0 && !threads.ContainsKey(s.Name))
+            .DistinctBy(s => s.Name, StringComparer.OrdinalIgnoreCase)
+            .Take(3)
+            .ToList();
+        return new ChapterSummaryResult(Prompts.Current.ChapterSummaryText(summary, facts), newCharacters, threadChanges, stateChanges, state,
+            advanced, setups);
     }
 
     private static IEnumerable<JsonElement> Items(JsonElement root, string key) =>

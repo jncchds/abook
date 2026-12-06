@@ -440,6 +440,13 @@ public class UkrainianPrompts : PromptTemplates
         """;
 
     public override string ThreadIntroducedIn(string section) => $"з'являється в частині {section}";
+    public override string PayoffLabel => "веде до";
+    public override string WriterPayoffLabel => "напрямок (не розв'язуй її, якщо план розділу цього не вимагає)";
+    public override string ThreadLastMoved(int section) => $"останній зсув у частині {section}";
+    public override string ThreadQuiet(int sections) => $"⚠ мовчить уже {sections} частин — просунь її або залиш у спокої навмисно";
+    public override string OpenThreadsHeading =>
+        "Відкриті сюжетні лінії (куди веде кожна і як довго вона мовчить — просувай мовчазні, де частина дозволяє; " +
+        "розв'язуй лінію, лише якщо план частини цього вимагає):";
 
     public override string ExistingChapterOutlines(string json) =>
         $"""
@@ -734,7 +741,8 @@ public class UkrainianPrompts : PromptTemplates
                                            "personality, backstory, goalMotivation, arc, firstAppearanceChapterNumber, notes. Додає персонажа або оновлює того, що має це ім'я.",
         BookChatActions.ArchiveCharacter => "\"name\" — видаляє персонажа (зберігається в архіві).",
         BookChatActions.UpsertPlotThread => "\"name\"; \"changes\" серед description, type (MainPlot|Subplot|CharacterArc|Mystery|Foreshadowing|" +
-                                            "WorldBuilding|ThematicThread), status (Active|Resolved|Dormant), introducedChapterNumber, resolvedChapterNumber.",
+                                            "WorldBuilding|ThematicThread), status (Active|Resolved|Dormant), introducedChapterNumber, resolvedChapterNumber, " +
+                                            "payoff (куди веде лінія — її кінцевий стан, без фіксованої частини).",
         BookChatActions.ArchivePlotThread => "\"name\" — видаляє сюжетну лінію (зберігається в архіві).",
         BookChatActions.UpsertLocation => "\"name\"; \"changes\" з description, rules (що там завжди діє — письменник ніколи цього не порушує), notes. Додає місце або оновлює місце з цією назвою. Глобальні правила світу лишаються в Story Bible.",
         BookChatActions.ArchiveLocation => "\"name\" — видаляє місце (зберігається в архіві).",
@@ -994,6 +1002,11 @@ public class UkrainianPrompts : PromptTemplates
              "name", "role" (Protagonist, Antagonist, Supporting або Minor) і "description" (одне речення).
           "threadChanges": відомі сюжетні лінії, стан яких змінює розділ, — кожна з "name" (точно як у
              списку), "status" (Active, Resolved або Dormant) і "note" (одне речення про те, що змінилося).
+          "threadsAdvanced": назви відомих сюжетних ліній, які цей розділ просуває, — справжній крок до їхнього кінця,
+             а не згадка (точно як у списку).
+          "setups": деталі, які розділ закладає на потім і яких не охоплює жодна відома лінія, — непояснений шрам,
+             обіцянка, предмет, що стане важливим, — кожна з "name" (коротка назва) і "description" (що закладено й до
+             чого може привести). Лише навмисно закладене, не більше 3.
           "stateChanges": тривалі зміни, які розділ вносить у відомого персонажа чи відоме місце, — поранення, втрата, нова
              вірність чи переконання, зруйноване чи захоплене місце, — кожна з "name" (точно як у списку) і "change" (одне
              речення: що правдиве про нього відтепер). Не минущі настрої і нічого, що було правдою ще до розділу.

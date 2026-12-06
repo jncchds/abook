@@ -617,6 +617,16 @@ public class AgentOrchestrator : IAgentOrchestrator
             var characters = (await _repo.GetCharacterCardsAsync(bookId)).Select(c => c.Name).ToHashSet(StringComparer.OrdinalIgnoreCase);
             foreach (var c in summary.StateChanges)
                 await _content.AddStoryChangeAsync(bookId, isLocation: !characters.Contains(c.Name), c.Name, chapterId, c.Change);
+
+            // Details planted for later become Foreshadowing threads, introduced in this chapter's section.
+            var chapter = await _repo.GetChapterAsync(bookId, chapterId);
+            var section = chapter?.SectionId is int sid ? await _repo.GetSectionAsync(bookId, sid) : null;
+            foreach (var s in summary.Setups)
+                await _content.UpsertPlotThreadAsync(bookId, s.Name, new Dictionary<string, string>
+                {
+                    ["type"] = PlotThreadType.Foreshadowing.ToString(), ["description"] = s.Description,
+                    ["introducedChapterNumber"] = (section?.Number ?? number).ToString(),
+                }, AgentCreatedBy.Summarizer);
         }
         catch (OperationCanceledException) when (ct.IsCancellationRequested) { throw; }
         catch (Exception ex)

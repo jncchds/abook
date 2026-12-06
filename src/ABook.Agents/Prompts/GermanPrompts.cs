@@ -440,6 +440,13 @@ public class GermanPrompts : PromptTemplates
         """;
 
     public override string ThreadIntroducedIn(string section) => $"eingeführt in Teil {section}";
+    public override string PayoffLabel => "führt zu";
+    public override string WriterPayoffLabel => "Richtung (nicht auflösen, außer die Gliederung sagt es)";
+    public override string ThreadLastMoved(int section) => $"zuletzt bewegt in Teil {section}";
+    public override string ThreadQuiet(int sections) => $"⚠ seit {sections} Teilen still — bring ihn voran oder lass ihn bewusst ruhen";
+    public override string OpenThreadsHeading =>
+        "Offene Handlungsstränge (wohin jeder führt und wie lange er still ist — bring die stillen voran, wo der Teil es zulässt; " +
+        "löse einen nur auf, wenn die Gliederung des Teils es sagt):";
 
     public override string ExistingChapterOutlines(string json) =>
         $"""
@@ -735,7 +742,8 @@ public class GermanPrompts : PromptTemplates
                                            "personality, backstory, goalMotivation, arc, firstAppearanceChapterNumber, notes. Fügt die Figur hinzu oder aktualisiert die mit diesem Namen.",
         BookChatActions.ArchiveCharacter => "\"name\" — entfernt die Figur (bleibt im Archiv).",
         BookChatActions.UpsertPlotThread => "\"name\"; \"changes\" unter description, type (MainPlot|Subplot|CharacterArc|Mystery|Foreshadowing|" +
-                                            "WorldBuilding|ThematicThread), status (Active|Resolved|Dormant), introducedChapterNumber, resolvedChapterNumber.",
+                                            "WorldBuilding|ThematicThread), status (Active|Resolved|Dormant), introducedChapterNumber, resolvedChapterNumber, " +
+                                            "payoff (wohin der Strang führt — sein Endzustand, ohne festen Teil).",
         BookChatActions.ArchivePlotThread => "\"name\" — entfernt den Handlungsstrang (bleibt im Archiv).",
         BookChatActions.UpsertLocation => "\"name\"; \"changes\" unter description, rules (was dort immer gilt — der Autor-Agent bricht es nie), notes. Fügt den Ort hinzu oder aktualisiert den mit diesem Namen. Die globalen Regeln der Welt bleiben in der Story Bible.",
         BookChatActions.ArchiveLocation => "\"name\" — entfernt den Ort (bleibt im Archiv).",
@@ -995,6 +1003,11 @@ public class GermanPrompts : PromptTemplates
              "name", "role" (Protagonist, Antagonist, Supporting oder Minor) und "description" (ein Satz).
           "threadChanges": bekannte Handlungsstränge, deren Stand das Kapitel ändert — jeder mit "name" (genau wie
              aufgeführt), "status" (Active, Resolved oder Dormant) und "note" (ein Satz dazu, was sich geändert hat).
+          "threadsAdvanced": die Namen bekannter Handlungsstränge, die dieses Kapitel voranbringt — ein echter Schritt auf ihr
+             Ende zu, keine bloße Erwähnung (genau wie aufgeführt).
+          "setups": Details, die das Kapitel für später anlegt und die kein bekannter Handlungsstrang abdeckt — eine
+             unerklärte Narbe, ein Versprechen, ein Gegenstand, der wichtig wird — jedes mit "name" (ein kurzer Name) und
+             "description" (was angelegt wurde und wozu es führen könnte). Nur bewusst Angelegtes, höchstens 3.
           "stateChanges": dauerhafte Veränderungen, die das Kapitel an einer bekannten Figur oder einem bekannten Ort bewirkt —
              eine Verletzung, ein Verlust, eine neue Loyalität oder Überzeugung, ein zerstörter oder eingenommener Ort — jede mit
              "name" (genau wie aufgeführt) und "change" (ein Satz: was ab jetzt für sie gilt). Keine flüchtigen Stimmungen und

@@ -1472,10 +1472,17 @@ namespace ABook.Infrastructure.Migrations
                         .HasColumnType("boolean")
                         .HasDefaultValue(false);
 
+                    b.Property<int?>("LastAdvancedChapterId")
+                        .HasColumnType("integer");
+
                     b.Property<string>("Name")
                         .IsRequired()
                         .HasMaxLength(300)
                         .HasColumnType("character varying(300)");
+
+                    b.Property<string>("Payoff")
+                        .IsRequired()
+                        .HasColumnType("text");
 
                     b.Property<int?>("ResolvedChapterNumber")
                         .HasColumnType("integer");
@@ -1528,6 +1535,10 @@ namespace ABook.Infrastructure.Migrations
                         .IsRequired()
                         .HasMaxLength(300)
                         .HasColumnType("character varying(300)");
+
+                    b.Property<string>("Payoff")
+                        .IsRequired()
+                        .HasColumnType("text");
 
                     b.Property<int>("PlotThreadId")
                         .HasColumnType("integer");

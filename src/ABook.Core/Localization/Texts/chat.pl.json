@@ -90,6 +90,7 @@
     "followUps": "Proponowane kolejne kroki poniżej — zastosuj te, które chcesz.",
     "next": "⏭ Dalej: „{label}” — zacznie się, gdy każda propozycja poniżej zostanie zastosowana lub odrzucona.",
     "addCharacter": "Dodaj postać {name}, która pojawia się w rozdziale {n}",
+    "addSetup": "Śledź {name} jako zapowiedź, zasianą w rozdziale {n}",
     "reviseForIssues": {
       "one": "Popraw rozdział {n} z powodu {count} problemu",
       "few": "Popraw rozdział {n} z powodu {count} problemów",

@@ -267,7 +267,7 @@ public class ContentMcpTools : McpToolBase
             t.Id, t.Name,
             Type = t.Type.ToString(),
             Status = t.Status.ToString(),
-            t.Description, t.IntroducedChapterNumber, t.ResolvedChapterNumber
+            t.Description, t.Payoff, t.IntroducedChapterNumber, t.ResolvedChapterNumber, t.LastAdvancedChapterId
         });
         return JsonSerializer.Serialize(result, JsonOptions);
     }
@@ -281,7 +281,8 @@ public class ContentMcpTools : McpToolBase
         [Description("Thread type: MainPlot, Subplot, CharacterArc, Mystery, Foreshadowing, WorldBuilding, or ThematicThread.")] string type,
         [Description("Chapter number where this thread is introduced (optional).")] int? introducedChapterNumber = null,
         [Description("Chapter number where this thread is resolved (optional).")] int? resolvedChapterNumber = null,
-        [Description("Status: Active, Resolved, or Dormant. Defaults to Active.")] string status = "Active")
+        [Description("Status: Active, Resolved, or Dormant. Defaults to Active.")] string status = "Active",
+        [Description("Where the thread is heading — its end state, with no fixed chapter (optional).")] string? payoff = null)
     {
         await GetOwnedBookAsync(bookId, _repo);
         if (!Enum.TryParse<PlotThreadType>(type, ignoreCase: true, out var typeEnum))
@@ -293,7 +294,8 @@ public class ContentMcpTools : McpToolBase
             BookId = bookId, Name = name, Description = description,
             Type = typeEnum, Status = statusEnum,
             IntroducedChapterNumber = introducedChapterNumber,
-            ResolvedChapterNumber = resolvedChapterNumber
+            ResolvedChapterNumber = resolvedChapterNumber,
+            Payoff = payoff ?? ""
         });
         return JsonSerializer.Serialize(new { thread.Id, thread.Name, Type = thread.Type.ToString(), Status = thread.Status.ToString() }, JsonOptions);
     }
@@ -308,7 +310,8 @@ public class ContentMcpTools : McpToolBase
         [Description("New type: MainPlot, Subplot, CharacterArc, Mystery, Foreshadowing, WorldBuilding, ThematicThread.")] string? type = null,
         [Description("New status: Active, Resolved, Dormant.")] string? status = null,
         [Description("New introduced chapter number.")] int? introducedChapterNumber = null,
-        [Description("New resolved chapter number.")] int? resolvedChapterNumber = null)
+        [Description("New resolved chapter number.")] int? resolvedChapterNumber = null,
+        [Description("New payoff: where the thread is heading.")] string? payoff = null)
     {
         await GetOwnedBookAsync(bookId, _repo);
         var thread = await _repo.GetPlotThreadAsync(bookId, threadId)
@@ -317,6 +320,7 @@ public class ContentMcpTools : McpToolBase
             throw new McpException($"Plot thread {threadId} is archived and cannot be modified. Restore it first.");
         if (name != null) thread.Name = name;
         if (description != null) thread.Description = description;
+        if (payoff != null) thread.Payoff = payoff;
         if (type != null)
         {
             if (!Enum.TryParse<PlotThreadType>(type, ignoreCase: true, out var typeEnum))

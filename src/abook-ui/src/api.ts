@@ -771,6 +771,10 @@ export interface PlotThread {
   introducedChapterNumber?: number | null
   resolvedChapterNumber?: number | null
   status: string
+  /** Where the thread is heading: its end state, with no fixed section. */
+  payoff?: string
+  /** The chapter that last moved the thread (set by the chapter summarizer). */
+  lastAdvancedChapterId?: number | null
   isArchived?: boolean
   createdAt?: string
   updatedAt?: string
@@ -786,6 +790,7 @@ export interface PlotThreadVersion {
   introducedChapterNumber?: number | null
   resolvedChapterNumber?: number | null
   status: string
+  payoff?: string
   createdBy: string
   createdAt: string
 }

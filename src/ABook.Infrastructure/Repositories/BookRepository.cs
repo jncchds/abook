@@ -1609,6 +1609,7 @@ public class BookRepository : IBookRepository
                 row.Type = thread.Type;
                 row.IntroducedChapterNumber = thread.IntroducedChapterNumber;
                 row.ResolvedChapterNumber = thread.ResolvedChapterNumber;
+                if (thread.Payoff.Length > 0) row.Payoff = thread.Payoff;   // the planner does not write payoffs: keep the author's
                 row.Status = thread.Status;
                 row.UpdatedAt = now;
                 touched.Add(row);
@@ -1643,6 +1644,7 @@ public class BookRepository : IBookRepository
             latest.Type = version.Type;
             latest.IntroducedChapterNumber = version.IntroducedChapterNumber;
             latest.ResolvedChapterNumber = version.ResolvedChapterNumber;
+            latest.Payoff = version.Payoff;
             latest.Status = version.Status;
             latest.CreatedBy = version.CreatedBy;
             latest.CreatedAt = DateTime.UtcNow;
@@ -1689,6 +1691,7 @@ public class BookRepository : IBookRepository
         thread.Type = version.Type;
         thread.IntroducedChapterNumber = version.IntroducedChapterNumber;
         thread.ResolvedChapterNumber = version.ResolvedChapterNumber;
+        thread.Payoff = version.Payoff;
         thread.Status = version.Status;
         thread.IsArchived = false;
         thread.UpdatedAt = DateTime.UtcNow;
@@ -1704,6 +1707,7 @@ public class BookRepository : IBookRepository
             Type = thread.Type,
             IntroducedChapterNumber = thread.IntroducedChapterNumber,
             ResolvedChapterNumber = thread.ResolvedChapterNumber,
+            Payoff = thread.Payoff,
             Status = thread.Status,
             CreatedBy = $"restore:v{version.VersionNumber}",
         });

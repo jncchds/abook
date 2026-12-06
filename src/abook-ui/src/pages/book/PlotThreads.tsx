@@ -18,6 +18,7 @@ export default function PlotThreads() {
   const {
     book, plotThreads, setPlotThreads, plotThreadsStream,
   } = useBookContext()
+  const lastMoved = (t: PlotThread) => book?.chapters?.find(c => c.id === t.lastAdvancedChapterId && !c.isArchived)
   const tr = useT()
 
   const [editingId, setEditingId] = useState<number | null>(null)
@@ -138,6 +139,7 @@ export default function PlotThreads() {
           <label>{tr('characters.name')}<input autoFocus value={form.name ?? ''} onChange={e => setForm(f => ({ ...f, name: e.target.value }))} /></label>
           <label>{tr('plotThreads.type')}<select value={form.type ?? 'MainPlot'} onChange={e => setForm(f => ({ ...f, type: e.target.value }))}>{TYPES.map(v => <option key={v} value={v}>{enumLabel(tr, 'plotThreadType', v)}</option>)}</select></label>
           <label>{tr('plotThreads.description')}<textarea rows={3} value={form.description ?? ''} onChange={e => setForm(f => ({ ...f, description: e.target.value }))} /></label>
+          <label title={tr('plotThreads.payoffHint')}>{tr('plotThreads.payoff')}<textarea rows={2} placeholder={tr('plotThreads.payoffHint')} value={form.payoff ?? ''} onChange={e => setForm(f => ({ ...f, payoff: e.target.value }))} /></label>
           <label>{tr('tokens.status')}<select value={form.status ?? 'Active'} onChange={e => setForm(f => ({ ...f, status: e.target.value }))}>{STATUSES.map(v => <option key={v} value={v}>{enumLabel(tr, 'plotThreadStatus', v)}</option>)}</select></label>
           <label>{tr('plotThreads.introducedIn')}<input type="number" value={form.introducedChapterNumber ?? ''} onChange={e => setForm(f => ({ ...f, introducedChapterNumber: e.target.value ? Number(e.target.value) : undefined }))} /></label>
           <div className="actions">
@@ -185,6 +187,7 @@ export default function PlotThreads() {
                   <label>{tr('characters.name')}<input autoFocus value={form.name ?? t.name} onChange={e => setForm(f => ({ ...f, name: e.target.value }))} /></label>
                   <label>{tr('plotThreads.type')}<select value={form.type ?? t.type} onChange={e => setForm(f => ({ ...f, type: e.target.value }))}>{TYPES.map(v => <option key={v} value={v}>{enumLabel(tr, 'plotThreadType', v)}</option>)}</select></label>
                   <label>{tr('plotThreads.description')}<textarea rows={3} value={form.description ?? t.description ?? ''} onChange={e => setForm(f => ({ ...f, description: e.target.value }))} /></label>
+                  <label title={tr('plotThreads.payoffHint')}>{tr('plotThreads.payoff')}<textarea rows={2} placeholder={tr('plotThreads.payoffHint')} value={form.payoff ?? t.payoff ?? ''} onChange={e => setForm(f => ({ ...f, payoff: e.target.value }))} /></label>
                   <label>{tr('tokens.status')}<select value={form.status ?? t.status} onChange={e => setForm(f => ({ ...f, status: e.target.value }))}>{STATUSES.map(v => <option key={v} value={v}>{enumLabel(tr, 'plotThreadStatus', v)}</option>)}</select></label>
                   <label>{tr('plotThreads.introducedIn')}<input type="number" value={form.introducedChapterNumber ?? t.introducedChapterNumber ?? ''} onChange={e => setForm(f => ({ ...f, introducedChapterNumber: e.target.value ? Number(e.target.value) : undefined }))} /></label>
                   <label>{tr('plotThreads.resolvedIn')}<input type="number" value={form.resolvedChapterNumber ?? t.resolvedChapterNumber ?? ''} onChange={e => setForm(f => ({ ...f, resolvedChapterNumber: e.target.value ? Number(e.target.value) : undefined }))} /></label>
@@ -207,8 +210,10 @@ export default function PlotThreads() {
                     <span className="thread-type-badge">{enumLabel(tr, 'plotThreadType', t.type)}</span>
                     <span className={"thread-status-" + t.status?.toLowerCase()}>{enumLabel(tr, 'plotThreadStatus', t.status)}</span>
                     {t.introducedChapterNumber != null && <span title={tr('plotThreads.introducedHint')}>§{t.introducedChapterNumber}{t.resolvedChapterNumber != null ? `–§${t.resolvedChapterNumber}` : ''}</span>}
+                    {(() => { const c = lastMoved(t); return c && <span title={tr('plotThreads.lastAdvancedHint')}>↻ {tr('plotThreads.lastAdvanced', { n: c.number })}</span> })()}
                   </div>
                   {t.description && <p className="blc-premise">{t.description}</p>}
+                  {t.payoff && <p className="blc-premise"><strong>→ {tr('plotThreads.payoff')}:</strong> {t.payoff}</p>}
                   {itemHistoryId === t.id && (
                     <div className="item-history-panel">
                       <div className="history-panel-header" style={{ marginTop: '0.75rem' }}>

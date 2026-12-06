@@ -409,6 +409,10 @@ const pl: Messages = {
     noDescription: 'Brak opisu.',
   },
   plotThreads: {
+    payoff: 'Zmierza do',
+    payoffHint: 'Dokąd zmierza wątek — jego stan końcowy, bez ustalonej części. Planiści i pisarz kierują się ku niemu; rozwiązuje go tylko konspekt.',
+    lastAdvanced: 'ruszony w rozdz. {n}',
+    lastAdvancedHint: 'Ostatni rozdział, który posunął ten wątek (wykryty przez streszczacza rozdziałów). Czat książki oznacza wątki ciche od 3+ części.',
     restoreSnapshotConfirm: 'Przywrócić tę migawkę? Obecne wątki fabularne zostaną zastąpione.',
     history: 'Historia wątków fabularnych',
     add: 'Dodaj wątek fabularny',

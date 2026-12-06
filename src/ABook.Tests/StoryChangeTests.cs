@@ -153,3 +153,71 @@ public class RollingStateTests
         Assert.Contains("- Mara is wounded.", user);
     }
 }
+
+public class PlotThreadPaceTests
+{
+    private static readonly List<Section> Sections =
+    [
+        new() { Id = 1, Number = 1, SortOrder = 1 }, new() { Id = 2, Number = 2, SortOrder = 2 },
+        new() { Id = 3, Number = 3, SortOrder = 3 }, new() { Id = 4, Number = 4, SortOrder = 4 },
+        new() { Id = 5, Number = 5, SortOrder = 5 },
+    ];
+    private static readonly List<Chapter> Chapters =
+    [
+        new() { Id = 10, SectionId = 1, SortOrder = 1, Number = 1, Content = "One." },
+        new() { Id = 11, SectionId = 2, SortOrder = 2, Number = 2, Content = "Two." },
+        new() { Id = 12, SectionId = 3, SortOrder = 3, Number = 3, Content = "Three." },
+        new() { Id = 13, SectionId = 4, SortOrder = 4, Number = 4, Content = "Four." },
+        new() { Id = 14, SectionId = 5, SortOrder = 5, Number = 5 },
+    ];
+
+    [Fact]
+    public void Of_CountsSectionsSinceTheThreadLastMoved_UpToTheLastWrittenChapter()
+    {
+        var quiet = new PlotThread { Id = 1, IntroducedChapterNumber = 1 };
+        var moved = new PlotThread { Id = 2, IntroducedChapterNumber = 1, LastAdvancedChapterId = 12 };
+        var resolved = new PlotThread { Id = 3, IntroducedChapterNumber = 1, Status = PlotThreadStatus.Resolved };
+        var unknown = new PlotThread { Id = 4 };
+
+        var pace = PlotThreadPace.Of([quiet, moved, resolved, unknown], Chapters, Sections);
+
+        Assert.Equal(new ThreadPace(1, 3), pace[1]);
+        Assert.True(pace[1].IsDormant);
+        Assert.Equal(new ThreadPace(3, 1), pace[2]);
+        Assert.False(pace[2].IsDormant);
+        Assert.Equal(new ThreadPace(1, null), pace[3]);
+        Assert.False(pace[3].IsDormant);
+        Assert.Equal(new ThreadPace(null, null), pace[4]);
+    }
+
+    [Fact]
+    public void Digest_ShowsPayoffAndFlagsQuietThreads()
+    {
+        var quiet = new PlotThread { Id = 1, Name = "The heir", Description = "Who rules?", Payoff = "Mara takes the throne", IntroducedChapterNumber = 1 };
+        var digest = Prompts.Current.BookChatDigest(new Book { Title = "B" }, true, null, [], [quiet], Chapters, [], sections: Sections,
+            pace: PlotThreadPace.Of([quiet], Chapters, Sections));
+
+        Assert.Contains("heading for: Mara takes the throne", digest);
+        Assert.Contains("last moved in section 1; ⚠ quiet for 3 sections", digest);
+        var block = Prompts.Current.OpenThreadsBlock([quiet], PlotThreadPace.Of([quiet], Chapters, Sections));
+        Assert.Contains("- The heir (MainPlot): Who rules? — heading for: Mara takes the throne", block);
+        Assert.Equal("", Prompts.Current.OpenThreadsBlock([], new Dictionary<int, ThreadPace>()));
+    }
+
+    [Fact]
+    public void SummaryParse_ReadsAdvancedThreadsAndNewSetups()
+    {
+        var result = ChapterSummarizer.Parse("""
+            {"summary":"S.","facts":[],"newCharacters":[],"threadChanges":[],
+             "threadsAdvanced":["the heir","Unknown"],
+             "setups":[{"name":"The scar","description":"Mara's scar is never explained."},
+                       {"name":"The Heir","description":"Already a thread."},{"name":"Empty","description":""}]}
+            """, [], ["The heir"]);
+
+        Assert.Equal(["The heir"], result.ThreadsAdvanced);
+        Assert.Equal([new SummarySetup("The scar", "Mara's scar is never explained.")], result.Setups);
+        var bare = ChapterSummarizer.Parse("""{"summary":"S.","facts":[],"newCharacters":[],"threadChanges":[]}""", [], []);
+        Assert.Empty(bare.ThreadsAdvanced);
+        Assert.Empty(bare.Setups);
+    }
+}

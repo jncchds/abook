@@ -440,6 +440,13 @@ public class PolishPrompts : PromptTemplates
         """;
 
     public override string ThreadIntroducedIn(string section) => $"pojawia się w części {section}";
+    public override string PayoffLabel => "zmierza do";
+    public override string WriterPayoffLabel => "kierunek (nie rozwiązuj go, chyba że konspekt tak mówi)";
+    public override string ThreadLastMoved(int section) => $"ostatnio ruszony w części {section}";
+    public override string ThreadQuiet(int sections) => $"⚠ cichy od {sections} części — popchnij go dalej albo celowo zostaw";
+    public override string OpenThreadsHeading =>
+        "Otwarte wątki fabularne (dokąd każdy zmierza i jak długo milczy — popchnij ciche dalej, gdzie część na to pozwala; " +
+        "rozwiąż wątek tylko wtedy, gdy konspekt części tak mówi):";
 
     public override string ExistingChapterOutlines(string json) =>
         $"""
@@ -735,7 +742,8 @@ public class PolishPrompts : PromptTemplates
                                            "personality, backstory, goalMotivation, arc, firstAppearanceChapterNumber, notes. Dodaje postać albo aktualizuje tę o tym imieniu.",
         BookChatActions.ArchiveCharacter => "\"name\" — usuwa postać (zostaje w archiwum).",
         BookChatActions.UpsertPlotThread => "\"name\"; \"changes\" spośród description, type (MainPlot|Subplot|CharacterArc|Mystery|Foreshadowing|" +
-                                            "WorldBuilding|ThematicThread), status (Active|Resolved|Dormant), introducedChapterNumber, resolvedChapterNumber.",
+                                            "WorldBuilding|ThematicThread), status (Active|Resolved|Dormant), introducedChapterNumber, resolvedChapterNumber, " +
+                                            "payoff (dokąd wątek zmierza — jego stan końcowy, bez ustalonej części).",
         BookChatActions.ArchivePlotThread => "\"name\" — usuwa wątek (zostaje w archiwum).",
         BookChatActions.UpsertLocation => "\"name\"; \"changes\" spośród description, rules (co zawsze obowiązuje w tym miejscu — pisarz nigdy tego nie łamie), notes. Dodaje miejsce albo aktualizuje to o tej nazwie. Globalne zasady świata zostają w Story Bible.",
         BookChatActions.ArchiveLocation => "\"name\" — usuwa miejsce (zostaje w archiwum).",
@@ -995,6 +1003,11 @@ public class PolishPrompts : PromptTemplates
              "name", "role" (Protagonist, Antagonist, Supporting lub Minor) i "description" (jedno zdanie).
           "threadChanges": znane wątki, których stan rozdział zmienia — każdy z "name" (dokładnie jak na
              liście), "status" (Active, Resolved lub Dormant) i "note" (jedno zdanie o tym, co się zmieniło).
+          "threadsAdvanced": nazwy znanych wątków, które ten rozdział posuwa naprzód — prawdziwy krok ku ich końcowi,
+             nie wzmianka (dokładnie jak na liście).
+          "setups": szczegóły, które rozdział zasiewa na później i których nie obejmuje żaden znany wątek — niewyjaśniona
+             blizna, obietnica, przedmiot, który będzie ważny — każdy z "name" (krótka nazwa) i "description" (co zasiano
+             i do czego może prowadzić). Tylko celowo zasiane, najwyżej 3.
           "stateChanges": trwałe zmiany, które rozdział wprowadza w znanej postaci lub znanym miejscu — rana, strata, nowa
              lojalność lub przekonanie, miejsce zniszczone lub zajęte — każda z "name" (dokładnie jak na liście) i "change"
              (jedno zdanie: co jest prawdą od teraz). Nie przelotne nastroje i nic, co było prawdą już przed rozdziałem.

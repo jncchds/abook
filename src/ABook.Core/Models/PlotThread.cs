@@ -12,6 +12,10 @@ public class PlotThread
     public int? IntroducedChapterNumber { get; set; }
     public int? ResolvedChapterNumber { get; set; }
     public PlotThreadStatus Status { get; set; } = PlotThreadStatus.Active;
+    /// <summary>Where the thread is heading — the end state it builds toward, with no fixed section.</summary>
+    public string Payoff { get; set; } = string.Empty;
+    /// <summary>The last chapter that moved the thread forward (by the summarizer); null = not since it was introduced.</summary>
+    public int? LastAdvancedChapterId { get; set; }
     public bool IsArchived { get; set; }
     public DateTime CreatedAt { get; set; }
     public DateTime UpdatedAt { get; set; }

@@ -198,6 +198,19 @@ internal static class JsonSchemas
             "summary": { "type": "string" },
             "facts": { "type": "array", "items": { "type": "string" } },
             "state": { "type": "string" },
+            "threadsAdvanced": { "type": "array", "items": { "type": "string" } },
+            "setups": {
+              "type": "array",
+              "items": {
+                "type": "object",
+                "properties": {
+                  "name": { "type": "string" },
+                  "description": { "type": "string" }
+                },
+                "required": ["name", "description"],
+                "additionalProperties": false
+              }
+            },
             "newCharacters": {
               "type": "array",
               "items": {
@@ -237,7 +250,7 @@ internal static class JsonSchemas
               }
             }
           },
-          "required": ["summary", "facts", "newCharacters", "threadChanges", "stateChanges", "state"],
+          "required": ["summary", "facts", "newCharacters", "threadChanges", "stateChanges", "state", "threadsAdvanced", "setups"],
           "additionalProperties": false
         }
         """;

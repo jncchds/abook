@@ -893,13 +893,39 @@ public class PromptTemplates
         """;
 
     public virtual string ThreadIntroducedIn(string section) => $"introduced in section {section}";
+    public virtual string PayoffLabel => "heading for";
+    public virtual string WriterPayoffLabel => "direction (do not resolve it unless the outline says so)";
+    public virtual string ThreadLastMoved(int section) => $"last moved in section {section}";
+    public virtual string ThreadQuiet(int sections) => $"⚠ quiet for {sections} sections — move it on, or let it rest on purpose";
+    public virtual string OpenThreadsHeading =>
+        "Open plot threads (where each is heading and how long it has been quiet — move the quiet ones on where the section " +
+        "allows; resolve one only if the section's outline says so):";
+
+    protected string PayoffText(PlotThread t) => string.IsNullOrWhiteSpace(t.Payoff) ? "" : $" — {PayoffLabel}: {t.Payoff.Trim()}";
+
+    protected string PaceText(ThreadPace? pace) =>
+        pace?.LastMovedSection is not int moved ? ""
+        : $" ({ThreadLastMoved(moved)}{(pace.IsDormant ? $"; {ThreadQuiet(pace.SectionsQuiet!.Value)}" : "")})";
+
+    /// <summary>The active threads with their payoff and pace, for planning a section's chapters; "" when there are none.</summary>
+    public string OpenThreadsBlock(IEnumerable<PlotThread> threads, IReadOnlyDictionary<int, ThreadPace> pace)
+    {
+        var open = threads.Where(t => t.Status == PlotThreadStatus.Active).ToList();
+        if (open.Count == 0) return "";
+        var sb = new StringBuilder();
+        sb.AppendLine();
+        sb.AppendLine(OpenThreadsHeading);
+        foreach (var t in open)
+            sb.AppendLine($"- {t.Name} ({t.Type}): {t.Description}" + PayoffText(t) + PaceText(pace.GetValueOrDefault(t.Id)));
+        return sb.ToString();
+    }
 
     public string ChapterOutlinesUser(
         Book book, StoryBible bible, IEnumerable<CharacterCard> characters, IEnumerable<PlotThread> threads,
         string ancestorReference, string existingBlock)
     {
         var threadSummary = string.Join("\n", threads.Select(t =>
-            $"- {t.Name} ({t.Type}, {ThreadIntroducedIn(t.IntroducedChapterNumber?.ToString() ?? "?")}): {t.Description}"));
+            $"- {t.Name} ({t.Type}, {t.Status}, {ThreadIntroducedIn(t.IntroducedChapterNumber?.ToString() ?? "?")}): {t.Description}" + PayoffText(t)));
         return $"""
             {PlanningHead(book)}
 
@@ -1113,7 +1139,8 @@ public class PromptTemplates
         {
             sb.AppendLine($"\n{ActivePlotThreadsHeading}");
             foreach (var t in threads)
-                sb.AppendLine($"- **{t.Name}** ({t.Type}): {t.Description}");
+                sb.AppendLine($"- **{t.Name}** ({t.Type}): {t.Description}" +
+                              (string.IsNullOrWhiteSpace(t.Payoff) ? "" : $" | {WriterPayoffLabel}: {t.Payoff.Trim()}"));
         }
 
         if (rag.HasAny)
@@ -1403,7 +1430,8 @@ public class PromptTemplates
                                            "personality, backstory, goalMotivation, arc, firstAppearanceChapterNumber, notes. Adds the character, or updates the one with that name.",
         BookChatActions.ArchiveCharacter => "\"name\" — removes the character (kept in the archive).",
         BookChatActions.UpsertPlotThread => "\"name\"; \"changes\" among description, type (MainPlot|Subplot|CharacterArc|Mystery|Foreshadowing|" +
-                                            "WorldBuilding|ThematicThread), status (Active|Resolved|Dormant), introducedChapterNumber, resolvedChapterNumber.",
+                                            "WorldBuilding|ThematicThread), status (Active|Resolved|Dormant), introducedChapterNumber, resolvedChapterNumber, " +
+                                            "payoff (where the thread is heading — its end state, with no fixed section).",
         BookChatActions.ArchivePlotThread => "\"name\" — removes the plot thread (kept in the archive).",
         BookChatActions.UpsertLocation => "\"name\"; \"changes\" among description, rules (what always holds there — the writer never breaks it), notes. " +
                                           "Adds the location, or updates the one with that name. The world's global rules stay in the Story Bible.",
@@ -1515,7 +1543,7 @@ public class PromptTemplates
         Book book, bool bibleLocked, StoryBible? bible, IReadOnlyList<CharacterCard> characters, IReadOnlyList<PlotThread> threads,
         IReadOnlyList<Chapter> chapters, IReadOnlyCollection<string> focusNames, int budget = BookChatDigestBudget,
         IReadOnlyList<Section>? sections = null, IReadOnlyList<LocationCard>? locations = null,
-        IReadOnlyList<StoryChangeLine>? changes = null)
+        IReadOnlyList<StoryChangeLine>? changes = null, IReadOnlyDictionary<int, ThreadPace>? pace = null)
     {
         var head = new StringBuilder();
         head.AppendLine(DigestHeading);
@@ -1545,7 +1573,7 @@ public class PromptTemplates
         head.AppendLine($"\n{DigestPlotThreadsHeading}");
         if (threads.Count == 0) head.AppendLine(NoneYet);
         foreach (var t in threads)
-            head.AppendLine($"- {t.Name} ({t.Type}, {t.Status}): {t.Description}");
+            head.AppendLine($"- {t.Name} ({t.Type}, {t.Status}): {t.Description}" + PayoffText(t) + PaceText(pace?.GetValueOrDefault(t.Id)));
 
         if (locations is { Count: > 0 })
         {
@@ -1908,6 +1936,11 @@ public class PromptTemplates
              "name", "role" (Protagonist, Antagonist, Supporting or Minor) and "description" (one sentence).
           "threadChanges": known plot threads whose state the chapter changes — each with "name" (exactly as
              listed), "status" (Active, Resolved or Dormant) and "note" (one sentence on what changed).
+          "threadsAdvanced": the names of known plot threads this chapter moves forward — a real step toward their end,
+             not a mention (exactly as listed).
+          "setups": details the chapter plants for later that no known plot thread covers — an unexplained scar, a promise,
+             an object that will matter — each with "name" (a short name for it) and "description" (what was planted and
+             what it could lead to). Only deliberate plants, at most 3.
           "stateChanges": lasting changes this chapter makes to a known character or location — an injury, a loss, a new
              allegiance or belief, a place destroyed or taken — each with "name" (exactly as listed) and "change" (one
              sentence: what is true of it from now on). Not passing moods, and nothing already true before the chapter.

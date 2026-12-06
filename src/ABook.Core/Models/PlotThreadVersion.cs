@@ -19,6 +19,7 @@ public class PlotThreadVersion
     public PlotThreadType Type { get; set; } = PlotThreadType.MainPlot;
     public int? IntroducedChapterNumber { get; set; }
     public int? ResolvedChapterNumber { get; set; }
+    public string Payoff { get; set; } = string.Empty;
     public PlotThreadStatus Status { get; set; } = PlotThreadStatus.Active;
 
     /// <summary>"user", "agent:PlotThreads", "restore"</summary>

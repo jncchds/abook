@@ -41,6 +41,7 @@ public class PlotThreadsController : ControllerBase
             Type = req.Type,
             IntroducedChapterNumber = req.IntroducedChapterNumber,
             ResolvedChapterNumber = req.ResolvedChapterNumber,
+            Payoff = req.Payoff ?? "",
             Status = req.Status
         };
         var created = await _repo.AddPlotThreadAsync(thread);
@@ -53,6 +54,7 @@ public class PlotThreadsController : ControllerBase
             Type = created.Type,
             IntroducedChapterNumber = created.IntroducedChapterNumber,
             ResolvedChapterNumber = created.ResolvedChapterNumber,
+            Payoff = created.Payoff,
             Status = created.Status,
             CreatedBy = "user",
         });
@@ -76,6 +78,7 @@ public class PlotThreadsController : ControllerBase
             Type = req.Type,
             IntroducedChapterNumber = req.IntroducedChapterNumber,
             ResolvedChapterNumber = req.ResolvedChapterNumber,
+            Payoff = req.Payoff ?? "",
             Status = req.Status,
             CreatedBy = "user",
         });
@@ -84,6 +87,7 @@ public class PlotThreadsController : ControllerBase
         thread.Type = req.Type;
         thread.IntroducedChapterNumber = req.IntroducedChapterNumber;
         thread.ResolvedChapterNumber = req.ResolvedChapterNumber;
+        thread.Payoff = req.Payoff ?? "";
         thread.Status = req.Status;
         await _repo.UpdatePlotThreadAsync(thread);
         return Ok(thread);
@@ -106,6 +110,7 @@ public class PlotThreadsController : ControllerBase
             Type = thread.Type,
             IntroducedChapterNumber = thread.IntroducedChapterNumber,
             ResolvedChapterNumber = thread.ResolvedChapterNumber,
+            Payoff = thread.Payoff,
             Status = thread.Status,
             CreatedBy = "archived",
         });
@@ -181,4 +186,5 @@ public record PlotThreadRequest(
     PlotThreadType Type,
     int? IntroducedChapterNumber,
     int? ResolvedChapterNumber,
-    PlotThreadStatus Status);
+    PlotThreadStatus Status,
+    string? Payoff = null);

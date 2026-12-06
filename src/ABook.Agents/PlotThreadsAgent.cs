@@ -188,6 +188,7 @@ public class PlotThreadsAgent : AgentBase
             Type = thread.Type,
             IntroducedChapterNumber = thread.IntroducedChapterNumber,
             ResolvedChapterNumber = thread.ResolvedChapterNumber,
+            Payoff = thread.Payoff,
             Status = thread.Status,
             CreatedBy = createdBy,
         });

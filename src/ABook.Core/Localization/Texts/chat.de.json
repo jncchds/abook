@@ -84,6 +84,7 @@
     "followUps": "Vorgeschlagene Folgeschritte stehen unten — übernimm die, die du willst.",
     "next": "⏭ Als Nächstes: „{label}“ — es startet, sobald jeder Vorschlag unten übernommen oder abgelehnt ist.",
     "addCharacter": "{name} hinzufügen, die Figur aus Kapitel {n}",
+    "addSetup": "{name} als Vorausdeutung verfolgen, angelegt in Kapitel {n}",
     "reviseForIssues": {
       "one": "Kapitel {n} wegen {count} Problem überarbeiten",
       "other": "Kapitel {n} wegen {count} Problemen überarbeiten"

@@ -406,6 +406,10 @@ const en = {
     noDescription: 'No description.',
   },
   plotThreads: {
+    payoff: 'Heading for',
+    payoffHint: 'Where the thread is going — its end state, with no fixed section. Planners and the writer steer toward it; only an outline resolves it.',
+    lastAdvanced: 'moved in ch. {n}',
+    lastAdvancedHint: 'The last chapter that moved this thread (found by the chapter summarizer). The book chat flags threads quiet for 3+ sections.',
     restoreSnapshotConfirm: 'Restore this snapshot? Current plot threads will be replaced.',
     history: 'Plot Threads History',
     add: 'Add Plot Thread',

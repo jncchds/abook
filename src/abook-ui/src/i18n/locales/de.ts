@@ -403,6 +403,10 @@ const de: Messages = {
     noDescription: 'Keine Beschreibung.',
   },
   plotThreads: {
+    payoff: 'Führt zu',
+    payoffHint: 'Wohin der Strang führt — sein Endzustand, ohne festen Teil. Planer und Autor-Agent steuern darauf zu; nur eine Gliederung löst ihn auf.',
+    lastAdvanced: 'bewegt in Kap. {n}',
+    lastAdvancedHint: 'Das letzte Kapitel, das diesen Strang bewegt hat (vom Kapitel-Zusammenfasser erkannt). Der Buch-Chat markiert Stränge, die seit 3+ Teilen still sind.',
     restoreSnapshotConfirm: 'Diesen Schnappschuss wiederherstellen? Die aktuellen Handlungsstränge werden ersetzt.',
     history: 'Verlauf der Handlungsstränge',
     add: 'Handlungsstrang hinzufügen',

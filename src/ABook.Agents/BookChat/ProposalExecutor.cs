@@ -855,6 +855,13 @@ public class ProposalExecutor(
         foreach (var c in summary.StateChanges)
             actions.Add(Raw(BookChatActions.AddChange, Texts.T("actions.addChange", new { name = c.Name, n = chapter.Number }),
                 chapter: chapter.Number, name: c.Name, instructions: c.Change));
+        // Details planted for later that no thread covers: offered as Foreshadowing threads, introduced in this section.
+        if (summary.Setups.Count == 0) return;
+        var section = chapter.SectionId is int sid ? await repo.GetSectionAsync(bookId, sid) : null;
+        foreach (var s in summary.Setups)
+            actions.Add(Raw(BookChatActions.UpsertPlotThread, Texts.T("chat.addSetup", new { name = s.Name, n = chapter.Number }), name: s.Name,
+                changes: [new("type", PlotThreadType.Foreshadowing.ToString()), new("description", s.Description),
+                          new("introducedChapterNumber", (section?.Number ?? chapter.Number).ToString())]));
     }
 
     /// <summary>
