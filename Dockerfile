@@ -6,7 +6,7 @@
 FROM --platform=$BUILDPLATFORM node:24-alpine AS ui-build
 WORKDIR /ui
 COPY src/abook-ui/package*.json ./
-RUN --mount=type=cache,target=/root/.npm npm ci
+RUN --mount=type=cache,target=/root/.npm,sharing=locked npm ci
 COPY src/abook-ui/ ./
 COPY VERSION /VERSION
 # Type-check first: `vite build` alone does not.
@@ -26,14 +26,16 @@ COPY src/ABook.Core/ABook.Core.csproj src/ABook.Core/
 COPY src/ABook.Infrastructure/ABook.Infrastructure.csproj src/ABook.Infrastructure/
 COPY src/ABook.Agents/ABook.Agents.csproj src/ABook.Agents/
 COPY src/ABook.Api/ABook.Api.csproj src/ABook.Api/
-RUN --mount=type=cache,target=/root/.nuget/packages \
+# The amd64 and arm64 builds run in parallel and share these caches: `sharing=locked` makes them take turns, or
+# NuGet's temp files collide ("Could not find file …/microsoft.extensions.ai.abstractions/…").
+RUN --mount=type=cache,target=/root/.nuget/packages,sharing=locked \
     dotnet restore src/ABook.Api/ABook.Api.csproj -a $TARGETARCH
 
 COPY src/ABook.Core/ src/ABook.Core/
 COPY src/ABook.Infrastructure/ src/ABook.Infrastructure/
 COPY src/ABook.Agents/ src/ABook.Agents/
 COPY src/ABook.Api/ src/ABook.Api/
-RUN --mount=type=cache,target=/root/.nuget/packages \
+RUN --mount=type=cache,target=/root/.nuget/packages,sharing=locked \
     dotnet publish src/ABook.Api/ABook.Api.csproj -c Release -a $TARGETARCH --no-self-contained --no-restore \
         -p:UseAppHost=false -o /app/publish
 
