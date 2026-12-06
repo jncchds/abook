@@ -112,9 +112,10 @@ public class BookChatSectionsTests
 
         Assert.Equal((1, false), (actions[0].Payload.AfterSectionId!.Value, actions[0].Payload.AtStart));
         Assert.Equal("Insert a section after Section 1: Interlude", actions[0].Label);
-        Assert.True(actions[1].Payload.AtStart);
-        Assert.Equal("40", actions[2].Payload.Changes["chapters"]);
-        Assert.Contains("no title or outline", Assert.Single(dropped));
+        Assert.Equal("40", actions[1].Payload.Changes["chapters"]);
+        Assert.Equal(2, dropped.Count);
+        Assert.Contains("before Chapter 1", dropped[0]);   // the prologue: before written Chapter 1
+        Assert.Contains("no title or outline", dropped[1]);
     }
 
     [Fact]
@@ -200,7 +201,8 @@ public class BookChatSectionsTests
     {
         var (actions, dropped) = BookChatActions.Normalize(
             [
-                A(BookChatActions.MoveSection, section: 3, changes: [("after", "0")]),
+                A(BookChatActions.MoveSection, section: 3, changes: [("after", "1")]),
+                A(BookChatActions.MoveSection, section: 3, changes: [("after", "0")]),   // before written Chapter 1
                 A(BookChatActions.MoveSection, section: 1, changes: [("after", "3")]),   // written
                 A(BookChatActions.MoveSection, section: 3, changes: [("after", "2")]),   // already there
                 A(BookChatActions.ArchiveSection, section: 2),
@@ -208,12 +210,13 @@ public class BookChatSectionsTests
             ], State());
 
         Assert.Equal(2, actions.Count);
-        Assert.Equal(("Move Section 3 to the start", true, 3), (actions[0].Label, actions[0].Payload.AtStart, actions[0].Payload.SectionId!.Value));
+        Assert.Equal(("Move Section 3 after Section 1", false, 3), (actions[0].Label, actions[0].Payload.AtStart, actions[0].Payload.SectionId!.Value));
         Assert.Equal("Remove Section 2: Sea (2 chapters)", actions[1].Label);
-        Assert.Equal(3, dropped.Count);
-        Assert.Contains("written chapters", dropped[0]);
-        Assert.Contains("already there", dropped[1]);
-        Assert.Contains("written chapters", dropped[2]);
+        Assert.Equal(4, dropped.Count);
+        Assert.Contains("before Chapter 1", dropped[0]);
+        Assert.Contains("written chapters", dropped[1]);
+        Assert.Contains("already there", dropped[2]);
+        Assert.Contains("written chapters", dropped[3]);
     }
 
     [Fact]

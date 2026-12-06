@@ -38,6 +38,7 @@
     "noPlanFields": "no plan fields to change.",
     "updateSectionPlan": "Update the plan of Section {n}",
     "sectionWrittenMove": "Section {n} has written chapters — only sections with nothing written can be moved.",
+    "beforeWritten": "it would land before Chapter {n}, which is written — nothing goes between written chapters; add it after Chapter {n}.",
     "noAfterSection": "no \"after\" section number (0 = to the start).",
     "noSectionToMoveAfter": "the book has no Section {n} to move it after.",
     "sectionAlreadyThere": "Section {n} is already there.",

@@ -38,6 +38,7 @@
     "noPlanFields": "brak pól planu do zmiany.",
     "updateSectionPlan": "Zaktualizuj plan części {n}",
     "sectionWrittenMove": "Część {n} ma napisane rozdziały — przenosić można tylko części bez napisanego tekstu.",
+    "beforeWritten": "trafiłoby przed rozdział {n}, który jest napisany — między napisane rozdziały nic nie wstawiamy; dodaj to po rozdziale {n}.",
     "noAfterSection": "brak numeru części „after” (0 = na początek).",
     "noSectionToMoveAfter": "książka nie ma części {n}, za którą można ją przenieść.",
     "sectionAlreadyThere": "Część {n} już tam jest.",

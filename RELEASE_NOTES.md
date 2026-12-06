@@ -1,5 +1,9 @@
 # Release Notes
 
+## v0.7.5 — 2026-12-06
+
+- feat(structure): **nothing goes between written chapters any more** — a chapter or section can only be added, inserted or moved after the last written chapter, and written chapters (and sections holding them) never move, so nothing new can slip in before what the story already tells. Enforced in one place (the repository, `ChapterOrdering.KeepsWrittenPart`) for the web UI, the book chat, REST, MCP and Telegram; the book chat drops such suggestions with the reason, ⋔ Break down refuses a section that lies before a written chapter, and the web UI's ↑/↓ are disabled where the move would cross the written part. A re-plan (Plan Book) keeps written sections and their plans, and anything new it would place among them goes after them
+
 ## v0.7.4 — 2026-12-06
 
 - feat(clarifications): **kinds and chapter ranges** — every clarification has a kind: a *memo* (goes with the premise), a *rule* (its own block the writer must never break, with a closing reminder; the checker reports breaking it), the *current state* (sent right before the chapter's outline) or *style* (next to tone and style). An optional range (from / to chapter, the whole book by default) limits a note to those chapters: while a chapter outside it is written, checked or edited, the note is not sent. Ranges follow their chapters when they move; a chapter inserted right next to a range offers to extend it (web confirm, book-chat card). Set them on the Clarifications page, in the book chat (`add_note` / `update_note` with kind, from, to) and through MCP

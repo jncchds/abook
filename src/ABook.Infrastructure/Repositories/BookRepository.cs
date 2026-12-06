@@ -1,4 +1,5 @@
 using ABook.Core.Interfaces;
+using ABook.Core.Localization;
 using ABook.Core.Models;
 using ABook.Infrastructure.Data;
 using Microsoft.EntityFrameworkCore;
@@ -204,8 +205,7 @@ public class BookRepository : IBookRepository
             return await SaveNewChapterAsync(chapter, ChapterOrdering.MoveAfter(book.Ordered, chapter, last), book);
         }
         NewSectionFor(chapter);   // a new section at the end
-        book.Ordered.Add(chapter);
-        return await SaveNewChapterAsync(chapter, book.Ordered, book);
+        return await SaveNewChapterAsync(chapter, [.. book.Ordered, chapter], book);
     }
 
     public async Task<Chapter> InsertChapterAsync(Chapter chapter, int? afterChapterId, bool sameSection = false)
@@ -235,6 +235,7 @@ public class BookRepository : IBookRepository
 
     private async Task<Chapter> SaveNewChapterAsync(Chapter chapter, List<Chapter> ordered, BookStructure book)
     {
+        EnsureKeepsWrittenPart(book, ordered);
         chapter.CreatedAt = chapter.UpdatedAt = DateTime.UtcNow;
         _db.Chapters.Add(chapter);
         ApplyStructure(ordered, book);
@@ -276,6 +277,7 @@ public class BookRepository : IBookRepository
             chapter.Section = after.Section;   // joins the anchor's section
             ordered = ChapterOrdering.MoveAfter(book.Ordered, chapter, after);
         }
+        EnsureKeepsWrittenPart(book, ordered);
         ApplyStructure(ordered, book);
         await _db.SaveChangesAsync();
     }
@@ -292,7 +294,9 @@ public class BookRepository : IBookRepository
         if (after?.Id == chapterId) return;
         chapter.Section = section;
         var anchor = after ?? book.Ordered.TakeWhile(c => !ReferenceEquals(c.Section, section)).LastOrDefault(c => c.Id != chapterId);
-        ApplyStructure(ChapterOrdering.MoveAfter(book.Ordered, chapter, anchor), book);   // an emptied section is removed
+        var ordered = ChapterOrdering.MoveAfter(book.Ordered, chapter, anchor);
+        EnsureKeepsWrittenPart(book, ordered);
+        ApplyStructure(ordered, book);   // an emptied section is removed
         await _db.SaveChangesAsync();
     }
 
@@ -302,7 +306,9 @@ public class BookRepository : IBookRepository
         var section = FindSection(book, sectionId);
         if (afterSectionId == sectionId) return;
         var after = afterSectionId is int a ? FindSection(book, a) : null;
-        ApplyStructure(ChapterOrdering.MoveSectionAfter(book.Ordered, section, after), book);
+        var ordered = ChapterOrdering.MoveSectionAfter(book.Ordered, section, after);
+        EnsureKeepsWrittenPart(book, ordered);
+        ApplyStructure(ordered, book);
         await _db.SaveChangesAsync();
     }
 
@@ -315,8 +321,30 @@ public class BookRepository : IBookRepository
         book.Sections.FirstOrDefault(s => s.Id == sectionId)
         ?? throw new InvalidOperationException($"Section {sectionId} not found.");
 
-    /// <summary>A book's sections and chapters, tracked, with the active sections' numbers before a change.</summary>
-    private sealed record BookStructure(List<Chapter> Ordered, List<Section> Sections, Dictionary<int, int> SectionNumbersBefore);
+    /// <summary>
+    /// A book's sections and chapters, tracked, with the active sections' numbers, the order and each chapter's
+    /// section before a change.
+    /// </summary>
+    private sealed record BookStructure(List<Chapter> Ordered, List<Section> Sections, Dictionary<int, int> SectionNumbersBefore,
+        IReadOnlyList<Chapter> OrderBefore, IReadOnlyDictionary<Chapter, Section?> SectionBefore);
+
+    /// <summary>
+    /// Refuses a new order that puts anything between written chapters or moves a written one
+    /// (<see cref="ChapterOrdering.KeepsWrittenPart"/>): what the story already tells must not be changed by a chapter
+    /// slipped in before it. On refusal the in-memory changes are undone, so a later save in this scope writes none of them.
+    /// </summary>
+    private void EnsureKeepsWrittenPart(BookStructure book, IReadOnlyList<Chapter> ordered)
+    {
+        if (ChapterOrdering.KeepsWrittenPart(book.OrderBefore, c => book.SectionBefore.GetValueOrDefault(c), ordered)) return;
+        foreach (var (c, s) in book.SectionBefore)
+            if (!ReferenceEquals(c.Section, s)) c.Section = s;
+        var kept = book.SectionBefore.Values.ToHashSet();
+        foreach (var e in _db.ChangeTracker.Entries<Section>().Where(e => e.State == EntityState.Added && !kept.Contains(e.Entity)).ToList())
+            e.State = EntityState.Detached;
+        foreach (var e in _db.ChangeTracker.Entries<Chapter>().Where(e => e.State == EntityState.Added).ToList())
+            e.State = EntityState.Detached;
+        throw new InvalidOperationException(Texts.T("content.beforeWritten"));
+    }
 
     /// <summary>
     /// Loads the book's chapters (archived included, in book order) and sections, tracked, so a change can be applied
@@ -329,7 +357,8 @@ public class BookRepository : IBookRepository
         var before = ChapterOrdering.ActiveSectionNumbers(sections);
         foreach (var c in chapters.Where(c => c.Section is null))
             sections.Add(NewSectionFor(c));
-        return new BookStructure(chapters, sections, before);
+        return new BookStructure(chapters, sections, before, chapters.ToList(),
+            chapters.ToDictionary<Chapter, Chapter, Section?>(c => c, c => c.Section, ReferenceEqualityComparer.Instance));
     }
 
     /// <summary>
@@ -396,7 +425,9 @@ public class BookRepository : IBookRepository
             var book = await LoadStructureAsync(bookId);
             var active = book.Sections.Where(s => !s.IsArchived).ToList();
             var numbers = incoming.Select(s => s.Number).ToHashSet();
-            var removed = active.Where(s => !numbers.Contains(s.Number)).ToList();
+            // A section with written chapters is never removed by a re-plan.
+            var removed = active.Where(s => !numbers.Contains(s.Number)
+                && !book.Ordered.Any(c => ReferenceEquals(c.Section, s) && ChapterOrdering.IsWritten(c))).ToList();
             foreach (var c in book.Ordered.Where(c => !c.IsArchived && removed.Contains(c.Section!)).ToList())
             {
                 _db.Chapters.Remove(c);
@@ -404,6 +435,8 @@ public class BookRepository : IBookRepository
             }
 
             var planned = UpsertSectionOutlines(bookId, incoming, active.Except(removed).ToList(), book);
+            // Written sections the plan left out stay where they are.
+            planned.AddRange(active.Except(removed).Where(s => !planned.Any(p => ReferenceEquals(p.s, s))).Select(s => (s, s.Number)));
             var result = SavePlanOrder(planned, book);
             await _db.SaveChangesAsync();
             await tx.CommitAsync();
@@ -444,8 +477,12 @@ public class BookRepository : IBookRepository
         var activeChapters = planned.OrderBy(p => p.Number)
             .SelectMany(p => book.Ordered.Where(c => !c.IsArchived && ReferenceEquals(c.Section, p.s)))
             .ToList();
-        ApplyStructure(ChapterOrdering.Arrange(book.Ordered, activeChapters), book);
-        return activeChapters;
+        // A re-plan never puts anything between written chapters: the written part keeps its order, and what the plan
+        // would put inside it goes after it.
+        var ordered = ChapterOrdering.KeepWrittenPart(book.OrderBefore, ChapterOrdering.Arrange(book.Ordered, activeChapters));
+        ApplyStructure(ordered, book);
+        var inPlan = activeChapters.ToHashSet();
+        return ChapterOrdering.Grouped(ordered).Where(inPlan.Contains).ToList();
     }
 
     /// <summary>
@@ -464,6 +501,12 @@ public class BookRepository : IBookRepository
             asChapter.CopyPlanFrom(plan);
             if (byNumber.TryGetValue(plan.Number, out var row))
             {
+                // A section with written chapters keeps its plan: the prose was written from it.
+                if (book.Ordered.Any(c => ReferenceEquals(c.Section, row) && ChapterOrdering.IsWritten(c)))
+                {
+                    touched.Add((row, plan.Number));
+                    continue;
+                }
                 row.CopyPlanFrom(asChapter);
                 row.PlannedChapters = Math.Max(1, plan.PlannedChapters);
                 row.UpdatedAt = now;

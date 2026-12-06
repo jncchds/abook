@@ -139,6 +139,60 @@ public class ChapterOrderingTests
         Assert.Equal(["c1", "c3", "c2"], result.Select(r => r.Title));
     }
 
+    private static Chapter Written(Chapter c) { c.Content = "prose"; return c; }
+
+    private static bool Keeps(List<Chapter> before, List<Chapter> after)
+    {
+        var sections = before.ToDictionary(c => c, c => c.Section);
+        return ChapterOrdering.KeepsWrittenPart(before, c => sections.GetValueOrDefault(c), after);
+    }
+
+    [Fact]
+    public void KeepsWrittenPart_AllowsAnythingAfterTheLastWrittenChapter()
+    {
+        var a = Written(Ch(1, 1)); var b = Written(Ch(2, 2)); var c = Ch(3, 3); var d = Ch(4, 4);
+        var list = new List<Chapter> { a, b, c, d };
+        var added = new Chapter { Title = "new", Section = new Section() };
+
+        Assert.True(Keeps(list, ChapterOrdering.MoveAfter(list, added, b)));      // right after the last written
+        Assert.True(Keeps(list, ChapterOrdering.MoveAfter(list, d, b)));          // unwritten moved within the rest
+        Assert.True(Keeps(list, [.. list, added]));                                // at the end
+    }
+
+    [Fact]
+    public void KeepsWrittenPart_RefusesInsertsAndMovesBeforeIt()
+    {
+        var a = Written(Ch(1, 1)); var gap = Ch(2, 2); var b = Written(Ch(3, 3)); var c = Ch(4, 4);
+        var list = new List<Chapter> { a, gap, b, c };
+        var added = new Chapter { Title = "new", Section = new Section() };
+
+        Assert.False(Keeps(list, ChapterOrdering.MoveAfter(list, added, a)));     // between written chapters
+        Assert.False(Keeps(list, ChapterOrdering.MoveAfter(list, c, a)));         // moved in before the last written
+        Assert.False(Keeps(list, ChapterOrdering.MoveAfter(list, a, b)));         // a written chapter moved
+        Assert.True(Keeps(list, ChapterOrdering.MoveAfter(list, gap, c)));        // an unwritten one may leave
+        Assert.False(Keeps(list, ChapterOrdering.MoveAfter(list, b, null)));      // the last written moved to the start
+
+        var joins = Ch(5, 5);
+        joins.Section = a.Section;                                                  // an unwritten chapter put into a's section
+        Assert.False(Keeps(list, [a, joins, gap, b, c]));
+    }
+
+    [Fact]
+    public void KeepsWrittenPart_NothingWritten_AnythingGoes()
+    {
+        var list = new List<Chapter> { Ch(1, 1), Ch(2, 2) };
+        Assert.True(Keeps(list, ChapterOrdering.MoveAfter(list, list[1], null)));
+    }
+
+    [Fact]
+    public void KeepWrittenPart_PutsWhatAPlanSlippedInAfterTheWrittenPart()
+    {
+        var a = Written(Ch(1, 1)); var b = Written(Ch(2, 2)); var c = Ch(3, 3);
+        var added = new Chapter { Title = "new", Section = new Section() };
+        var result = ChapterOrdering.KeepWrittenPart([a, b, c], [a, added, b, c]);
+        Assert.Equal(["c1", "c2", "new", "c3"], result.Select(r => r.Title));
+    }
+
     [Fact]
     public void Remap_LeavesUnmappedAndNullAlone()
     {

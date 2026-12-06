@@ -648,6 +648,8 @@ public class PolishPrompts : PromptTemplates
             - Nowe rozdziały zwykle trafiają na koniec. Jeszcze nienapisany rozdział można wstawić wcześniej (add_chapter z
               "chapter" = rozdział, po którym ma się znaleźć, 0 = na początek), przenieść (move_chapter) lub usunąć (archive_chapter);
               kolejne rozdziały są przenumerowywane. Napisanych rozdziałów nigdy się nie przenosi, a usunąć można tylko ostatni.
+              Przed ostatni napisany rozdział nigdy niczego się nie wstawia ani nie przenosi: to, co stoi wcześniej, mogłoby zmienić to,
+              co opowiadają napisane rozdziały. Wszystko nowe trafia po ostatnim napisanym rozdziale.
             - Każdy numer rozdziału i części w odpowiedzi — w "chapter", "section" i "after" — oznacza książkę w jej
               obecnym stanie, sprzed jakiejkolwiek akcji odpowiedzi: nie przenumerowuj po własnych wcześniejszych wstawieniach, przeniesieniach ani
               usunięciach. Wstawienia i przeniesienia wykonywane są w kolejności, w jakiej je wymienisz, więc wymieniaj je w kolejności,

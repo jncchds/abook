@@ -1292,6 +1292,8 @@ public class PromptTemplates
             - New chapters normally go at the end. A chapter not written yet may be inserted earlier (add_chapter with
               "chapter" = the chapter it goes after, 0 = at the start), moved (move_chapter) or removed (archive_chapter);
               later chapters are renumbered. Written chapters are never moved, and only the last one can be removed.
+              Nothing is ever inserted or moved in before the last written chapter: what comes earlier could change what
+              the written chapters tell. Anything new goes after the last written chapter.
             - Every chapter and section number in a reply — in "chapter", "section" and "after" — means the book as it
               stands now, before any action of the reply: do not renumber after your own earlier inserts, moves or
               removals. Inserts and moves are carried out in the order you list them, so list them in the order that

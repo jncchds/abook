@@ -93,11 +93,11 @@ public class BookChatTests
                 A(BookChatActions.AddChapter, chapter: 2, changes: [("title", "End")]),   // after the last: appended
             ], state);
 
-        Assert.Empty(dropped);
+        // Nothing goes before a written chapter: the prologue would land before Chapter 1.
+        Assert.Contains("before Chapter 1", Assert.Single(dropped));
         Assert.Equal((10, false), (actions[0].Payload.AfterChapterId!.Value, actions[0].Payload.AtStart));
         Assert.Equal("Insert a chapter after Chapter 1: Ash", actions[0].Label);
-        Assert.True(actions[1].Payload.AtStart);
-        Assert.Equal("Add Chapter 3: End", actions[2].Label);
+        Assert.Equal("Add Chapter 3: End", actions[1].Label);
     }
 
     [Fact]
@@ -119,15 +119,16 @@ public class BookChatTests
             new BookChatChapter(12, 3, "Three", ""));
         var (actions, dropped) = BookChatActions.Normalize(
             [
-                A(BookChatActions.MoveChapter, chapter: 3, changes: [("after", "0")]),
+                A(BookChatActions.MoveChapter, chapter: 3, changes: [("after", "1")]),
+                A(BookChatActions.MoveChapter, chapter: 3, changes: [("after", "0")]),   // before written Chapter 1
                 A(BookChatActions.MoveChapter, chapter: 1, changes: [("after", "3")]),   // written
                 A(BookChatActions.MoveChapter, chapter: 2, changes: [("after", "9")]),   // no such chapter
                 A(BookChatActions.MoveChapter, chapter: 2, changes: [("after", "1")]),   // already there
             ], state);
 
         var move = Assert.Single(actions);
-        Assert.Equal((12, true, "Move Chapter 3 to the start"), (move.Payload.ChapterId!.Value, move.Payload.AtStart, move.Label));
-        Assert.Equal(3, dropped.Count);
+        Assert.Equal((12, false, "Move Chapter 3 after Chapter 1"), (move.Payload.ChapterId!.Value, move.Payload.AtStart, move.Label));
+        Assert.Equal(4, dropped.Count);
     }
 
     [Fact]

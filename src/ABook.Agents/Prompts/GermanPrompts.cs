@@ -648,6 +648,8 @@ public class GermanPrompts : PromptTemplates
             - Neue Kapitel kommen normalerweise ans Ende. Ein noch nicht geschriebenes Kapitel kann weiter vorn eingefügt (add_chapter mit
               "chapter" = das Kapitel, nach dem es kommt, 0 = an den Anfang), verschoben (move_chapter) oder entfernt (archive_chapter) werden;
               spätere Kapitel werden neu nummeriert. Geschriebene Kapitel werden nie verschoben, und nur das letzte kann entfernt werden.
+              Vor das letzte geschriebene Kapitel wird nie etwas eingefügt oder verschoben: Was davor steht, könnte ändern, was die
+              geschriebenen Kapitel erzählen. Alles Neue kommt nach das letzte geschriebene Kapitel.
             - Jede Kapitel- und Teilnummer in einer Antwort — in "chapter", "section" und "after" — bezieht sich auf das Buch in seinem
               jetzigen Stand, vor jeder Aktion der Antwort: Nummeriere nicht nach deinen eigenen früheren Einfügungen, Verschiebungen oder
               Entfernungen neu. Einfügungen und Verschiebungen werden in der Reihenfolge ausgeführt, in der du sie aufführst, also führe sie in der Reihenfolge auf,

@@ -259,7 +259,7 @@ public class BookChatSectionApplyTests
     {
         var h = Create();
         h.Store.AddSection("One", ("One", "Prose."));
-        h.Store.AddSection("Two", ("Two", "Prose."));
+        h.Store.AddSection("Two", ("Two", ""));   // not written: nothing may go before a written chapter
 
         var p = Assert.Single(await ProposeAndApplyAsync(h, A(BookChatActions.AddSection, section: 1, changes: [("title", "Interlude")])));
 
@@ -301,7 +301,7 @@ public class BookChatSectionApplyTests
     public async Task MoveSection_RemembersWhereItWas_AndUndoPutsItBack()
     {
         var h = Create();
-        h.Store.AddSection("One", ("One", "Prose."));
+        h.Store.AddSection("One", ("One", ""));   // nothing written: a move to the start is allowed
         h.Store.AddSection("Two", ("Two", ""));
         h.Store.AddSection("Three", ("Three", ""));
 
@@ -372,7 +372,7 @@ public class BookChatSectionApplyTests
     {
         var h = Create();
         h.Store.AddSection("Sea", ("Storm", ""));
-        h.Store.AddSection("Land", ("Shore", "Prose."));
+        h.Store.AddSection("Land", ("Shore", ""));   // not written: nothing may go before a written chapter
 
         var p = Assert.Single(await ProposeAndApplyAsync(h, A(BookChatActions.AddChapter, section: 1, changes: [("title", "Fog"), ("outline", "Lost.")])));
 

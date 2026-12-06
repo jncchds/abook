@@ -368,6 +368,11 @@ public static partial class BookChatActions
         var appendedSections = 0;
         List<BookChatChapter> ChaptersOf(BookChatSection s) => chapters.Where(c => c.SectionId == s.Id).ToList();
         static bool Written(BookChatChapter c) => c.Content.Trim().Length > 0;
+        // The last written chapter: nothing may land before it (between written chapters).
+        var frontier = chapters.Where(Written).Select(c => c.Number).DefaultIfEmpty(0).Max();
+        string? BeforeWritten(int landsAfterNumber) =>
+            landsAfterNumber < frontier ? Texts.T("actions.beforeWritten", new { n = frontier }) : null;
+        int LastNumberOf(BookChatSection? s) => s is null ? 0 : ChaptersOf(s).Select(c => c.Number).DefaultIfEmpty(0).Max();
         var characters = state.Characters.ToHashSet(StringComparer.OrdinalIgnoreCase);
         var threads = state.Threads.ToHashSet(StringComparer.OrdinalIgnoreCase);
         // Chapters listed for a section this reply adds: section number → how many so far. The first one becomes the
@@ -486,6 +491,7 @@ public static partial class BookChatActions
                     }
                     // Mid-book: later chapters move down, so it cannot be referred to by number in the same reply.
                     var lastOfSection = ChaptersOf(section).LastOrDefault();
+                    if (BeforeWritten(lastOfSection?.Number ?? 0) is { } beforeWritten) return beforeWritten;
                     actions.Add(Make(Payload(a.Type, number: (lastOfSection?.Number ?? 0) + 1, changes: changes) with { SectionId = section.Id, SectionNumber = sectionNumber },
                         Texts.T("actions.addChapterEndOfSection", new { n = sectionNumber, title = titlePart }), null));
                     return null;
@@ -499,6 +505,7 @@ public static partial class BookChatActions
                     if (!changes.ContainsKey("title") && !changes.ContainsKey("outline")) return Texts.T("actions.noTitleOutline") + UnknownNote();
                     var after = anchor == 0 ? null : chapters.FirstOrDefault(c => c.Number == anchor);
                     if (anchor != 0 && after is null) return Texts.T("actions.noChapterToInsertAfter", new { n = anchor });
+                    if (BeforeWritten(anchor) is { } beforeWritten) return beforeWritten;
                     var title = changes.GetValueOrDefault("title", "").Trim();
                     actions.Add(Make(Payload(a.Type, number: anchor + 1, changes: changes) with { AfterChapterId = after?.Id, AtStart = after is null },
                         (anchor == 0 ? Texts.T("actions.insertChapterStart") : Texts.T("actions.insertChapterAfter", new { n = anchor })) + (title.Length > 0 ? $": {title}" : ""),
@@ -533,6 +540,7 @@ public static partial class BookChatActions
                         // referred to by number in the same reply.
                         var after = anchor == 0 ? null : sections.FirstOrDefault(s => s.Number == anchor);
                         if (anchor != 0 && after is null) return Texts.T("actions.noSectionToInsertAfter", new { n = anchor });
+                        if (BeforeWritten(LastNumberOf(after)) is { } beforeWritten) return beforeWritten;
                         actions.Add(Make(Payload(a.Type, changes: changes) with { SectionNumber = anchor + 1, AfterSectionId = after?.Id, AtStart = after is null },
                             (anchor == 0 ? Texts.T("actions.insertSectionStart") : Texts.T("actions.insertSectionAfter", new { n = anchor })) + detail, null));
                         return null;
@@ -587,6 +595,7 @@ public static partial class BookChatActions
                             var afterSection = to == 0 ? null : sections.FirstOrDefault(s => s.Number == to);
                             if (to != 0 && afterSection is null) return Texts.T("actions.noSectionToMoveAfter", new { n = to });
                             if (to == number || to == number - 1) return Texts.T("actions.sectionAlreadyThere", new { n = number });
+                            if (BeforeWritten(LastNumberOf(afterSection)) is { } movedBeforeWritten) return movedBeforeWritten;
                             actions.Add(Make(SectionPayload() with { AfterSectionId = afterSection?.Id, AtStart = afterSection is null },
                                 to == 0 ? Texts.T("actions.moveSectionStart", new { n = number }) : Texts.T("actions.moveSectionAfter", new { n = number, to }), target));
                             return null;
@@ -613,6 +622,8 @@ public static partial class BookChatActions
                         default: // BreakDownSection — a step: no target
                             if (written.Count > 0)
                                 return Texts.T("actions.sectionNoBreakdown", new { n = number });
+                            // Its new chapters would go before written ones.
+                            if (BeforeWritten(LastNumberOf(section)) is { } beforeWritten) return beforeWritten;
                             if (PlannedError(changes, 2) is { } countError) return countError;
                             if (!changes.ContainsKey(BookContentRender.PlannedChaptersField) && section.PlannedChapters > 1)
                                 changes[BookContentRender.PlannedChaptersField] = section.PlannedChapters.ToString();
@@ -663,6 +674,7 @@ public static partial class BookChatActions
                             var afterChapter = target == 0 ? null : chapters.FirstOrDefault(c => c.Number == target);
                             if (target != 0 && afterChapter is null) return Texts.T("actions.noChapterToMoveAfter", new { n = target });
                             if (target == number || target == number - 1) return Texts.T("actions.chapterAlreadyThere", new { n = number });
+                            if (BeforeWritten(target) is { } beforeWritten) return beforeWritten;
                             actions.Add(Make(Payload(a.Type, chapter.Id, number) with { AfterChapterId = afterChapter?.Id, AtStart = afterChapter is null },
                                 target == 0 ? Texts.T("actions.moveChapterStart", new { n = number }) : Texts.T("actions.moveChapterAfter", new { n = number, to = target }),
                                 BookContentService.ChapterTarget(chapter.Id)));

@@ -151,10 +151,15 @@ public class PlannerAgent : AgentBase
         var section = await Repo.GetSectionAsync(bookId, sectionId)
             ?? throw new InvalidOperationException($"Section {sectionId} not found.");
         if (section.IsArchived) throw new InvalidOperationException(Texts.T("agents.sectionArchived", new { n = section.Number }));
-        var current = (await Repo.GetChaptersAsync(bookId)).Where(c => c.SectionId == sectionId).ToList();
+        var active = (await Repo.GetChaptersAsync(bookId)).ToList();
+        var current = active.Where(c => c.SectionId == sectionId).ToList();
         if (current.Any(c => !string.IsNullOrWhiteSpace(c.Content)))
             throw new InvalidOperationException(
                 Texts.T("agents.sectionWritten", new { n = section.Number }));
+        // Its new chapters would land between written ones.
+        if (active.Where(ChapterOrdering.IsWritten).Select(c => c.SortOrder).DefaultIfEmpty(int.MinValue).Max()
+            > current.Select(c => c.SortOrder).DefaultIfEmpty(int.MaxValue).Max())
+            throw new InvalidOperationException(Texts.T("content.beforeWritten"));
         // No count given: the section's planned count (the author may have set it), else the planner decides.
         chapterCount ??= section.PlannedChapters > 1 ? section.PlannedChapters : null;
 

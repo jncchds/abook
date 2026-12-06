@@ -53,22 +53,43 @@ export function useChapterStructure(showArchived = false) {
     }
   }
 
+  /**
+   * The place of the last written chapter: nothing may land before it (between written chapters), and written chapters
+   * never move — the server refuses both.
+   */
+  const isWritten = (c: Chapter) => !c.isArchived && (c.content ?? '').trim().length > 0
+  const frontier = Math.max(-Infinity, ...chapters.filter(isWritten).map(c => c.sortOrder))
+  const first = (cs: Chapter[]) => Math.min(...cs.map(c => c.sortOrder))
+  const last = (cs: Chapter[]) => Math.max(...cs.map(c => c.sortOrder))
+  /** Whether moving `moving` past `passed` (up: to just before it; down: to just after it) keeps it after the frontier. */
+  const staysAfterWritten = (moving: Chapter[], passed: Chapter[] | null, direction: -1 | 1) =>
+    !moving.some(isWritten) && (
+      passed === null ? first(moving) > frontier
+        : direction < 0 ? first(passed) > frontier : last(passed) >= frontier || first(moving) > frontier)
+
   /** Whether a chapter can move one step that way (its section, when it is the section's only chapter). */
   const canMoveChapter = (chapter: Chapter, direction: -1 | 1) => {
     const group = groupOf(chapter)
     if (!group) return false
     const gi = groups.indexOf(group)
     const single = !group.section || chapterCount(group.section) <= 1
-    if (single) return direction < 0 ? gi > 0 : gi < groups.length - 1
+    if (single) {
+      const passed = groups[gi + direction]
+      return !!passed && staysAfterWritten(group.chapters, passed.chapters, direction)
+    }
     const i = group.chapters.findIndex(c => c.id === chapter.id)
-    return direction < 0
-      ? i > 0 || groups.slice(0, gi).some(g => g.section)
-      : i < group.chapters.length - 1 || groups.slice(gi + 1).some(g => g.section)
+    const within = direction < 0 ? i > 0 : i < group.chapters.length - 1
+    if (within) return staysAfterWritten([chapter], [group.chapters[i + direction]], direction)
+    // Past the end of its section into the neighbouring one: its place in the book stays, its section changes.
+    const possible = direction < 0 ? groups.slice(0, gi).some(g => g.section) : groups.slice(gi + 1).some(g => g.section)
+    return possible && staysAfterWritten([chapter], null, direction)
   }
 
+  const sectionChapters = (s: Section) => chapters.filter(c => c.sectionId === s.id)
   const canMoveSection = (section: Section, direction: -1 | 1) => {
     const i = shownSections.findIndex(s => s.id === section.id)
-    return direction < 0 ? i > 0 : i >= 0 && i < shownSections.length - 1
+    const passed = direction < 0 ? (i > 0 ? shownSections[i - 1] : null) : (i >= 0 ? shownSections[i + 1] ?? null : null)
+    return !!passed && staysAfterWritten(sectionChapters(section), sectionChapters(passed), direction)
   }
 
   /** Moves a whole section one step among the sections shown. */

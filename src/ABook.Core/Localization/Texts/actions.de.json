@@ -38,6 +38,7 @@
     "noPlanFields": "keine Planfelder zu ändern.",
     "updateSectionPlan": "Plan von Teil {n} aktualisieren",
     "sectionWrittenMove": "Teil {n} hat geschriebene Kapitel — verschieben lassen sich nur Teile ohne Geschriebenes.",
+    "beforeWritten": "es käme vor Kapitel {n}, das geschrieben ist — zwischen geschriebene Kapitel kommt nichts; füge es nach Kapitel {n} ein.",
     "noAfterSection": "keine „after“-Teilnummer (0 = an den Anfang).",
     "noSectionToMoveAfter": "das Buch hat keinen Teil {n}, hinter den er verschoben werden könnte.",
     "sectionAlreadyThere": "Teil {n} steht bereits dort.",

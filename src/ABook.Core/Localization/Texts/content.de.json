@@ -21,6 +21,7 @@
     "chapterAdded": "Kapitel {n} „{title}“ hinzugefügt.",
     "outlineUpdated": "Exposé von Kapitel {n} aktualisiert.",
     "onlyLastWritten": "Kapitel {n} ist geschrieben und nicht das letzte — entfernen lässt sich nur das letzte geschriebene Kapitel.",
+    "beforeWritten": "Zwischen geschriebene Kapitel kann nichts eingefügt werden, und geschriebene Kapitel werden nicht verschoben: Was davor steht, könnte ändern, was sie erzählen. Füge es nach dem letzten geschriebenen Kapitel ein.",
     "chapterRemoved": "Kapitel {n} „{title}“ entfernt (archiviert).",
     "chapterNotArchived": "Kapitel {n} ist nicht archiviert.",
     "chapterBroughtBack": "Kapitel {n} zurückgeholt.",

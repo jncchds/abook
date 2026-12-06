@@ -21,6 +21,7 @@
     "chapterAdded": "Added Chapter {n} \"{title}\".",
     "outlineUpdated": "Updated the outline of Chapter {n}.",
     "onlyLastWritten": "Chapter {n} is written and not the last — only the last written chapter can be removed.",
+    "beforeWritten": "Nothing can go between written chapters, and written chapters do not move: what comes before them could change what they tell. Add it after the last written chapter.",
     "chapterRemoved": "Removed Chapter {n} \"{title}\" (archived).",
     "chapterNotArchived": "Chapter {n} is not archived.",
     "chapterBroughtBack": "Brought back Chapter {n}.",
