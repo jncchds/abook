@@ -1,5 +1,6 @@
 using System.Text;
 using ABook.Core.Models;
+using ABook.Core.Text;
 
 namespace ABook.Agents;
 
@@ -32,6 +33,11 @@ public class RussianPrompts : PromptTemplates
     public override string BackstoryLabel => "Предыстория";
     public override string GoalLabel => "Цель/мотивация";
     public override string ArcLabel => "Арка";
+    public override string WriterArcLabel => "Долгая арка (куда персонаж движется на протяжении всей книги — не разрешай её и не объявляй в этой главе)";
+    public override string OverusedPhrasesHeading => "## Обороты, которые эта книга уже использует слишком часто — не используй их снова в этой главе, как и ничего похожего";
+    public override string PhraseUse(int count, int chapters) => $"{count} раз в {chapters} главах";
+    public override string ChapterEdgesHeading => "## Как начинались и заканчивались последние главы — начни и закончи эту главу иначе (другим типом начала и концовки, а не только другими словами)";
+    public override string ChapterEdgeLine(ChapterEdges e) => $"- Глава {e.Number}: начиналась «{e.First}» … заканчивалась «{e.Last}»";
     public override string NotesLabel => "Заметки";
     public override string OutlineLabel => "План";
     public override string PovLabel => "Точка зрения";
@@ -109,7 +115,7 @@ public class RussianPrompts : PromptTemplates
 
     public override string WriterSystemDefault =>
         $"""
-        Ты — писатель художественной прозы. Пиши увлекательную прозу с погружением, в формате markdown.
+        Ты — писатель художественной прозы. Пиши увлекательную прозу в формате markdown.
         Название книги: {PromptPlaceholders.Title}
         Жанр: {PromptPlaceholders.Genre}
         Замысел: {PromptPlaceholders.Premise}
@@ -135,7 +141,14 @@ public class RussianPrompts : PromptTemplates
           последовательность событий, все дальнейшие упоминания должны с ней согласовываться.
         - НЕ устанавливай явных ограничений о месте (например, «только одна дверь»), чтобы потом противоречить
           им в той же главе.
-        - НЕ меняй физическое или эмоциональное состояние персонажа посреди сцены, не описав перехода.
+        - НЕ меняй физическое или эмоциональное состояние персонажа посреди сцены без перехода, показанного на странице.
+
+        СТИЛИСТИЧЕСКИЕ ЛОВУШКИ — избегай их:
+        - Чувственные детали только там, где они важны для сцены: никаких дежурных запахов, звуков и фактур в каждом абзаце.
+        - Никаких переформулировок вида «не X, а Y» и разоблачений вида «это был не X — это был Y».
+        - Никогда не пересказывай перемену персонажа итогом («Я больше не был…», «Я стал…», «что-то в ней изменилось»).
+          Перемена видна в том, что персонаж делает, выбирает и говорит. Арка персонажа — направление его пути через всю книгу,
+          а не то, что нужно разрешить или объявить в этой главе.
         """;
 
     public override string IllustratorSystem =>
@@ -529,7 +542,7 @@ public class RussianPrompts : PromptTemplates
     public override string EditorRagCharactersHeading => "### Детали персонажей";
     public override string EditorRagLocationsHeading => "### Детали мест и обстановки";
     public override string EditorRagThreadsHeading => "### Контекст сюжетных линий";
-    public override string EditorRagPhrasesHeading => "### Возможно повторяющиеся фразы и описания";
+    public override string EditorRagPhrasesHeading => "### Обороты, которые эта глава разделяет с остальной книгой (с подсчётом) — разнообразь их здесь";
 
     public override string EditorPolishUser(Chapter chapter, string synopsesBlock, ChapterRag rag, string? attentionPoints)
     {
@@ -771,6 +784,7 @@ public class RussianPrompts : PromptTemplates
             - "section_plan": полный план части "section" (её общий план, запланированное число глав и её главы).
             - "character": полная карточка персонажа "name".
             - "plot_thread": полная сюжетная линия "name".
+            - "repeated_phrases": обороты, которые написанные главы постоянно повторяют, с подсчётом (для просьб вроде «текст повторяется»).
           Ключам, которые часть не использует, дай null. Когда просишь части, напиши в "message" только короткую строку о том,
           что прочитаешь, оставь "conflicts" и "actions" пустыми и жди: части придут в следующем сообщении, и тогда ты
           ответишь. Проси только то, что нужно для этого запроса.
@@ -915,6 +929,8 @@ public class RussianPrompts : PromptTemplates
     public override string BookChatPartNotWritten => "эта глава ещё не написана — попроси её chapter_plan";
     public override string BookChatPartNoCharacter => "нет персонажа с таким именем";
     public override string BookChatPartNoThread => "нет сюжетной линии с таким названием";
+    public override string RepeatedPhrasesPartHeading => "Обороты, повторяющиеся в написанных главах (с подсчётом)";
+    public override string BookChatNoRepeatedPhrases => "(ни один оборот не повторяется между главами настолько часто, чтобы его перечислить)";
     public override string BookChatPartUnknownKind => "неизвестный вид части";
     public override string BookChatPartOverLimit => $"больше {BookChatPartsMax} частей в одном ответе";
     public override string BookChatPartOverBudget => "пропущено — уже отправленные части занимают всё место для этого ответа";
@@ -1241,7 +1257,6 @@ public class RussianPrompts : PromptTemplates
             ? $"сюжетная линия события намёк {string.Join(' ', threadNames)}"
             : $"сюжет события последовательность намёк {outline}";
 
-    public override string RagRepeatedPhrases => "повторяющиеся описания повторяющиеся фразы повторное представление установленные факты";
 
     public override IReadOnlyList<string> RagChecker =>
     [

@@ -42,6 +42,9 @@ public class WriterAgent : AgentBase
             ? InterpolateSystemPrompt(book.WriterSystemPrompt, book, bible, notes: notes)
             : InterpolateSystemPrompt(DefaultPrompts.Writer, book, bible, notes: notes);
         var user = Prompts.Current.WriterUser(chapter, synopsesBlock, authorInstructions, sectionContext + Prompts.Current.StateBlock(notes));
+        // What earlier chapters already said this way: each chapter is written in a prompt of its own.
+        var (phrases, edges) = await RepetitionAsync(bookId, chapter, includeChapter: false);
+        user = user.TrimEnd() + "\n" + Prompts.Current.RepetitionBlock(phrases, edges);
         if (notes.Rules.Count > 0) user = user.TrimEnd() + "\n" + Prompts.Current.KeepRulesReminder;
         var messages = new List<LlmChatMessage>
         {

@@ -13,6 +13,7 @@
     "partChapter": "Kapitel {n}",
     "partSectionPlan": "den Plan von Teil {n}",
     "partThread": "den Handlungsstrang {name}",
+    "partRepeatedPhrases": "die wiederholten Formulierungen",
     "undo": {
       "step": "Eine Prüfung, Zusammenfassung oder Aufteilung ändert nichts am Buch — es gibt nichts rückgängig zu machen.",
       "section": "Das Schreiben eines Teils hat nur seine Kapitel eingereiht — mache das Schreiben jedes Kapitels auf seiner eigenen Karte rückgängig.",

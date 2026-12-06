@@ -1,6 +1,7 @@
 ﻿using System.Text.Json;
 using ABook.Core.Interfaces;
 using ABook.Core.Models;
+using ABook.Core.Text;
 using Microsoft.Extensions.Logging;
 
 namespace ABook.Agents;
@@ -153,6 +154,14 @@ public class ContinuityCheckerAgent : AgentBase
         {
             structuredContext += Prompts.Current.ChapterNotesBlock(notes);
             if (notes.Rules.Count > 0) structuredContext += "\n" + Prompts.Current.CheckerRulesInstruction + "\n";
+        }
+
+        // The wordings this chapter shares with the rest of the book, counted: repetitions to vary.
+        if (currentChapter != null)
+        {
+            var repeated = PhraseLedger.In(currentChapter.Content, (await RepetitionAsync(bookId, currentChapter, includeChapter: true)).Phrases);
+            if (repeated.Count > 0)
+                ragContext += $"\n\n{Prompts.Current.EditorRagPhrasesHeading}\n{Prompts.Current.RepeatedPhraseLines(repeated)}";
         }
 
         string systemPrompt;

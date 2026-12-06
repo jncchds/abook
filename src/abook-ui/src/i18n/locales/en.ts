@@ -752,6 +752,13 @@ const en = {
     inputLabel: 'Message to your co-author',
     send: 'Send',
   },
+  repeated: {
+    title: 'Repeated wording',
+    hint: 'Phrases the written chapters keep using, counted across the book. The writer is told to avoid them; the editor and the checker vary them where they occur.',
+    show: 'Show',
+    none: 'Nothing is repeated across chapters often enough to list.',
+    use: '{count}× · chapters: {chapters}',
+  },
   book: {
     title: 'Title',
     genre: 'Genre',

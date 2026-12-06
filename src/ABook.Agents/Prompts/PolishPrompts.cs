@@ -1,5 +1,6 @@
 using System.Text;
 using ABook.Core.Models;
+using ABook.Core.Text;
 
 namespace ABook.Agents;
 
@@ -32,6 +33,11 @@ public class PolishPrompts : PromptTemplates
     public override string BackstoryLabel => "Przeszłość";
     public override string GoalLabel => "Cel/motywacja";
     public override string ArcLabel => "Łuk postaci";
+    public override string WriterArcLabel => "Długofalowy łuk postaci (dokąd zmierza przez całą książkę — nie rozwiązuj go ani nie ogłaszaj w tym rozdziale)";
+    public override string OverusedPhrasesHeading => "## Sformułowania, których ta książka używa już zbyt często — nie używaj ich ponownie w tym rozdziale ani niczego podobnego";
+    public override string PhraseUse(int count, int chapters) => $"{count} razy w {chapters} rozdziałach";
+    public override string ChapterEdgesHeading => "## Jak zaczynały się i kończyły ostatnie rozdziały — zacznij i zakończ ten rozdział inaczej (innym rodzajem otwarcia i zamknięcia, nie tylko innymi słowami)";
+    public override string ChapterEdgeLine(ChapterEdges e) => $"- Rozdział {e.Number}: zaczynał się „{e.First}” … kończył „{e.Last}”";
     public override string NotesLabel => "Notatki";
     public override string OutlineLabel => "Plan";
     public override string PovLabel => "Punkt widzenia";
@@ -109,7 +115,7 @@ public class PolishPrompts : PromptTemplates
 
     public override string WriterSystemDefault =>
         $"""
-        Jesteś pisarzem prozy. Pisz wciągającą, immersyjną prozę w formacie markdown.
+        Jesteś pisarzem prozy. Pisz wciągającą prozę w formacie markdown.
         Tytuł książki: {PromptPlaceholders.Title}
         Gatunek: {PromptPlaceholders.Genre}
         Założenie fabuły: {PromptPlaceholders.Premise}
@@ -135,7 +141,14 @@ public class PolishPrompts : PromptTemplates
           kolejność wydarzeń, wszystkie dalsze odniesienia muszą być z nią zgodne.
         - NIE podawaj wyraźnych ograniczeń dotyczących miejsca (np. „tylko jedne drzwi”), by potem im
           przeczyć w tym samym rozdziale.
-        - NIE zmieniaj stanu fizycznego ani emocjonalnego postaci w środku sceny bez opisania przejścia.
+        - NIE zmieniaj stanu fizycznego ani emocjonalnego postaci w środku sceny bez przejścia widocznego na stronie.
+
+        PUŁAPKI STYLU — unikaj ich:
+        - Wrażenia zmysłowe tylko tam, gdzie liczą się dla sceny: żadnych odruchowych zapachów, dźwięków czy faktur w każdym akapicie.
+        - Żadnych przeformułowań w rodzaju „nie X, lecz Y” ani odsłon typu „to nie było X — to było Y”.
+        - Nigdy nie streszczaj przemiany postaci („Nie byłem już…”, „Stałem się…”, „coś w niej się zmieniło”).
+          Zmianę widać w tym, co postać robi, wybiera i mówi. Łuk postaci to kierunek, w którym zmierza przez całą książkę,
+          a nie coś do rozwiązania czy ogłoszenia w tym rozdziale.
         """;
 
     public override string IllustratorSystem =>
@@ -529,7 +542,7 @@ public class PolishPrompts : PromptTemplates
     public override string EditorRagCharactersHeading => "### Szczegóły postaci";
     public override string EditorRagLocationsHeading => "### Szczegóły miejsc i otoczenia";
     public override string EditorRagThreadsHeading => "### Kontekst wątków";
-    public override string EditorRagPhrasesHeading => "### Możliwie powtarzane zwroty i opisy";
+    public override string EditorRagPhrasesHeading => "### Sformułowania, które ten rozdział dzieli z resztą książki (policzone) — urozmaić je tutaj";
 
     public override string EditorPolishUser(Chapter chapter, string synopsesBlock, ChapterRag rag, string? attentionPoints)
     {
@@ -771,6 +784,7 @@ public class PolishPrompts : PromptTemplates
             - "section_plan": pełny plan części "section" (jej ogólny plan, planowana liczba rozdziałów i jej rozdziały).
             - "character": pełna karta postaci "name".
             - "plot_thread": pełny wątek "name".
+            - "repeated_phrases": sformułowania, które napisane rozdziały ciągle powtarzają, z liczbą wystąpień (przy prośbach typu „tekst się powtarza”).
           Kluczom, których fragment nie używa, nadaj null. Gdy prosisz o fragmenty, w "message" napisz tylko krótki wiersz o tym,
           co przeczytasz, zostaw "conflicts" i "actions" puste i czekaj: fragmenty przyjdą w następnej wiadomości, a wtedy
           odpowiesz. Proś tylko o to, czego potrzebuje ta prośba.
@@ -915,6 +929,8 @@ public class PolishPrompts : PromptTemplates
     public override string BookChatPartNotWritten => "ten rozdział nie jest jeszcze napisany — poproś o jego chapter_plan";
     public override string BookChatPartNoCharacter => "nie ma postaci o takim imieniu";
     public override string BookChatPartNoThread => "nie ma wątku o takiej nazwie";
+    public override string RepeatedPhrasesPartHeading => "Sformułowania powtarzane w napisanych rozdziałach (policzone)";
+    public override string BookChatNoRepeatedPhrases => "(żadne sformułowanie nie powtarza się między rozdziałami na tyle często, by je wymienić)";
     public override string BookChatPartUnknownKind => "nieznany rodzaj fragmentu";
     public override string BookChatPartOverLimit => $"więcej niż {BookChatPartsMax} fragmentów w jednej odpowiedzi";
     public override string BookChatPartOverBudget => "pominięto — wysłane już fragmenty zajmują całe miejsce na tę odpowiedź";
@@ -1241,7 +1257,6 @@ public class PolishPrompts : PromptTemplates
             ? $"wątek fabularny wydarzenia zapowiedź {string.Join(' ', threadNames)}"
             : $"fabuła wydarzenia kolejność zapowiedź {outline}";
 
-    public override string RagRepeatedPhrases => "powtarzane opisy powracające zwroty ponowne przedstawienie ustalone fakty";
 
     public override IReadOnlyList<string> RagChecker =>
     [

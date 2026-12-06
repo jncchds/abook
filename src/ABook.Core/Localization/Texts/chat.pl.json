@@ -13,6 +13,7 @@
     "partChapter": "rozdział {n}",
     "partSectionPlan": "plan części {n}",
     "partThread": "wątek {name}",
+    "partRepeatedPhrases": "powtarzane sformułowania",
     "undo": {
       "step": "Kontrola, podsumowanie ani podział niczego w książce nie zmieniają — nie ma czego cofać.",
       "section": "Pisanie części tylko ustawiło jej rozdziały w kolejce — cofnij pisanie każdego rozdziału na jego karcie.",

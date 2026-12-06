@@ -157,8 +157,9 @@ public static partial class BookChatActions
     public const string PartCharacter = "character";
     public const string PartPlotThread = "plot_thread";
     public const string PartSectionPlan = "section_plan";
+    public const string PartRepeatedPhrases = "repeated_phrases";
     /// <summary>The kinds of part a two-step reply may ask for.</summary>
-    public static readonly string[] PartKinds = [PartChapterText, PartChapterPlan, PartSectionPlan, PartCharacter, PartPlotThread];
+    public static readonly string[] PartKinds = [PartChapterText, PartChapterPlan, PartSectionPlan, PartCharacter, PartPlotThread, PartRepeatedPhrases];
 
     /// <summary>
     /// The reply schema for the book's stage: once the bible is locked, bible actions do not exist. With

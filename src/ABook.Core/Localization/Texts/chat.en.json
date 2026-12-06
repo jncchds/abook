@@ -13,6 +13,7 @@
     "partChapter": "Chapter {n}",
     "partSectionPlan": "the plan of Section {n}",
     "partThread": "the thread {name}",
+    "partRepeatedPhrases": "the repeated wordings",
     "undo": {
       "step": "A check, summary or breakdown changes nothing in the book — there is nothing to undo.",
       "section": "Writing a section only queued its chapters — undo each chapter's writing on its own card.",

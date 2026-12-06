@@ -1,5 +1,6 @@
 using System.Text;
 using ABook.Core.Models;
+using ABook.Core.Text;
 
 namespace ABook.Agents;
 
@@ -32,6 +33,11 @@ public class GermanPrompts : PromptTemplates
     public override string BackstoryLabel => "Hintergrundgeschichte";
     public override string GoalLabel => "Ziel/Motivation";
     public override string ArcLabel => "Entwicklungsbogen";
+    public override string WriterArcLabel => "Langfristiger Entwicklungsbogen (wohin die Figur sich über das ganze Buch bewegt — in diesem Kapitel weder auflösen noch verkünden)";
+    public override string OverusedPhrasesHeading => "## Formulierungen, die dieses Buch schon zu oft verwendet — verwende sie in diesem Kapitel nicht wieder, auch nichts Ähnliches";
+    public override string PhraseUse(int count, int chapters) => $"{count}-mal in {chapters} Kapiteln";
+    public override string ChapterEdgesHeading => "## Wie die letzten Kapitel begannen und endeten — beginne und beende dieses Kapitel anders (eine andere Art von Einstieg und Schluss, nicht nur andere Worte)";
+    public override string ChapterEdgeLine(ChapterEdges e) => $"- Kapitel {e.Number}: begann „{e.First}“ … endete „{e.Last}“";
     public override string NotesLabel => "Notizen";
     public override string OutlineLabel => "Exposé";
     public override string PovLabel => "Erzählperspektive";
@@ -109,7 +115,7 @@ public class GermanPrompts : PromptTemplates
 
     public override string WriterSystemDefault =>
         $"""
-        Du bist ein Autor erzählender Prosa. Schreibe fesselnde, immersive Prosa in Markdown.
+        Du bist ein Autor erzählender Prosa. Schreibe fesselnde Prosa in Markdown.
         Buchtitel: {PromptPlaceholders.Title}
         Genre: {PromptPlaceholders.Genre}
         Prämisse: {PromptPlaceholders.Premise}
@@ -135,7 +141,14 @@ public class GermanPrompts : PromptTemplates
           Abfolge von Ereignissen festgelegt hast, müssen alle späteren Bezüge dazu passen.
         - Lege KEINE ausdrücklichen Beschränkungen eines Ortes fest (z. B. „nur eine Tür“), um ihnen später
           im selben Kapitel zu widersprechen.
-        - Ändere den körperlichen oder emotionalen Zustand einer Figur NICHT mitten in der Szene, ohne den Übergang zu beschreiben.
+        - Ändere den körperlichen oder emotionalen Zustand einer Figur NICHT mitten in der Szene ohne einen Übergang, der auf der Seite zu sehen ist.
+
+        STILFALLEN — vermeide sie:
+        - Sinneseindrücke nur, wo sie für die Szene zählen: keine reflexhaften Gerüche, Geräusche oder Texturen in jedem Absatz.
+        - Keine Umdeutungen nach dem Muster „nicht X, sondern Y“ und keine Enthüllungen à la „es war nicht X — es war Y“.
+        - Erzähle die Veränderung einer Figur nie zusammenfassend („Ich war nicht mehr…“, „Ich war … geworden“, „etwas in ihr veränderte sich“).
+          Veränderung zeigt sich in dem, was sie tut, wählt und sagt. Der Entwicklungsbogen einer Figur ist ihre Richtung über das ganze Buch,
+          nichts, was in diesem Kapitel aufgelöst oder verkündet wird.
         """;
 
     public override string IllustratorSystem =>
@@ -529,7 +542,7 @@ public class GermanPrompts : PromptTemplates
     public override string EditorRagCharactersHeading => "### Figurendetails";
     public override string EditorRagLocationsHeading => "### Details zu Orten und Schauplatz";
     public override string EditorRagThreadsHeading => "### Kontext der Handlungsstränge";
-    public override string EditorRagPhrasesHeading => "### Möglicherweise wiederholte Formulierungen und Beschreibungen";
+    public override string EditorRagPhrasesHeading => "### Formulierungen, die dieses Kapitel mit dem übrigen Buch teilt (gezählt) — variiere sie hier";
 
     public override string EditorPolishUser(Chapter chapter, string synopsesBlock, ChapterRag rag, string? attentionPoints)
     {
@@ -771,6 +784,7 @@ public class GermanPrompts : PromptTemplates
             - "section_plan": der vollständige Plan des Teils "section" (sein Gesamtplan, geplante Kapitelzahl und seine Kapitel).
             - "character": die vollständige Karte der Figur "name".
             - "plot_thread": der vollständige Handlungsstrang "name".
+            - "repeated_phrases": die Formulierungen, die die geschriebenen Kapitel immer wieder verwenden, gezählt (für Anfragen wie „der Text wiederholt sich“).
           Setze die Schlüssel, die ein Teil nicht verwendet, auf null. Wenn du Teile anforderst, schreibe in "message" nur eine kurze Zeile darüber,
           was du lesen wirst, lass "conflicts" und "actions" leer und warte: Die Teile kommen in der nächsten Nachricht, und dann
           antwortest du. Fordere nur an, was diese Bitte braucht.
@@ -915,6 +929,8 @@ public class GermanPrompts : PromptTemplates
     public override string BookChatPartNotWritten => "dieses Kapitel ist noch nicht geschrieben — fordere seinen chapter_plan an";
     public override string BookChatPartNoCharacter => "es gibt keine Figur mit diesem Namen";
     public override string BookChatPartNoThread => "es gibt keinen Handlungsstrang mit diesem Namen";
+    public override string RepeatedPhrasesPartHeading => "Formulierungen, die die geschriebenen Kapitel wiederholen (gezählt)";
+    public override string BookChatNoRepeatedPhrases => "(keine Formulierung wiederholt sich über Kapitel hinweg oft genug, um sie aufzuführen)";
     public override string BookChatPartUnknownKind => "unbekannte Art von Teil";
     public override string BookChatPartOverLimit => $"mehr als {BookChatPartsMax} Teile in einer Antwort";
     public override string BookChatPartOverBudget => "weggelassen — die bereits gesendeten Teile füllen den Platz für diese Antwort";
@@ -1241,7 +1257,6 @@ public class GermanPrompts : PromptTemplates
             ? $"Handlungsstrang Ereignisse Vorausdeutung {string.Join(' ', threadNames)}"
             : $"Handlung Ereignisse Abfolge Vorausdeutung {outline}";
 
-    public override string RagRepeatedPhrases => "wiederholte Beschreibungen wiederkehrende Formulierungen erneute Einführung etablierte Fakten";
 
     public override IReadOnlyList<string> RagChecker =>
     [

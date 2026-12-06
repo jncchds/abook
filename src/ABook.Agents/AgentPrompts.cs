@@ -1,6 +1,7 @@
 using System.Text;
 using ABook.Core.Localization;
 using ABook.Core.Models;
+using ABook.Core.Text;
 
 namespace ABook.Agents;
 
@@ -164,7 +165,6 @@ public static class RagQueries
     public static string Characters(IReadOnlyList<string> characterNames) => Prompts.Current.RagCharacters(characterNames);
     public static string Locations(string outline) => Prompts.Current.RagLocations(outline);
     public static string Threads(IReadOnlyList<string> threadNames, string outline) => Prompts.Current.RagThreads(threadNames, outline);
-    public static string RepeatedPhrases => Prompts.Current.RagRepeatedPhrases;
     /// <summary>Queries the quality checker runs to find passages that commonly hold contradictions.</summary>
     public static IReadOnlyList<string> Checker => Prompts.Current.RagChecker;
 }
@@ -284,7 +284,7 @@ public class PromptTemplates
 
     public virtual string WriterSystemDefault =>
         $"""
-        You are a creative fiction Writer. Write compelling, immersive prose in markdown.
+        You are a creative fiction Writer. Write compelling prose in markdown.
         Book title: {PromptPlaceholders.Title}
         Genre: {PromptPlaceholders.Genre}
         Premise: {PromptPlaceholders.Premise}
@@ -310,7 +310,14 @@ public class PromptTemplates
           sequence of events, all subsequent references must be compatible with it.
         - Do NOT state explicit constraints about a location (e.g., "only one door") and then contradict
           them later in the same chapter.
-        - Do NOT change a character's physical or emotional state mid-scene without describing the transition.
+        - Do NOT change a character's physical or emotional state mid-scene without a transition shown on the page.
+
+        STYLE TRAPS — avoid them:
+        - Sensory detail only where it matters to the scene: no reflexive smells, sounds or textures in every paragraph.
+        - No "not X, but Y" reframes and no "it wasn't X — it was Y" reveals.
+        - Never narrate a character's change in summary ("I was no longer…", "I had become…", "something in her shifted").
+          Change shows in what they do, choose and say. A character's arc is where they are heading over the whole book,
+          not something to resolve or announce in this chapter.
         """;
 
     public virtual string IllustratorSystem =>
@@ -1033,6 +1040,31 @@ public class PromptTemplates
         Write at least 1000 words of narrative prose. Output markdown only. Do NOT include a chapter heading.
         """;
 
+    public virtual string WriterArcLabel => "Long-term arc (where they are heading over the whole book — do not resolve or announce it in this chapter)";
+    public virtual string OverusedPhrasesHeading =>
+        "## Wordings this book already uses too often — do not use them again in this chapter, nor anything close to them";
+    public virtual string PhraseUse(int count, int chapters) => $"{count} times in {chapters} chapters";
+    public virtual string ChapterEdgesHeading =>
+        "## How the latest chapters began and ended — begin and end this chapter in another way (a different kind of opening and closing beat, not just other words)";
+    public virtual string ChapterEdgeLine(ChapterEdges e) => $"- Chapter {e.Number}: began \"{e.First}\" … ended \"{e.Last}\"";
+
+    /// <summary>Repeated wordings, one per line with how often the book uses them.</summary>
+    public string RepeatedPhraseLines(IEnumerable<RepeatedPhrase> phrases) =>
+        string.Join("\n", phrases.Select(p => $"- \"{p.Phrase}\" — {PhraseUse(p.Count, p.Chapters)}"));
+
+    /// <summary>
+    /// For the writer: the wordings the book already overuses and how the latest chapters began and ended, so a chapter
+    /// written in a prompt of its own does not repeat them. Empty when there is neither.
+    /// </summary>
+    public string RepetitionBlock(IReadOnlyList<RepeatedPhrase> phrases, IReadOnlyList<ChapterEdges> edges)
+    {
+        var sb = new StringBuilder();
+        if (phrases.Count > 0) sb.Append($"\n{OverusedPhrasesHeading}\n{RepeatedPhraseLines(phrases)}\n");
+        var shown = edges.Where(e => e.First.Length > 0 || e.Last.Length > 0).ToList();
+        if (shown.Count > 0) sb.Append($"\n{ChapterEdgesHeading}\n{string.Join("\n", shown.Select(ChapterEdgeLine))}\n");
+        return sb.ToString();
+    }
+
     public virtual string CanonicalProfilesHeading => "## Character Profiles (canonical — do not contradict)";
     public virtual string ActivePlotThreadsHeading => "## Active Plot Threads";
     public virtual string WriterPassagesHeading => "## Prior Chapter Passages (for consistency — do not re-introduce or restate)";
@@ -1070,7 +1102,7 @@ public class PromptTemplates
                 if (!string.IsNullOrWhiteSpace(card.GoalMotivation))
                     sb.AppendLine($"  {GoalLabel}: {card.GoalMotivation}");
                 if (!string.IsNullOrWhiteSpace(card.Arc))
-                    sb.AppendLine($"  {ArcLabel}: {card.Arc}");
+                    sb.AppendLine($"  {WriterArcLabel}: {card.Arc}");
             }
         }
 
@@ -1133,7 +1165,7 @@ public class PromptTemplates
     public virtual string EditorRagCharactersHeading => "### Character Details";
     public virtual string EditorRagLocationsHeading => "### Location & Setting Details";
     public virtual string EditorRagThreadsHeading => "### Plot Thread Context";
-    public virtual string EditorRagPhrasesHeading => "### Potentially Repeated Phrases & Descriptions";
+    public virtual string EditorRagPhrasesHeading => "### Wordings this chapter shares with the rest of the book (counted) — vary them here";
 
     protected void AppendEditorContext(StringBuilder sb, string synopsesBlock, ChapterRag rag, string passagesHeading)
     {
@@ -1416,6 +1448,7 @@ public class PromptTemplates
             - "section_plan": the full plan of Section "section" (its overall plan, planned chapter count and its chapters).
             - "character": the full card of the character "name".
             - "plot_thread": the full plot thread "name".
+            - "repeated_phrases": the wordings the written chapters keep repeating, counted (for "the text repeats itself" requests).
           Set the keys a part does not use to null. When you ask for parts, put only a short line in "message" saying what
           you will read, leave "conflicts" and "actions" empty, and wait: the parts come back in the next message and you
           answer then. Ask only for what this request needs.
@@ -1744,6 +1777,11 @@ public class PromptTemplates
     public virtual string BookChatPartNotWritten => "this chapter is not written yet — ask for its chapter_plan";
     public virtual string BookChatPartNoCharacter => "there is no character with that name";
     public virtual string BookChatPartNoThread => "there is no plot thread with that name";
+    public virtual string RepeatedPhrasesPartHeading => "Wordings the written chapters repeat (counted)";
+    public virtual string BookChatNoRepeatedPhrases => "(no wording is repeated across chapters often enough to list)";
+
+    public BookChatPart BookChatRepeatedPhrasesPart(IReadOnlyList<RepeatedPhrase> phrases) =>
+        new(RepeatedPhrasesPartHeading, phrases.Count > 0 ? RepeatedPhraseLines(phrases) : BookChatNoRepeatedPhrases);
     public virtual string BookChatPartUnknownKind => "unknown kind of part";
     public virtual string BookChatPartOverLimit => $"more than {BookChatPartsMax} parts in one reply";
     public virtual string BookChatPartOverBudget => "left out — the parts already sent use up the room for this reply";
@@ -2281,7 +2319,6 @@ public class PromptTemplates
             ? $"plot thread events foreshadowing {string.Join(' ', threadNames)}"
             : $"plot events sequence foreshadowing {outline}";
 
-    public virtual string RagRepeatedPhrases => "repeated descriptions recurring phrases re-introduction established facts";
 
     public virtual IReadOnlyList<string> RagChecker =>
     [

@@ -1,5 +1,6 @@
 using ABook.Core.Interfaces;
 using ABook.Core.Models;
+using ABook.Core.Text;
 using ABook.Infrastructure.VectorStore;
 using Microsoft.Extensions.Logging;
 
@@ -465,11 +466,27 @@ public abstract class AgentBase
         var characters = await GetRagContextAsync(bookId, RagQueries.Characters(charNames), 4, LlmFactory, config, chapter.Id, ct);
         var locations  = await GetRagContextAsync(bookId, RagQueries.Locations(chapter.Outline), 3, LlmFactory, config, chapter.Id, ct);
         var threads    = await GetRagContextAsync(bookId, RagQueries.Threads(threadNames, chapter.Outline), 3, LlmFactory, config, chapter.Id, ct);
-        var phrases    = includeRepeatedPhrases
-            ? await GetRagContextAsync(bookId, RagQueries.RepeatedPhrases, 4, LlmFactory, config, chapter.Id, ct)
+        // Repetition is found by counting the book's wording, not by a semantic search: the phrases this chapter
+        // shares with the rest of the book.
+        var phrases = includeRepeatedPhrases
+            ? Prompts.Current.RepeatedPhraseLines(PhraseLedger.In(chapter.Content, (await RepetitionAsync(bookId, chapter, includeChapter: true)).Phrases))
             : string.Empty;
 
         return new ChapterRag(characters, locations, threads, phrases);
+    }
+
+    /// <summary>
+    /// The wordings the book's written chapters keep using (<see cref="PhraseLedger"/>) — with or without
+    /// <paramref name="chapter"/>'s own prose — and how the last five written chapters before it began and ended.
+    /// </summary>
+    protected async Task<(IReadOnlyList<RepeatedPhrase> Phrases, IReadOnlyList<ChapterEdges> Edges)> RepetitionAsync(
+        int bookId, Chapter chapter, bool includeChapter)
+    {
+        var written = ChapterOrdering.InOrder((await Repo.GetChaptersAsync(bookId)).Where(ChapterOrdering.IsWritten));
+        var phrases = PhraseLedger.Find(written.Where(c => includeChapter || c.Id != chapter.Id).Select(c => (c.Id, c.Content)));
+        var edges = written.Where(c => c.SortOrder < chapter.SortOrder).TakeLast(5)
+            .Select(c => PhraseLedger.Edges(c.Number, c.Content)).ToList();
+        return (phrases, edges);
     }
 
     /// <summary>Established facts of the earlier books in the series; empty for a book with no base book.</summary>

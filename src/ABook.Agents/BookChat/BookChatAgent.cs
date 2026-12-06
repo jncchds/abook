@@ -481,6 +481,12 @@ public class BookChatAgent : AgentBase
                     else (part, label) = (Prompts.Current.BookChatThreadPart(thread), Texts.T("chat.partThread", new { name = thread.Name }));
                     break;
                 }
+                case BookChatActions.PartRepeatedPhrases:
+                {
+                    var ledger = ABook.Core.Text.PhraseLedger.Find(ChapterOrdering.InOrder(chapters.Where(ChapterOrdering.IsWritten)).Select(c => (c.Id, c.Content)));
+                    (part, label) = (Prompts.Current.BookChatRepeatedPhrasesPart(ledger), Texts.T("chat.partRepeatedPhrases"));
+                    break;
+                }
                 default:
                     reason = Prompts.Current.BookChatPartUnknownKind;
                     break;

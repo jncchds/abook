@@ -37,9 +37,13 @@ public static class ChapterOrdering
     public static Result Apply(IReadOnlyList<Chapter> flat, IReadOnlyDictionary<int, int> sectionNumbersBefore)
     {
         var grouped = Grouped(flat);
-        var sections = grouped.Select(c => c.Section!).Distinct(ReferenceEqualityComparer.Instance).Cast<Section>().ToList();
-        var bySection = grouped.GroupBy(c => c.Section!, ReferenceEqualityComparer.Instance)
-            .ToDictionary(g => (Section)g.Key!, g => g.ToList(), ReferenceEqualityComparer.Instance);
+        var sections = new List<Section>();
+        var bySection = new Dictionary<Section, List<Chapter>>(ReferenceEqualityComparer.Instance);
+        foreach (var c in grouped)
+        {
+            if (!bySection.TryGetValue(c.Section!, out var list)) { bySection[c.Section!] = list = []; sections.Add(c.Section!); }
+            list.Add(c);
+        }
 
         var chapters = new List<Chapter>(flat.Count);
         int chapterNumber = 0, sectionNumber = 0;

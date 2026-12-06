@@ -413,6 +413,10 @@ export const getDefaultPrompts = (bookId: number) =>
 /** All the book's chapters in book order, archived ones included (the UI shows them in their place). */
 export const getChapters = (bookId: number) =>
   api.get<Chapter[]>(`/books/${bookId}/chapters`, { params: { includeArchived: true } })
+/** A wording the written chapters keep using: how often, and in how many chapters. */
+export interface RepeatedPhrase { phrase: string; count: number; chapters: number }
+export const getRepeatedPhrases = (bookId: number) =>
+  api.get<RepeatedPhrase[]>(`/books/${bookId}/chapters/repeated-phrases`)
 export const getChapter = (bookId: number, chapterId: number) =>
   api.get<Chapter>(`/books/${bookId}/chapters/${chapterId}`)
 /**

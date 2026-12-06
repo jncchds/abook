@@ -36,6 +36,14 @@ public class ChaptersController : ControllerBase
     public async Task<IActionResult> GetAll(int bookId, [FromQuery] bool includeArchived = false) =>
         Ok(await _repo.GetChaptersAsync(bookId, includeArchived));
 
+    /// <summary>The wordings the written chapters keep repeating (<see cref="ABook.Core.Text.PhraseLedger"/>), counted.</summary>
+    [HttpGet("repeated-phrases")]
+    public async Task<IActionResult> RepeatedPhrases(int bookId)
+    {
+        var written = ChapterOrdering.InOrder((await _repo.GetChaptersAsync(bookId)).Where(ChapterOrdering.IsWritten));
+        return Ok(ABook.Core.Text.PhraseLedger.Find(written.Select(c => (c.Id, c.Content))));
+    }
+
     [HttpGet("{chapterId:int}")]
     public async Task<IActionResult> GetById(int bookId, int chapterId)
     {

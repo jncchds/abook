@@ -749,6 +749,13 @@ const de: Messages = {
     inputLabel: 'Nachricht an deinen Co-Autor',
     send: 'Senden',
   },
+  repeated: {
+    title: 'Wiederholte Formulierungen',
+    hint: 'Wendungen, die die geschriebenen Kapitel immer wieder verwenden, über das ganze Buch gezählt. Der Autor-Agent soll sie meiden; Lektorat und Prüfung variieren sie, wo sie vorkommen.',
+    show: 'Anzeigen',
+    none: 'Keine Formulierung wiederholt sich über Kapitel hinweg oft genug, um sie aufzuführen.',
+    use: '{count}× · Kapitel: {chapters}',
+  },
   book: {
     title: 'Titel',
     genre: 'Genre',

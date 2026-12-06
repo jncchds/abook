@@ -94,7 +94,7 @@ React is built at image-build time and served from `wwwroot/` — there is no se
 
 **Rewind & change log** — `AppDbContext.SaveChangesAsync` writes a `ContentRevision` (full row state, dated) for every save of Book, Chapter, Section, StoryBible, CharacterCard, PlotThread, Clarification and ChatProposal. **Never use `ExecuteUpdate`/`ExecuteDelete` on those tables** — bulk writes bypass the log and a rewind would restore the wrong state. A rewind (`IBookRewinder`, run type `rewind`) writes the state at T as new versions and hides later book-chat messages (`HiddenAt`; `GetChatMessagesAsync` excludes them unless `includeHidden`). See AGENTS.md "Rewind".
 
-**RAG** — `PgvectorVectorStoreService` stores chunked chapter embeddings. Writer uses 3 targeted queries; Editor uses 4 (adds repeated-phrase detection). Ancestry-aware: `SearchAsync` accepts `scopeBookIds` so sequel books include ancestor embeddings.
+**RAG** — `PgvectorVectorStoreService` stores chunked chapter embeddings. Writer and Editor use 3 targeted queries; repetition is found by counting wording (`PhraseLedger`), not by RAG — see AGENTS.md "Repetition and style traps". Ancestry-aware: `SearchAsync` accepts `scopeBookIds` so sequel books include ancestor embeddings.
 
 **Versioning** — `VERSION` at repo root is the single source of truth. Vite reads it at build time and injects it as `__APP_VERSION__`. Before bumping the version, check whether the current `VERSION` value has already been pushed to origin (`git log origin/main..HEAD -- VERSION`); if it hasn't, reuse the existing version rather than bumping again.
 

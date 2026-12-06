@@ -1,5 +1,6 @@
 using System.Text;
 using ABook.Core.Models;
+using ABook.Core.Text;
 
 namespace ABook.Agents;
 
@@ -32,6 +33,11 @@ public class UkrainianPrompts : PromptTemplates
     public override string BackstoryLabel => "Передісторія";
     public override string GoalLabel => "Мета/мотивація";
     public override string ArcLabel => "Арка";
+    public override string WriterArcLabel => "Довга арка (куди персонаж рухається впродовж усієї книги — не розв'язуй її й не оголошуй у цьому розділі)";
+    public override string OverusedPhrasesHeading => "## Звороти, які ця книга вже вживає надто часто — не вживай їх знову в цьому розділі, як і нічого схожого";
+    public override string PhraseUse(int count, int chapters) => $"{count} разів у {chapters} розділах";
+    public override string ChapterEdgesHeading => "## Як починалися й закінчувалися останні розділи — почни й закінчи цей розділ інакше (іншим типом початку й кінцівки, а не лише іншими словами)";
+    public override string ChapterEdgeLine(ChapterEdges e) => $"- Розділ {e.Number}: починався «{e.First}» … закінчувався «{e.Last}»";
     public override string NotesLabel => "Нотатки";
     public override string OutlineLabel => "План";
     public override string PovLabel => "Точка зору";
@@ -109,7 +115,7 @@ public class UkrainianPrompts : PromptTemplates
 
     public override string WriterSystemDefault =>
         $"""
-        Ти — письменник художньої прози. Пиши захопливу прозу із зануренням, у форматі markdown.
+        Ти — письменник художньої прози. Пиши захопливу прозу у форматі markdown.
         Назва книги: {PromptPlaceholders.Title}
         Жанр: {PromptPlaceholders.Genre}
         Задум: {PromptPlaceholders.Premise}
@@ -135,7 +141,14 @@ public class UkrainianPrompts : PromptTemplates
           послідовність подій, усі подальші згадки мають із нею узгоджуватися.
         - НЕ встановлюй явних обмежень щодо місця (наприклад, «лише одні двері»), щоб потім суперечити
           їм у тому самому розділі.
-        - НЕ змінюй фізичний чи емоційний стан персонажа посеред сцени, не описавши переходу.
+        - НЕ змінюй фізичний чи емоційний стан персонажа посеред сцени без переходу, показаного на сторінці.
+
+        СТИЛІСТИЧНІ ПАСТКИ — уникай їх:
+        - Чуттєві деталі лише там, де вони важливі для сцени: жодних дежурних запахів, звуків і фактур у кожному абзаці.
+        - Жодних переформулювань на кшталт «не X, а Y» і викриттів на кшталт «це був не X — це був Y».
+        - Ніколи не переказуй зміну персонажа підсумком («Я більше не був…», «Я став…», «щось у ній змінилося»).
+          Зміна видна в тому, що персонаж робить, обирає і каже. Арка персонажа — напрям його шляху крізь усю книгу,
+          а не те, що треба розв'язати чи оголосити в цьому розділі.
         """;
 
     public override string IllustratorSystem =>
@@ -529,7 +542,7 @@ public class UkrainianPrompts : PromptTemplates
     public override string EditorRagCharactersHeading => "### Деталі персонажів";
     public override string EditorRagLocationsHeading => "### Деталі місць і обстановки";
     public override string EditorRagThreadsHeading => "### Контекст сюжетних ліній";
-    public override string EditorRagPhrasesHeading => "### Можливо повторювані фрази й описи";
+    public override string EditorRagPhrasesHeading => "### Звороти, які цей розділ поділяє з рештою книги (з підрахунком) — урізноманітнюй їх тут";
 
     public override string EditorPolishUser(Chapter chapter, string synopsesBlock, ChapterRag rag, string? attentionPoints)
     {
@@ -771,6 +784,7 @@ public class UkrainianPrompts : PromptTemplates
             - "section_plan": повний план частини "section" (її загальний план, запланована кількість розділів і її розділи).
             - "character": повна картка персонажа "name".
             - "plot_thread": повна сюжетна лінія "name".
+            - "repeated_phrases": звороти, які написані розділи постійно повторюють, з підрахунком (для прохань на кшталт «текст повторюється»).
           Ключам, яких частина не використовує, дай null. Коли просиш частини, напиши в "message" лише короткий рядок про те,
           що прочитаєш, залиш "conflicts" і "actions" порожніми й чекай: частини прийдуть у наступному повідомленні, і тоді ти
           відповіси. Проси лише те, що потрібно для цього запиту.
@@ -915,6 +929,8 @@ public class UkrainianPrompts : PromptTemplates
     public override string BookChatPartNotWritten => "цей розділ ще не написано — попроси його chapter_plan";
     public override string BookChatPartNoCharacter => "немає персонажа з таким ім'ям";
     public override string BookChatPartNoThread => "немає сюжетної лінії з такою назвою";
+    public override string RepeatedPhrasesPartHeading => "Звороти, що повторюються в написаних розділах (з підрахунком)";
+    public override string BookChatNoRepeatedPhrases => "(жоден зворот не повторюється між розділами настільки часто, щоб його перелічити)";
     public override string BookChatPartUnknownKind => "невідомий вид частини";
     public override string BookChatPartOverLimit => $"більше ніж {BookChatPartsMax} частин в одній відповіді";
     public override string BookChatPartOverBudget => "пропущено — вже надіслані частини займають усе місце для цієї відповіді";
@@ -1241,7 +1257,6 @@ public class UkrainianPrompts : PromptTemplates
             ? $"сюжетна лінія події натяк {string.Join(' ', threadNames)}"
             : $"сюжет події послідовність натяк {outline}";
 
-    public override string RagRepeatedPhrases => "повторювані описи повторювані фрази повторне представлення встановлені факти";
 
     public override IReadOnlyList<string> RagChecker =>
     [

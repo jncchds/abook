@@ -1,8 +1,34 @@
 import { useState } from 'react'
 import { useBookContext } from '../../contexts/BookContext'
 import axios from 'axios'
-import { updateBook } from '../../api'
+import { getRepeatedPhrases, updateBook } from '../../api'
+import type { RepeatedPhrase } from '../../api'
 import { formatDateTime, useT } from '../../i18n'
+
+/** The wordings the written chapters keep repeating, loaded when opened. */
+function RepeatedWording({ bookId }: { bookId: number }) {
+  const t = useT()
+  const [phrases, setPhrases] = useState<RepeatedPhrase[] | null>(null)
+  const [error, setError] = useState<string | null>(null)
+  const load = async () => {
+    setError(null)
+    try { setPhrases((await getRepeatedPhrases(bookId)).data) }
+    catch (err) { setError(axios.isAxiosError(err) ? (err.response?.data?.message ?? err.message) : String(err)) }
+  }
+  return (
+    <details className="repeated-wording" onToggle={e => { if ((e.target as HTMLDetailsElement).open && phrases === null) void load() }}>
+      <summary>{t('repeated.title')}</summary>
+      <p className="hint">{t('repeated.hint')}</p>
+      {error && <p className="error-msg" role="alert">{error}</p>}
+      {phrases?.length === 0 && <p className="hint">{t('repeated.none')}</p>}
+      {phrases && phrases.length > 0 && (
+        <ul>
+          {phrases.map(p => <li key={p.phrase}>“{p.phrase}” <span className="hint">{t('repeated.use', { count: p.count, chapters: p.chapters })}</span></li>)}
+        </ul>
+      )}
+    </details>
+  )
+}
 
 export default function Overview() {
   const { book, setBook, canEdit } = useBookContext()
@@ -77,7 +103,7 @@ export default function Overview() {
           <p><strong>{t('book.genre')}:</strong> {book.genre} · <strong>{t('language.label')}:</strong> {book.language} · {interactive
             ? <><strong>{t('book.mode')}:</strong> ✍ {t('mode.interactive')}{book.storyBibleLockedAt ? ` · 🔒 ${t('book.stageWriting')}` : ` · 🌱 ${t('book.stageFoundation')}`}</>
             : <><strong>{t('book.targetSections')}:</strong> {book.targetChapterCount}</>}</p>
-
+          <RepeatedWording bookId={book.id} />
 
         </>
       )}

@@ -767,6 +767,13 @@ const pl: Messages = {
     inputLabel: 'Wiadomość do współautora',
     send: 'Wyślij',
   },
+  repeated: {
+    title: 'Powtarzane sformułowania',
+    hint: 'Zwroty, których napisane rozdziały ciągle używają, policzone w całej książce. Pisarz ma ich unikać; redakcja i sprawdzanie urozmaicają je tam, gdzie występują.',
+    show: 'Pokaż',
+    none: 'Żadne sformułowanie nie powtarza się między rozdziałami na tyle często, by je wymienić.',
+    use: '{count}× · rozdziały: {chapters}',
+  },
   book: {
     title: 'Tytuł',
     genre: 'Gatunek',
