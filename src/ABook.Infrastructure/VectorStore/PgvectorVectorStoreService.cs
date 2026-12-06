@@ -74,7 +74,8 @@ public class PgvectorVectorStoreService : IVectorStoreService
         ReadOnlyMemory<float> queryEmbedding,
         int topK = 5,
         IReadOnlyCollection<int>? scopeBookIds = null,
-        CancellationToken ct = default)
+        CancellationToken ct = default,
+        int? beforeSortOrder = null)
     {
         await using var context = await _factory.CreateDbContextAsync(ct);
         var queryVector = new Vector(queryEmbedding.ToArray());
@@ -114,10 +115,13 @@ public class PgvectorVectorStoreService : IVectorStoreService
                       AND c."IsArchived" = FALSE
                 ))
               )
+              -- position: only this book's chapters before the one at hand (ancestor books always)
+              AND (ce."BookId" <> {4} OR EXISTS (
+                    SELECT 1 FROM "Chapters" cp WHERE cp."Id" = ce."ChapterId" AND cp."SortOrder" < {5}))
             ORDER BY ce."Embedding" <=> {0}::vector
             LIMIT {2}
             """,
-            queryVector, effectiveBookIds, topK, queryVector)
+            queryVector, effectiveBookIds, topK, queryVector, bookId, beforeSortOrder ?? int.MaxValue)
             .ToListAsync(ct);
 
         return rows.Select(r => new ChunkResult(r.ChapterId, r.ChapterNumber, r.ChunkIndex, r.Text, r.Score));

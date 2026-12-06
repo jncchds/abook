@@ -998,11 +998,18 @@ public class PolishPrompts : PromptTemplates
           "stateChanges": trwałe zmiany, które rozdział wprowadza w znanej postaci lub znanym miejscu — rana, strata, nowa
              lojalność lub przekonanie, miejsce zniszczone lub zajęte — każda z "name" (dokładnie jak na liście) i "change"
              (jedno zdanie: co jest prawdą od teraz). Nie przelotne nastroje i nic, co było prawdą już przed rozdziałem.
+          "state": jak wyglądają sprawy na końcu rozdziału — najwyżej 12 krótkich linii, każda zaczyna się od "- ": gdzie
+             jest każda główna postać i z kim, rany i stany, ważne przedmioty, kto zna który sekret, jak stoją kluczowe
+             relacje, otwarte zagrożenia i terminy. Zacznij od stanu sprzed rozdziału (podanego), zachowaj to, co wciąż
+             jest prawdą, zaktualizuj to, co rozdział zmienił, pomiń to, co już nie ma znaczenia.
         Gdy nie ma nic do zgłoszenia, użyj pustych tablic. Zwróć tylko obiekt JSON.
         """;
 
     public override string KnownCharactersLabel => "Znane postacie";
     public override string KnownThreadsLabel => "Znane wątki fabularne";
+    public override string StateBeforeLabel => "Stan przed tym rozdziałem";
+    public override string StoryStateHeading(int n) =>
+        $"## Jak wyglądają sprawy na początku tego rozdziału (po rozdziale {n} — kontynuuj od tego miejsca; nie przecz temu)";
     public override string EstablishedFactsLabel => "Ustalone fakty:";
 
     // ══ Pre-write outline check ════════════════════════════════════════════════

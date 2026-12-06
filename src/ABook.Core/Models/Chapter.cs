@@ -38,6 +38,13 @@ public class Chapter
     public string Summary { get; set; } = string.Empty;
     /// <summary>The version <see cref="Summary"/> was written from; a different active version means it is stale.</summary>
     public int? SummaryVersionId { get; set; }
+    /// <summary>
+    /// Where things stand at the end of this chapter (where the characters are, injuries, possessions, who knows what,
+    /// relationships, open threats) — written by the summarizer together with <see cref="Summary"/> (so
+    /// <see cref="SummaryVersionId"/> dates it too), from the state before the chapter plus what it tells. The next
+    /// chapter's writer and pre-write check start from it.
+    /// </summary>
+    public string StateAfter { get; set; } = string.Empty;
     public DateTime CreatedAt { get; set; }
     public DateTime UpdatedAt { get; set; }
 

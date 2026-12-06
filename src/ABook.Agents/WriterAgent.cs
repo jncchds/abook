@@ -41,7 +41,9 @@ public class WriterAgent : AgentBase
         var basePrompt = !string.IsNullOrWhiteSpace(book.WriterSystemPrompt)
             ? InterpolateSystemPrompt(book.WriterSystemPrompt, book, bible, notes: notes)
             : InterpolateSystemPrompt(DefaultPrompts.Writer, book, bible, notes: notes);
-        var user = Prompts.Current.WriterUser(chapter, synopsesBlock, authorInstructions, sectionContext + Prompts.Current.StateBlock(notes));
+        // Where the story stands as this chapter begins (rolled forward by the summarizer), then the author's state notes.
+        var user = Prompts.Current.WriterUser(chapter, synopsesBlock, authorInstructions,
+            sectionContext + await StoryStateBlockAsync(bookId, chapter) + Prompts.Current.StateBlock(notes));
         // What earlier chapters already said this way: each chapter is written in a prompt of its own.
         var (phrases, edges) = await RepetitionAsync(bookId, chapter, includeChapter: false);
         user = user.TrimEnd() + "\n" + Prompts.Current.RepetitionBlock(phrases, edges);

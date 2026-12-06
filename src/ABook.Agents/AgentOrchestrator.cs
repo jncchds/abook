@@ -27,6 +27,8 @@ public class AgentOrchestrator : IAgentOrchestrator
     private readonly ProposalExecutor _proposals;
     private readonly IBookRewinder _rewinder;
     private readonly IChapterIndexQueue _indexQueue;
+    private readonly ChapterSummarizer _summarizer;
+    private readonly BookContentService _content;
     private readonly ILogger<AgentOrchestrator> _logger;
 
     public AgentOrchestrator(
@@ -47,8 +49,12 @@ public class AgentOrchestrator : IAgentOrchestrator
         ProposalExecutor proposals,
         IBookRewinder rewinder,
         IChapterIndexQueue indexQueue,
+        ChapterSummarizer summarizer,
+        BookContentService content,
         ILogger<AgentOrchestrator> logger)
     {
+        _summarizer = summarizer;
+        _content = content;
         _rewinder = rewinder;
         _indexQueue = indexQueue;
         _bookChat = bookChat;
@@ -565,6 +571,9 @@ public class AgentOrchestrator : IAgentOrchestrator
             await _notifier.NotifyChapterUpdatedAsync(bookId, chapter.Id, ct);
         }
 
+        // The same records the book chat keeps — summary, rolling state, cast, threads, changes — applied directly.
+        await SummarizeAndApplyAsync(bookId, chapter.Id, ct);
+
         await _notifier.NotifyWorkflowProgressAsync(bookId,
             $"Chapter {chapter.Number} complete.", false, ct);
 
@@ -574,6 +583,46 @@ public class AgentOrchestrator : IAgentOrchestrator
         {
             await _state.ReportStepAsync(_notifier, bookId, AgentRole.IllustrationPlanner, chapter.Id);
             await _illustrationPlanner.PlanChapterOrNoteAsync(bookId, chapter, ct);
+        }
+    }
+
+    /// <summary>
+    /// Autonomous books: summarizes a finished chapter (its summary and the state after it, which the next chapter's
+    /// writer starts from) and applies what the summarizer found — new characters, plot-thread status changes, lasting
+    /// changes to characters and locations — directly, as nobody reviews proposals here. Best effort: a failure is
+    /// logged and the run goes on without it (the chapter is summarized again when it is next written).
+    /// </summary>
+    private async Task SummarizeAndApplyAsync(int bookId, int chapterId, CancellationToken ct)
+    {
+        try
+        {
+            await _state.ReportStepAsync(_notifier, bookId, AgentRole.ChapterSummarizer, chapterId);
+            if (await _summarizer.SummarizeAsync(bookId, chapterId, ct) is not { } summary) return;
+            var number = (await _repo.GetChapterAsync(bookId, chapterId))?.Number ?? 0;
+
+            foreach (var c in summary.NewCharacters)
+                await _content.UpsertCharacterAsync(bookId, c.Name, new Dictionary<string, string>
+                {
+                    ["role"] = c.Role.ToString(), ["notes"] = c.Description, ["firstAppearanceChapterNumber"] = number.ToString(),
+                }, AgentCreatedBy.Summarizer);
+
+            var statuses = (await _repo.GetPlotThreadsAsync(bookId)).ToDictionary(t => t.Name, t => t.Status, StringComparer.OrdinalIgnoreCase);
+            foreach (var t in summary.ThreadChanges.Where(t => statuses.GetValueOrDefault(t.Name) != t.Status))
+            {
+                var changes = new Dictionary<string, string> { ["status"] = t.Status.ToString() };
+                if (t.Status == PlotThreadStatus.Resolved) changes["resolvedChapterNumber"] = number.ToString();
+                await _content.UpsertPlotThreadAsync(bookId, t.Name, changes, AgentCreatedBy.Summarizer);
+            }
+
+            var characters = (await _repo.GetCharacterCardsAsync(bookId)).Select(c => c.Name).ToHashSet(StringComparer.OrdinalIgnoreCase);
+            foreach (var c in summary.StateChanges)
+                await _content.AddStoryChangeAsync(bookId, isLocation: !characters.Contains(c.Name), c.Name, chapterId, c.Change);
+        }
+        catch (OperationCanceledException) when (ct.IsCancellationRequested) { throw; }
+        catch (Exception ex)
+        {
+            _logger.LogWarning(ex, "[Book {BookId}] Summarizing chapter {ChapterId} failed.", bookId, chapterId);
+            _repo.DiscardPendingChanges();
         }
     }
 

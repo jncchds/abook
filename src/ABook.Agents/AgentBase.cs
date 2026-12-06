@@ -408,7 +408,7 @@ public abstract class AgentBase
 
     protected async Task<string> GetRagContextAsync(
         int bookId, string query, int topK, ILlmProviderFactory factory, LlmConfiguration config,
-        int? chapterId = null, CancellationToken ct = default)
+        int? chapterId = null, CancellationToken ct = default, int? beforeSortOrder = null)
     {
         if (string.IsNullOrWhiteSpace(config.EmbeddingModelName))
         {
@@ -430,7 +430,7 @@ public abstract class AgentBase
             usageRecorded = true;
 
             var ancestryIds = await Repo.GetAncestryBookIdsAsync(bookId, ct);
-            var chunks = await VectorStore.SearchAsync(bookId, embedding, topK, ancestryIds, ct);
+            var chunks = await VectorStore.SearchAsync(bookId, embedding, topK, ancestryIds, ct, beforeSortOrder);
             return Prompts.Current.RagPassages(chunks.Select(c => (c.ChapterNumber, c.Text)));
         }
         catch (OperationCanceledException ex)
@@ -463,9 +463,10 @@ public abstract class AgentBase
         var charNames = ParseNameList(chapter.CharactersInvolvedJson);
         var threadNames = ParseNameList(chapter.PlotThreadsJson);
 
-        var characters = await GetRagContextAsync(bookId, RagQueries.Characters(charNames), 4, LlmFactory, config, chapter.Id, ct);
-        var locations  = await GetRagContextAsync(bookId, RagQueries.Locations(chapter.Outline), 3, LlmFactory, config, chapter.Id, ct);
-        var threads    = await GetRagContextAsync(bookId, RagQueries.Threads(threadNames, chapter.Outline), 3, LlmFactory, config, chapter.Id, ct);
+        // Only what the story has told before this chapter: a later chapter's passage would leak what has not happened yet.
+        var characters = await GetRagContextAsync(bookId, RagQueries.Characters(charNames), 4, LlmFactory, config, chapter.Id, ct, chapter.SortOrder);
+        var locations  = await GetRagContextAsync(bookId, RagQueries.Locations(chapter.Outline), 3, LlmFactory, config, chapter.Id, ct, chapter.SortOrder);
+        var threads    = await GetRagContextAsync(bookId, RagQueries.Threads(threadNames, chapter.Outline), 3, LlmFactory, config, chapter.Id, ct, chapter.SortOrder);
         // Repetition is found by counting the book's wording, not by a semantic search: the phrases this chapter
         // shares with the rest of the book.
         var phrases = includeRepeatedPhrases
@@ -591,6 +592,21 @@ public abstract class AgentBase
     /// The locations a chapter involves: those named in its title, plan or prose (case ignored). Their rules go to the
     /// writer, the editor and the checks for that chapter.
     /// </summary>
+    /// <summary>
+    /// Where things stood before <paramref name="chapter"/>: the <see cref="Chapter.StateAfter"/> of the last written
+    /// chapter before it that has one, with that chapter's number. Null when there is none yet.
+    /// </summary>
+    protected async Task<(int ChapterNumber, string State)?> StoryStateBeforeAsync(int bookId, Chapter chapter)
+    {
+        var previous = ChapterOrdering.InOrder((await Repo.GetChaptersAsync(bookId)).Where(ChapterOrdering.IsWritten))
+            .LastOrDefault(c => c.SortOrder < chapter.SortOrder && !string.IsNullOrWhiteSpace(c.StateAfter));
+        return previous is null ? null : (previous.Number, previous.StateAfter.Trim());
+    }
+
+    /// <summary>The state before <paramref name="chapter"/>, rendered for a prompt; "" when there is none.</summary>
+    protected async Task<string> StoryStateBlockAsync(int bookId, Chapter chapter) =>
+        await StoryStateBeforeAsync(bookId, chapter) is { } s ? Prompts.Current.StoryStateBlock(s.ChapterNumber, s.State) : "";
+
     /// <summary>The book's character and location changes, numbered in book order (<see cref="StoryChanges.Lines"/>).</summary>
     protected async Task<IReadOnlyList<StoryChangeLine>> ChangeLinesAsync(int bookId) =>
         StoryChanges.Lines(await Repo.GetStoryChangesAsync(bookId), await Repo.GetChaptersAsync(bookId),

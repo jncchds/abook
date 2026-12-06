@@ -610,6 +610,7 @@ public class BookContentService : AgentBase
         var first = (await Repo.GetChapterAsync(bookId, chapterId))!;
         first.Summary = string.Empty;
         first.SummaryVersionId = null;
+        first.StateAfter = string.Empty;
         await Repo.UpdateChapterAsync(first);
 
         await Notifier.NotifyChapterUpdatedAsync(bookId, first.Id, ct);
@@ -778,6 +779,7 @@ public class BookContentService : AgentBase
         chapter = await LoadActiveChapterAsync(bookId, chapterId);
         chapter.Summary = string.Empty;
         chapter.SummaryVersionId = null;
+        chapter.StateAfter = string.Empty;
         chapter.Status = ChapterStatus.Outlined;
         await Repo.UpdateChapterAsync(chapter);
         await Notifier.NotifyChapterUpdatedAsync(bookId, chapterId, ct);
@@ -814,6 +816,7 @@ public class BookContentService : AgentBase
             chapter.Content = string.Empty;
             chapter.Summary = string.Empty;
             chapter.SummaryVersionId = null;
+            chapter.StateAfter = string.Empty;
             chapter.Status = ChapterStatus.Outlined;
             await Repo.UpdateChapterAsync(chapter);
         }

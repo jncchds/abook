@@ -125,3 +125,31 @@ public class AcceptedConflictTests
         Assert.Empty(ChatConflict.ListOf("not json"));
     }
 }
+
+public class RollingStateTests
+{
+    [Fact]
+    public void SummaryParse_ReadsTheStateAfterTheChapter()
+    {
+        var result = ChapterSummarizer.Parse("""
+            {"summary":"S.","facts":[],"newCharacters":[],"threadChanges":[],"stateChanges":[],
+             "state":"- Mara is in the citadel, wounded.\n- Tom knows the map is fake."}
+            """, ["Mara"], []);
+
+        Assert.Equal("- Mara is in the citadel, wounded.\n- Tom knows the map is fake.", result.State);
+        Assert.Equal("", ChapterSummarizer.Parse("""{"summary":"S.","facts":[],"newCharacters":[],"threadChanges":[]}""", [], []).State);
+    }
+
+    [Fact]
+    public void StatePrompts_CarryTheStateBefore()
+    {
+        Assert.Equal("", Prompts.Current.StoryStateBlock(2, "  "));
+        var block = Prompts.Current.StoryStateBlock(2, "- Mara is wounded.");
+        Assert.Contains("after Chapter 2", block);
+        Assert.Contains("- Mara is wounded.", block);
+
+        var user = Prompts.Current.ChapterSummaryUser(new Chapter { Number = 3, Title = "T", Content = "Prose." }, ["Mara"], [], [], "- Mara is wounded.");
+        Assert.Contains("State before this chapter:", user);
+        Assert.Contains("- Mara is wounded.", user);
+    }
+}

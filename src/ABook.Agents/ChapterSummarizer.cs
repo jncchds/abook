@@ -17,7 +17,7 @@ public sealed record SummaryStateChange(string Name, string Change);
 /// <summary>What the summarizer recorded about one chapter.</summary>
 public sealed record ChapterSummaryResult(
     string Summary, IReadOnlyList<SummaryCharacter> NewCharacters, IReadOnlyList<SummaryThreadChange> ThreadChanges,
-    IReadOnlyList<SummaryStateChange>? StateChanges = null)
+    IReadOnlyList<SummaryStateChange>? StateChanges = null, string State = "")
 {
     public IReadOnlyList<SummaryStateChange> StateChanges { get; init; } = StateChanges ?? [];
 }
@@ -50,13 +50,15 @@ public class ChapterSummarizer : AgentBase
         var characters = (await Repo.GetCharacterCardsAsync(bookId)).Select(c => c.Name).ToList();
         var threads = (await Repo.GetPlotThreadsAsync(bookId)).Select(t => t.Name).ToList();
         var locations = (await Repo.GetLocationsAsync(bookId)).Select(l => l.Name).ToList();
+        // The state is rolled forward: the one after the previous written chapter, updated with this one.
+        var before = await StoryStateBeforeAsync(bookId, chapter);
 
         await StateService.ReportStepAsync(Notifier, bookId, AgentRole.ChapterSummarizer, chapterId, ct);
         var (client, config) = await GetChatClientAsync(bookId);
         var messages = new List<LlmChatMessage>
         {
             new(LlmChatRole.System, Prompts.Current.ChapterSummarySystem(book)),
-            new(LlmChatRole.User, Prompts.Current.ChapterSummaryUser(chapter, characters, threads, locations)),
+            new(LlmChatRole.User, Prompts.Current.ChapterSummaryUser(chapter, characters, threads, locations, before?.State)),
         };
         var raw = await StreamResponseAsync(client, config, messages, bookId, chapterId, AgentRole.ChapterSummarizer, ct,
             suspiciousThreshold: 0, jsonSchema: JsonSchemas.ChapterSummary, forwardToUi: false);
@@ -65,6 +67,7 @@ public class ChapterSummarizer : AgentBase
         // Re-read: the chapter row may have been saved by someone else while the model was writing.
         var fresh = await Repo.GetChapterAsync(bookId, chapterId) ?? chapter;
         fresh.Summary = result.Summary;
+        fresh.StateAfter = result.State;
         fresh.SummaryVersionId = versionId == 0 ? null : versionId;
         await Repo.UpdateChapterAsync(fresh);
         await Notifier.NotifyChapterUpdatedAsync(bookId, chapterId, ct);
@@ -143,7 +146,8 @@ public class ChapterSummarizer : AgentBase
             .Select(c => new SummaryStateChange(subjects[c.Name], c.Change))
             .ToList();
 
-        return new ChapterSummaryResult(Prompts.Current.ChapterSummaryText(summary, facts), newCharacters, threadChanges, stateChanges);
+        var state = LenientJson.Text(root, "state").Trim();
+        return new ChapterSummaryResult(Prompts.Current.ChapterSummaryText(summary, facts), newCharacters, threadChanges, stateChanges, state);
     }
 
     private static IEnumerable<JsonElement> Items(JsonElement root, string key) =>

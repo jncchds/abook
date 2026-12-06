@@ -999,11 +999,18 @@ public class GermanPrompts : PromptTemplates
              eine Verletzung, ein Verlust, eine neue Loyalität oder Überzeugung, ein zerstörter oder eingenommener Ort — jede mit
              "name" (genau wie aufgeführt) und "change" (ein Satz: was ab jetzt für sie gilt). Keine flüchtigen Stimmungen und
              nichts, was schon vor dem Kapitel galt.
+          "state": wo die Dinge am Ende des Kapitels stehen — höchstens 12 kurze Zeilen, jede beginnt mit "- ": wo jede
+             Hauptfigur ist und mit wem, Verletzungen und Zustände, wichtige Besitztümer, wer welches Geheimnis kennt, wie
+             wichtige Beziehungen stehen, offene Bedrohungen und Fristen. Geh vom Stand vor dem Kapitel aus (gegeben),
+             behalte, was noch gilt, aktualisiere, was das Kapitel geändert hat, lass weg, was nicht mehr zählt.
         Verwende leere Arrays, wenn es nichts zu melden gibt. Gib nur das JSON-Objekt aus.
         """;
 
     public override string KnownCharactersLabel => "Bekannte Figuren";
     public override string KnownThreadsLabel => "Bekannte Handlungsstränge";
+    public override string StateBeforeLabel => "Stand vor diesem Kapitel";
+    public override string StoryStateHeading(int n) =>
+        $"## Wo die Dinge zu Beginn dieses Kapitels stehen (nach Kapitel {n} — setze hier fort; widersprich dem nicht)";
     public override string EstablishedFactsLabel => "Etablierte Fakten:";
 
     // ══ Pre-write outline check ════════════════════════════════════════════════

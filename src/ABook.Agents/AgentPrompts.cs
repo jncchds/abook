@@ -1911,6 +1911,10 @@ public class PromptTemplates
           "stateChanges": lasting changes this chapter makes to a known character or location — an injury, a loss, a new
              allegiance or belief, a place destroyed or taken — each with "name" (exactly as listed) and "change" (one
              sentence: what is true of it from now on). Not passing moods, and nothing already true before the chapter.
+          "state": where things stand at the end of the chapter — at most 12 short lines, each starting with "- ": where
+             each main character is and with whom, injuries and conditions, important possessions, who knows which
+             secret, how key relationships stand, open threats and deadlines. Start from the state before the chapter
+             (given), keep what is still true, update what the chapter changed, drop what no longer matters.
         Use empty arrays when there is nothing to report. Output only the JSON object.
         """;
 
@@ -1919,16 +1923,28 @@ public class PromptTemplates
 
     public virtual string KnownLocationsLabel => "Known locations";
 
+    public virtual string StateBeforeLabel => "State before this chapter";
+    public virtual string StoryStateHeading(int n) =>
+        $"## Where things stand as this chapter begins (after Chapter {n} — continue from here; do not contradict it)";
+
+    /// <summary>The rolled-forward state after an earlier chapter (<see cref="Chapter.StateAfter"/>), for the writer and the pre-write check.</summary>
+    public string StoryStateBlock(int afterChapterNumber, string state) =>
+        state.Trim().Length == 0 ? "" : $"\n{StoryStateHeading(afterChapterNumber)}\n{state.Trim()}\n";
+
     public string ChapterSummaryUser(Chapter chapter, IEnumerable<string> characterNames, IEnumerable<string> threadNames,
-        IEnumerable<string>? locationNames = null)
+        IEnumerable<string>? locationNames = null, string? stateBefore = null)
     {
         var cast = string.Join(", ", characterNames);
         var threads = string.Join(", ", threadNames);
         var places = string.Join(", ", locationNames ?? []);
+        var before = string.IsNullOrWhiteSpace(stateBefore) ? NoneYet : stateBefore.Trim();
         return $"""
             {KnownCharactersLabel}: {(cast.Length > 0 ? cast : NoneYet)}
             {KnownThreadsLabel}: {(threads.Length > 0 ? threads : NoneYet)}
             {KnownLocationsLabel}: {(places.Length > 0 ? places : NoneYet)}
+
+            {StateBeforeLabel}:
+            {before}
 
             {Chapter(chapter.Number)}: {chapter.Title}
             {chapter.Content}

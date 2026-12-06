@@ -141,7 +141,9 @@ public class ContinuityCheckerAgent : AgentBase
             var ragParts = new List<string>();
             foreach (var q in RagQueries.Checker)
             {
-                var part = await GetRagContextAsync(bookId, q, 4, LlmFactory, config, chapterId, ct);
+                // A chapter is checked against what came before it (and itself); the whole-book check sees everything.
+                var part = await GetRagContextAsync(bookId, q, 4, LlmFactory, config, chapterId, ct,
+                    currentChapter is null ? null : currentChapter.SortOrder + 1);
                 if (!string.IsNullOrWhiteSpace(part)) ragParts.Add(part);
             }
             if (ragParts.Count > 0)
@@ -360,7 +362,8 @@ public class ContinuityCheckerAgent : AgentBase
 
         var locations = await ChapterLocationsAsync(bookId, chapter);
         return Prompts.Current.EstablishedFacts(bible, cards, threads, priorChapters, locations) +
-               await ChangesAtAsync(bookId, chapter, cards.Select(c => c.Name).Concat(locations.Select(l => l.Name)));
+               await ChangesAtAsync(bookId, chapter, cards.Select(c => c.Name).Concat(locations.Select(l => l.Name))) +
+               await StoryStateBlockAsync(bookId, chapter);
     }
 
     /// <summary>

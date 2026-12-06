@@ -197,6 +197,7 @@ internal static class JsonSchemas
           "properties": {
             "summary": { "type": "string" },
             "facts": { "type": "array", "items": { "type": "string" } },
+            "state": { "type": "string" },
             "newCharacters": {
               "type": "array",
               "items": {
@@ -236,7 +237,7 @@ internal static class JsonSchemas
               }
             }
           },
-          "required": ["summary", "facts", "newCharacters", "threadChanges", "stateChanges"],
+          "required": ["summary", "facts", "newCharacters", "threadChanges", "stateChanges", "state"],
           "additionalProperties": false
         }
         """;
