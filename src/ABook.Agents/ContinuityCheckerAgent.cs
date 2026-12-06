@@ -204,7 +204,8 @@ public class ContinuityCheckerAgent : AgentBase
                 i.Location,
                 i.Problem,
                 i.CanonicalFact,
-                i.SuggestedRewrite)).ToArray() ?? [];
+                i.SuggestedRewrite,
+                CheckerIssue.SeverityOf(i.Severity))).ToArray() ?? [];
             result = new CheckerResult(dto?.HasIssues ?? false, issues, dto?.Summary ?? string.Empty);
         }
         catch
@@ -249,7 +250,7 @@ public class ContinuityCheckerAgent : AgentBase
                     var locationHint = !string.IsNullOrWhiteSpace(issue.Location)
                         ? Texts.T("agents.checker.rewriteIn", new { location = issue.Location })
                         : string.Empty;
-                    sb.AppendLine($"{n + 1}. **{Texts.T("agents.checker.rewrite")}{locationHint}**: {issue.Description}");
+                    sb.AppendLine($"{n + 1}. **{Texts.T("agents.checker.rewrite")}{locationHint}**{MinorMark(issue)}: {issue.Description}");
                     if (!string.IsNullOrWhiteSpace(issue.Problem))
                         sb.AppendLine($"   {Texts.T("agents.checker.problem")}: {issue.Problem}");
                     if (!string.IsNullOrWhiteSpace(issue.CanonicalFact))
@@ -258,7 +259,7 @@ public class ContinuityCheckerAgent : AgentBase
                 else
                 {
                     var lineHint = issue.Position.HasValue ? Texts.T("agents.checker.onLine", new { n = issue.Position.Value }) : string.Empty;
-                    sb.AppendLine($"{n + 1}. **{Texts.T($"agents.editor.type.{issue.Type}")}{lineHint}**: {issue.Description}");
+                    sb.AppendLine($"{n + 1}. **{Texts.T($"agents.editor.type.{issue.Type}")}{lineHint}**{MinorMark(issue)}: {issue.Description}");
                     if (!string.IsNullOrWhiteSpace(issue.OriginalText))
                         sb.Append($"   {Texts.T("agents.editor.original")}: `{EscapeMarkdown(issue.OriginalText)}`\n");
                 }
@@ -267,6 +268,8 @@ public class ContinuityCheckerAgent : AgentBase
 
         return sb.ToString().Trim();
     }
+
+    private static string MinorMark(CheckerIssue issue) => issue.IsMinor ? " " + Texts.T("agents.checker.minor") : "";
 
 
     private static readonly System.Text.Json.JsonSerializerOptions _jsonOptions = new()
@@ -288,6 +291,7 @@ public class ContinuityCheckerAgent : AgentBase
         public string? Problem { get; set; }
         public string? CanonicalFact { get; set; }
         public string? SuggestedRewrite { get; set; }
+        public string? Severity { get; set; }
     }
 
     /// <summary>DTO for deserializing the ContinuityChecker JSON response.</summary>
@@ -316,9 +320,10 @@ public class ContinuityCheckerAgent : AgentBase
                       "location": { "type": ["string", "null"] },
                       "problem": { "type": ["string", "null"] },
                       "canonicalFact": { "type": ["string", "null"] },
-                      "suggestedRewrite": { "type": ["string", "null"] }
+                      "suggestedRewrite": { "type": ["string", "null"] },
+                      "severity": { "type": "string", "enum": ["blocking", "minor"] }
                     },
-                    "required": ["type", "description", "proposedFix", "originalText", "replacementText"],
+                    "required": ["type", "description", "proposedFix", "originalText", "replacementText", "severity"],
                     "additionalProperties": false
                   }
                 },

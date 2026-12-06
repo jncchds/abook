@@ -52,6 +52,13 @@ public class EditorAgent : AgentBase
         result.Issues.Where(i => i.Type == "rewrite").ToList();
 
     /// <summary>
+    /// What the Autonomous pipeline fixes on its own: blocking issues, and grammar of any severity (a grammar patch is
+    /// cheap and safe). Minor continuity, repetition and style issues are only reported — nobody reviews them there.
+    /// </summary>
+    public static CheckerResult AutoApplied(CheckerResult result) =>
+        result with { Issues = result.Issues.Where(i => !i.IsMinor || i.Type == "grammar").ToArray() };
+
+    /// <summary>
     /// Applies verbatim patches only — no LLM call. Split out from the rewrite pass so the
     /// workflow can let the author read the mechanically corrected prose before deciding what
     /// the creative pass should do.

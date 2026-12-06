@@ -298,6 +298,7 @@ public class RussianPrompts : PromptTemplates
           "summary" (string — одно сжатое предложение об общем качестве главы).
         {IssuesJsonRules}
         Книга: {PromptPlaceholders.Title} | Жанр: {PromptPlaceholders.Genre}
+        {CheckerSeverityRule}
         {CheckerLanguageRule}
         """;
 
@@ -342,7 +343,17 @@ public class RussianPrompts : PromptTemplates
           "summary" (string — одно сжатое предложение об общем качестве рукописи).
         {IssuesJsonRules}
         Книга: {PromptPlaceholders.Title} | Жанр: {PromptPlaceholders.Genre}
+        {CheckerSeverityRule}
         {CheckerLanguageRule}
+        """;
+
+    /// <summary>The checker's "severity" field: what the Autonomous pipeline fixes on its own.</summary>
+    public override string CheckerSeverityRule =>
+        """
+        Также укажи для каждой проблемы "severity": "blocking", если она противоречит правилу мира, правилам места, более ранней
+        главе, состоянию на начало этой главы или действующим в ней изменениям либо является явной грамматической ошибкой;
+        "minor" — для мелкой нестыковки, повтора или стиля. Блокирующие проблемы исправляются автоматически, мелкие только
+        сообщаются.
         """;
 
     public override string CheckerLanguageRule =>

@@ -526,8 +526,13 @@ public class AgentOrchestrator : IAgentOrchestrator
             var checkerResult = await _continuity.CheckAsync(bookId, chapter.Id, ct);
             ct.ThrowIfCancellationRequested();
 
-            var patches = checkerResult.HasIssues ? EditorAgent.SelectPatches(checkerResult) : [];
-            var rewrites = checkerResult.HasIssues ? EditorAgent.SelectRewrites(checkerResult) : [];
+            // Blocking issues only (and grammar): minor ones stay in the checker's report for the author.
+            var applied = EditorAgent.AutoApplied(checkerResult);
+            var patches = checkerResult.HasIssues ? EditorAgent.SelectPatches(applied) : [];
+            var rewrites = checkerResult.HasIssues ? EditorAgent.SelectRewrites(applied) : [];
+            if (applied.Issues.Length < checkerResult.Issues.Length)
+                await _notifier.NotifyWorkflowProgressAsync(bookId,
+                    Texts.T("agents.minorReported", new { count = checkerResult.Issues.Length - applied.Issues.Length, n = chapter.Number }), false, ct);
 
             // Mechanical patches first — deterministic, no LLM call
             if (patches.Length > 0)

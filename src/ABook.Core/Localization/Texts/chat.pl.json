@@ -98,6 +98,7 @@
       "other": "Popraw rozdział {n} z powodu {count} problemu"
     },
     "checkNoIssues": "Kontrola spójności nie znalazła problemów.",
+    "minorFix": "Drobne: {label}",
     "checkFound": {
       "one": "Kontrola spójności znalazła {count} problem: {summary}",
       "few": "Kontrola spójności znalazła {count} problemy: {summary}",

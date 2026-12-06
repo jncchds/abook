@@ -47,7 +47,22 @@ public record CheckerIssue(
     /// Optional guidance for how to rewrite — the Editor may ignore this and use its own judgment.
     /// E.g. "change paragraph 7 mention of blue jacket to red coat" or empty if open-ended.
     /// </summary>
-    string? SuggestedRewrite = null);
+    string? SuggestedRewrite = null,
+    /// <summary>
+    /// "blocking" (contradicts a rule, an earlier chapter or the state at this point, or a plain grammar error) or
+    /// "minor". The Autonomous pipeline applies blocking issues only; minor ones are reported. Missing → blocking.
+    /// </summary>
+    string Severity = CheckerIssue.Blocking)
+{
+    public const string Blocking = "blocking";
+    public const string Minor = "minor";
+
+    public bool IsMinor => string.Equals(Severity, Minor, StringComparison.OrdinalIgnoreCase);
+
+    /// <summary>The checker's severity, read leniently: anything but "minor" counts as blocking.</summary>
+    public static string SeverityOf(string? raw) =>
+        string.Equals(raw?.Trim(), Minor, StringComparison.OrdinalIgnoreCase) ? Minor : Blocking;
+}
 
 /// <summary>
 /// Structured result from the Checker agent. Contains a unified list of issues

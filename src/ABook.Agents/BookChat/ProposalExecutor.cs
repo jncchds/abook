@@ -962,7 +962,8 @@ public class ProposalExecutor(
         var rewrites = result.HasIssues ? EditorAgent.SelectRewrites(result) : [];
         // A patch whose text is not in the chapter as quoted would be dropped when its card is made: it goes to the
         // revision instead, as an instruction, so every issue the check found reaches the author.
-        var patches = found.Where(i => EditorAgent.FindPatchLocation(chapter.Content, i).Offset >= 0).ToArray();
+        // Blocking fixes first; minor ones are marked so the author can skip them.
+        var patches = found.Where(i => EditorAgent.FindPatchLocation(chapter.Content, i).Offset >= 0).OrderBy(i => i.IsMinor).ToArray();
         rewrites.AddRange(found.Except(patches).Select(i => i with
         {
             Type = "rewrite",
@@ -993,7 +994,8 @@ public class ProposalExecutor(
         text = text.TrimEnd('.');
         const int max = 80;
         if (text.Length > max) text = text[..(text.LastIndexOf(' ', max) is var space and > 20 ? space : max)].TrimEnd(',', ' ', '—', '-') + "…";
-        return text.Length > 0 ? text : issue.Type;
+        if (text.Length == 0) text = issue.Type;
+        return issue.IsMinor ? Texts.T("chat.minorFix", new { label = text }) : text;
     }
 
     /// <summary>

@@ -457,6 +457,7 @@ public class PromptTemplates
         When uncertain, include more surrounding context rather than less.
         IMPORTANT: Output ONLY the raw JSON object. No markdown fences, no explanation outside the JSON.
         Book: {PromptPlaceholders.Title} | Genre: {PromptPlaceholders.Genre}
+        {CheckerSeverityRule}
         {CheckerLanguageRule}
         """;
 
@@ -524,7 +525,16 @@ public class PromptTemplates
         When uncertain, include more surrounding context rather than less.
         IMPORTANT: Output ONLY the raw JSON object. No markdown fences, no explanation outside the JSON.
         Book: {PromptPlaceholders.Title} | Genre: {PromptPlaceholders.Genre}
+        {CheckerSeverityRule}
         {CheckerLanguageRule}
+        """;
+
+    /// <summary>The checker's "severity" field: what the Autonomous pipeline fixes on its own.</summary>
+    public virtual string CheckerSeverityRule =>
+        """
+        Also give every issue "severity": "blocking" when it contradicts a world rule, a location's rules, an earlier chapter, the
+        state where this chapter begins or the changes in effect at it, or is a plain grammar error; "minor" for a smaller continuity
+        slip, repetition or style. Blocking issues are fixed automatically; minor ones are only reported.
         """;
 
     /// <summary>Which checker fields are for the author (their language) and which are the chapter's own text.</summary>

@@ -55,6 +55,7 @@
       "other": "Wende {count} mechanische Korrekturen auf Kapitel {n} an…"
     },
     "checksPassed": "Prüfungen von Kapitel {n} bestanden.",
+    "minorReported": {"one":"Kapitel {n}: {count} kleineres Problem steht im Prüfbericht und wird nicht automatisch behoben.","other":"Kapitel {n}: {count} kleinere Probleme stehen im Prüfbericht und werden nicht automatisch behoben."},
     "creativeRewrite": "Kreative Überarbeitung von Kapitel {n}…",
     "skipClarifications": "Planung: Überspringe Klarstellungen (als abgeschlossen markiert).",
     "skipStoryBible": "Planung: Überspringe die Story-Bibel (als abgeschlossen markiert).",
@@ -225,6 +226,7 @@
         "other": "{type} ({count} Probleme)"
       },
       "rewriteIn": " in {location}",
+      "minor": "(geringfügig)",
       "rewrite": "Umschreiben",
       "problem": "Problem",
       "canonicalFact": "Kanonische Tatsache",

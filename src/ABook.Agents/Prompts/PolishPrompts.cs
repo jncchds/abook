@@ -298,6 +298,7 @@ public class PolishPrompts : PromptTemplates
           "summary" (string — jedno zwięzłe zdanie o ogólnej jakości rozdziału).
         {IssuesJsonRules}
         Książka: {PromptPlaceholders.Title} | Gatunek: {PromptPlaceholders.Genre}
+        {CheckerSeverityRule}
         {CheckerLanguageRule}
         """;
 
@@ -342,7 +343,17 @@ public class PolishPrompts : PromptTemplates
           "summary" (string — jedno zwięzłe zdanie o ogólnej jakości rękopisu).
         {IssuesJsonRules}
         Książka: {PromptPlaceholders.Title} | Gatunek: {PromptPlaceholders.Genre}
+        {CheckerSeverityRule}
         {CheckerLanguageRule}
+        """;
+
+    /// <summary>The checker's "severity" field: what the Autonomous pipeline fixes on its own.</summary>
+    public override string CheckerSeverityRule =>
+        """
+        Każdemu problemowi nadaj też "severity": "blocking", gdy przeczy zasadzie świata, zasadom miejsca, wcześniejszemu
+        rozdziałowi, stanowi na początku tego rozdziału lub obowiązującym w nim zmianom albo jest zwykłym błędem gramatycznym;
+        "minor" dla drobniejszej niespójności, powtórzenia lub stylu. Problemy blokujące są poprawiane automatycznie, drobne
+        tylko zgłaszane.
         """;
 
     public override string CheckerLanguageRule =>

@@ -55,6 +55,7 @@
       "other": "Applying {count} mechanical fixes to Chapter {n}…"
     },
     "checksPassed": "Chapter {n} checks passed.",
+    "minorReported": {"one":"Chapter {n}: {count} minor issue left in the checker report, not fixed automatically.","other":"Chapter {n}: {count} minor issues left in the checker report, not fixed automatically."},
     "creativeRewrite": "Creative rewrite for Chapter {n}…",
     "skipClarifications": "Planning: Skipping clarifications (marked complete).",
     "skipStoryBible": "Planning: Skipping Story Bible (marked complete).",
@@ -225,6 +226,7 @@
         "other": "{type} ({count} issues)"
       },
       "rewriteIn": " in {location}",
+      "minor": "(minor)",
       "rewrite": "Rewrite",
       "problem": "Problem",
       "canonicalFact": "Canonical fact",

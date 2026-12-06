@@ -298,6 +298,7 @@ public class GermanPrompts : PromptTemplates
           "summary" (string — ein knapper Satz über die Gesamtqualität des Kapitels).
         {IssuesJsonRules}
         Buch: {PromptPlaceholders.Title} | Genre: {PromptPlaceholders.Genre}
+        {CheckerSeverityRule}
         {CheckerLanguageRule}
         """;
 
@@ -342,7 +343,17 @@ public class GermanPrompts : PromptTemplates
           "summary" (string — ein knapper Satz über die Gesamtqualität des Manuskripts).
         {IssuesJsonRules}
         Buch: {PromptPlaceholders.Title} | Genre: {PromptPlaceholders.Genre}
+        {CheckerSeverityRule}
         {CheckerLanguageRule}
+        """;
+
+    /// <summary>The checker's "severity" field: what the Autonomous pipeline fixes on its own.</summary>
+    public override string CheckerSeverityRule =>
+        """
+        Gib jedem Problem außerdem "severity": "blocking", wenn es einer Weltregel, den Regeln eines Ortes, einem früheren Kapitel,
+        dem Stand zu Beginn dieses Kapitels oder den hier geltenden Veränderungen widerspricht oder ein klarer Grammatikfehler ist;
+        "minor" für einen kleineren Kontinuitätsfehler, Wiederholung oder Stil. Blockierende Probleme werden automatisch behoben,
+        kleinere nur gemeldet.
         """;
 
     public override string CheckerLanguageRule =>

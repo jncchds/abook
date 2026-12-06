@@ -221,3 +221,42 @@ public class PlotThreadPaceTests
         Assert.Empty(bare.Setups);
     }
 }
+
+public class CheckerSeverityTests
+{
+    private static CheckerIssue Issue(string type, string severity) =>
+        new(type, "Fix the thing", "", "original text", "new text", Severity: severity);
+
+    [Fact]
+    public void SeverityOf_AnythingButMinorIsBlocking()
+    {
+        Assert.Equal(CheckerIssue.Minor, CheckerIssue.SeverityOf(" Minor "));
+        Assert.Equal(CheckerIssue.Blocking, CheckerIssue.SeverityOf(null));
+        Assert.Equal(CheckerIssue.Blocking, CheckerIssue.SeverityOf("major"));
+        Assert.False(new CheckerIssue("continuity", "", "", "", "").IsMinor);
+    }
+
+    [Fact]
+    public void AutoApplied_KeepsBlockingIssuesAndAllGrammar()
+    {
+        var result = new CheckerResult(true,
+            [Issue("continuity", "blocking"), Issue("continuity", "minor"), Issue("grammar", "minor"), Issue("style", "minor"), Issue("rewrite", "blocking")],
+            "S.");
+
+        var applied = EditorAgent.AutoApplied(result);
+
+        Assert.Equal(["continuity", "grammar", "rewrite"], applied.Issues.Select(i => i.Type));
+        Assert.Equal(5, result.Issues.Length);
+    }
+
+    [Fact]
+    public void MinorIssues_AreMarkedInTheReportAndTheirFixCards()
+    {
+        var report = ContinuityCheckerAgent.FormatCheckerReport(new CheckerResult(true, [Issue("style", "minor"), Issue("continuity", "blocking")], ""));
+        Assert.Contains("(minor): Fix the thing", report);
+        Assert.Single(report.Split('\n'), l => l.Contains("(minor)"));
+
+        Assert.Equal("Minor: Fix the thing", ProposalExecutor.PatchLabel(Issue("style", "minor")));
+        Assert.Equal("Fix the thing", ProposalExecutor.PatchLabel(Issue("style", "blocking")));
+    }
+}

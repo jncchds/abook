@@ -63,6 +63,7 @@
       "other": "Stosuję {count} mechanicznej poprawki w rozdziale {n}…"
     },
     "checksPassed": "Kontrole rozdziału {n} zaliczone.",
+    "minorReported": {"one":"Rozdział {n}: {count} drobny problem zostaje w raporcie, bez automatycznej poprawki.","few":"Rozdział {n}: {count} drobne problemy zostają w raporcie, bez automatycznej poprawki.","many":"Rozdział {n}: {count} drobnych problemów zostaje w raporcie, bez automatycznej poprawki.","other":"Rozdział {n}: {count} drobnego problemu zostaje w raporcie, bez automatycznej poprawki."},
     "creativeRewrite": "Twórcze przepisanie rozdziału {n}…",
     "skipClarifications": "Planowanie: pomijam doprecyzowania (oznaczone jako ukończone).",
     "skipStoryBible": "Planowanie: pomijam Biblię historii (oznaczone jako ukończone).",
@@ -277,6 +278,7 @@
         "other": "{type} ({count} problemu)"
       },
       "rewriteIn": " w {location}",
+      "minor": "(drobne)",
       "rewrite": "Przepisz",
       "problem": "Problem",
       "canonicalFact": "Fakt kanoniczny",

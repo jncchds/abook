@@ -90,6 +90,7 @@
       "other": "Kapitel {n} wegen {count} Problemen überarbeiten"
     },
     "checkNoIssues": "Die Kontinuitätsprüfung hat keine Probleme gefunden.",
+    "minorFix": "Geringfügig: {label}",
     "checkFound": {
       "one": "Die Kontinuitätsprüfung hat {count} Problem gefunden: {summary}",
       "other": "Die Kontinuitätsprüfung hat {count} Probleme gefunden: {summary}"

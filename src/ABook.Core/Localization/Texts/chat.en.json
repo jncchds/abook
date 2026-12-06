@@ -90,6 +90,7 @@
       "other": "Revise Chapter {n} for {count} issues"
     },
     "checkNoIssues": "The continuity check found no issues.",
+    "minorFix": "Minor: {label}",
     "checkFound": {
       "one": "The continuity check found {count} issue: {summary}",
       "other": "The continuity check found {count} issues: {summary}"

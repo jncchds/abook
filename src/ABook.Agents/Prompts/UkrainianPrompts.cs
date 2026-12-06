@@ -298,6 +298,7 @@ public class UkrainianPrompts : PromptTemplates
           "summary" (string — одне стисле речення про загальну якість розділу).
         {IssuesJsonRules}
         Книга: {PromptPlaceholders.Title} | Жанр: {PromptPlaceholders.Genre}
+        {CheckerSeverityRule}
         {CheckerLanguageRule}
         """;
 
@@ -342,7 +343,16 @@ public class UkrainianPrompts : PromptTemplates
           "summary" (string — одне стисле речення про загальну якість рукопису).
         {IssuesJsonRules}
         Книга: {PromptPlaceholders.Title} | Жанр: {PromptPlaceholders.Genre}
+        {CheckerSeverityRule}
         {CheckerLanguageRule}
+        """;
+
+    /// <summary>The checker's "severity" field: what the Autonomous pipeline fixes on its own.</summary>
+    public override string CheckerSeverityRule =>
+        """
+        Також вкажи для кожної проблеми "severity": "blocking", якщо вона суперечить правилу світу, правилам місця, ранішому
+        розділу, стану на початок цього розділу чи змінам, що в ньому діють, або є явною граматичною помилкою; "minor" — для
+        дрібної неузгодженості, повтору чи стилю. Блокувальні проблеми виправляються автоматично, дрібні лише повідомляються.
         """;
 
     public override string CheckerLanguageRule =>
