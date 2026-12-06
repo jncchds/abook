@@ -10,6 +10,8 @@ import { parseCharactersStream } from '../../utils/streamParsers'
 import PhaseActionBar from '../../components/PhaseActionBar'
 import ActionMenu from '../../components/ActionMenu'
 import CharacterVisualPanel from '../../components/CharacterVisualPanel'
+import StoryChangesPanel from '../../components/StoryChangesPanel'
+import { useStoryChanges } from '../../hooks/useStoryChanges'
 import { enumLabel, formatDateTime, useT } from '../../i18n'
 
 export default function Characters() {
@@ -18,6 +20,7 @@ export default function Characters() {
     isRunning, canEdit, illustrations, refreshIllustrations, handleRenderIllustrations, handlePlanIllustrations,
   } = useBookContext()
   const t = useT()
+  const [storyChanges, setStoryChanges] = useStoryChanges(book?.id)
 
   const [editingCharId, setEditingCharId] = useState<number | null>(null)
   const [addingChar, setAddingChar] = useState(false)
@@ -225,6 +228,8 @@ export default function Characters() {
                   {ch.personality && <p className="blc-premise"><em>{t('characters.personality')}:</em> {ch.personality}</p>}
                   {ch.goalMotivation && <p className="blc-premise"><em>{t('characters.goal')}:</em> {ch.goalMotivation}</p>}
                   {ch.arc && <p className="blc-premise"><em>{t('characters.arc')}:</em> {ch.arc}</p>}
+                  <StoryChangesPanel bookId={bookId} chapters={book.chapters ?? []} changes={storyChanges} setChanges={setStoryChanges}
+                    characterCardId={ch.id} editable={canEdit} />
                   <CharacterVisualPanel
                     key={`${ch.id}-${ch.visualPrompt ?? ''}`}
                     bookId={bookId}

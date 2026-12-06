@@ -591,6 +591,18 @@ public abstract class AgentBase
     /// The locations a chapter involves: those named in its title, plan or prose (case ignored). Their rules go to the
     /// writer, the editor and the checks for that chapter.
     /// </summary>
+    /// <summary>The book's character and location changes, numbered in book order (<see cref="StoryChanges.Lines"/>).</summary>
+    protected async Task<IReadOnlyList<StoryChangeLine>> ChangeLinesAsync(int bookId) =>
+        StoryChanges.Lines(await Repo.GetStoryChangesAsync(bookId), await Repo.GetChaptersAsync(bookId),
+            await Repo.GetCharacterCardsAsync(bookId), await Repo.GetLocationsAsync(bookId));
+
+    /// <summary>
+    /// The changes in effect at <paramref name="chapter"/> for these characters and locations (all when null),
+    /// rendered for a prompt; "" when there are none.
+    /// </summary>
+    protected async Task<string> ChangesAtAsync(int bookId, Chapter chapter, IEnumerable<string>? subjects = null) =>
+        Prompts.Current.ChangesBlock(StoryChanges.InEffectAt(await ChangeLinesAsync(bookId), chapter.Number, subjects), chapter.Number);
+
     protected async Task<IReadOnlyList<LocationCard>> ChapterLocationsAsync(int bookId, Chapter chapter) =>
         LocationsNamedIn(await Repo.GetLocationsAsync(bookId), chapter);
 

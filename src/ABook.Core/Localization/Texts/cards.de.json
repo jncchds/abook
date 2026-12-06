@@ -102,6 +102,8 @@
       "archived": "🗄 Archiviert",
       "wasNumber": "(war {n}) {title}",
       "newCharacter": "👤 Neue Figur",
+      "changesHeading": "🔀 <b>Veränderungen im Lauf des Buches</b>",
+      "changeLine": "Ab Kapitel {n}: {text}",
       "newThread": "🧵 Neuer Handlungsstrang",
       "newChapter": "📚 Neues Kapitel",
       "insertedBefore": "Wird vor Kapitel {n} eingefügt: {title} — spätere Kapitel werden neu nummeriert.",

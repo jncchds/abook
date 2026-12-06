@@ -139,6 +139,10 @@ public interface IBookRepository
     Task<IReadOnlyList<LocationCard>> GetLocationsAsync(int bookId, bool includeArchived = false);
     Task<LocationCard> AddLocationAsync(LocationCard location);
     Task UpdateLocationAsync(LocationCard location);
+    /// <summary>The book's character and location changes (<see cref="StoryChange"/>); archived ones only with <paramref name="includeArchived"/>.</summary>
+    Task<IReadOnlyList<StoryChange>> GetStoryChangesAsync(int bookId, bool includeArchived = false);
+    Task<StoryChange> AddStoryChangeAsync(StoryChange change);
+    Task UpdateStoryChangeAsync(StoryChange change);
     Task<IEnumerable<PlotThread>> GetAllPlotThreadsAsync(int bookId);
     Task<PlotThread?> GetPlotThreadAsync(int bookId, int threadId);
     Task<PlotThread> AddPlotThreadAsync(PlotThread thread);

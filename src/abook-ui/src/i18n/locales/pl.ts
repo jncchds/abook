@@ -692,7 +692,7 @@ const pl: Messages = {
     },
     proposalType: {
       update_premise: 'Założenie fabuły', update_story_bible: 'Biblia historii', upsert_character: 'Postać', archive_character: 'Postać',
-      upsert_plot_thread: 'Wątek fabularny', archive_plot_thread: 'Wątek fabularny', upsert_location: 'Miejsce', archive_location: 'Miejsce', add_section: 'Nowa część',
+      upsert_plot_thread: 'Wątek fabularny', archive_plot_thread: 'Wątek fabularny', upsert_location: 'Miejsce', archive_location: 'Miejsce', add_change: 'Zmiana', archive_change: 'Zmiana', add_section: 'Nowa część',
       update_section_plan: 'Plan części', move_section: 'Przenieś część', archive_section: 'Usuń część',
       add_chapter: 'Nowy rozdział', update_chapter_outline: 'Plan', archive_chapter: 'Usuń rozdział', move_chapter: 'Przenieś rozdział',
       write_chapter: 'Napisz', write_section: 'Napisz część', revise_chapter: 'Popraw', patch_chapter: 'Popraw fragment',
@@ -776,6 +776,16 @@ const pl: Messages = {
     notes: 'Notatki',
     empty: 'Brak miejsc. Dodaj miejsce i jego zasady albo poproś o nie czat książki.',
     archiveHint: 'Zarchiwizuj miejsce (można je przywrócić)',
+  },
+  changes: {
+    title: 'Zmiany w toku książki',
+    hint: 'Co jest prawdą od danego rozdziału — rana, nowa lojalność, zburzony budynek. Karta opisuje początek; wcześniejsze rozdziały z dawnym stanem nie są sprzecznością.',
+    fromChapter: 'Od rozdz. {n}:',
+    archive: 'Zarchiwizuj tę zmianę',
+    add: 'Zmiana od rozdziału',
+    chapter: 'Od rozdziału',
+    description: 'Co jest prawdą od tej chwili',
+    placeholder: 'Straciła lewą dłoń; nie ufa już gildii.',
   },
   repeated: {
     title: 'Powtarzane sformułowania',

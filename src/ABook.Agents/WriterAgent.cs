@@ -76,6 +76,9 @@ public class WriterAgent : AgentBase
     {
         var (cards, threads) = await ChapterCastAsync(bookId, chapter);
         var rag = await GetChapterRagAsync(bookId, chapter, config, includeRepeatedPhrases: false, ct);
-        return Prompts.Current.WriterContext(bible, cards, threads, rag, await ChapterLocationsAsync(bookId, chapter));
+        var locations = await ChapterLocationsAsync(bookId, chapter);
+        // How the chapter's characters and places have changed by now: the cards tell how they started.
+        return Prompts.Current.WriterContext(bible, cards, threads, rag, locations) +
+               await ChangesAtAsync(bookId, chapter, cards.Select(c => c.Name).Concat(locations.Select(l => l.Name)));
     }
 }

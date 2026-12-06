@@ -120,6 +120,8 @@
       "archive_plot_thread": "Handlungsstrang",
       "upsert_location": "Ort",
       "archive_location": "Ort",
+      "add_change": "Veränderung",
+      "archive_change": "Veränderung",
       "add_section": "Neuer Teil",
       "update_section_plan": "Plan des Teils",
       "move_section": "Teil verschieben",

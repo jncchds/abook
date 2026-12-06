@@ -203,8 +203,9 @@ public class EditorAgent : AgentBase
         var system = InterpolateSystemPrompt(
             !string.IsNullOrWhiteSpace(book.EditorSystemPrompt) ? book.EditorSystemPrompt : DefaultPrompts.Editor,
             book, bible, notes: notes);
-        return (system + "\n" + Prompts.Current.EditorChapterContext(book, chapter, notes, section, bible, cards, threads,
-                await ChapterLocationsAsync(book.Id, chapter)),
+        var locations = await ChapterLocationsAsync(book.Id, chapter);
+        return (system + "\n" + Prompts.Current.EditorChapterContext(book, chapter, notes, section, bible, cards, threads, locations) +
+                await ChangesAtAsync(book.Id, chapter, cards.Select(c => c.Name).Concat(locations.Select(l => l.Name))),
             notes.Rules.Count > 0);
     }
 

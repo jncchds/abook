@@ -4,15 +4,18 @@ import { useBookContext } from '../../contexts/BookContext'
 import { getLocations, createLocation, updateLocation, archiveLocation, restoreLocation } from '../../api'
 import type { LocationCard, LocationInput } from '../../api'
 import ActionMenu from '../../components/ActionMenu'
+import StoryChangesPanel from '../../components/StoryChangesPanel'
+import { useStoryChanges } from '../../hooks/useStoryChanges'
 import { useT } from '../../i18n'
 
 const EMPTY: LocationInput = { name: '', description: '', rules: '', notes: '' }
 
 /** The book's places and their rules: what always holds there. The writer, editor and checker get the ones a chapter names. */
 export default function Locations() {
-  const { book } = useBookContext()
+  const { book, canEdit } = useBookContext()
   const tr = useT()
   const bookId = book?.id
+  const [storyChanges, setStoryChanges] = useStoryChanges(bookId)
 
   const [locations, setLocations] = useState<LocationCard[]>([])
   const [loading, setLoading] = useState(true)
@@ -94,6 +97,8 @@ export default function Locations() {
                   {l.description && <p className="blc-premise">{l.description}</p>}
                   {l.rules && <p className="blc-premise" style={{ whiteSpace: 'pre-wrap' }}><strong>{tr('locations.rules')}:</strong> {l.rules}</p>}
                   {l.notes && <p className="blc-premise" style={{ whiteSpace: 'pre-wrap', opacity: 0.8 }}>{l.notes}</p>}
+                  <StoryChangesPanel bookId={bookId} chapters={book.chapters ?? []} changes={storyChanges} setChanges={setStoryChanges}
+                    locationCardId={l.id} editable={canEdit} />
                 </>
               )}
             </div>

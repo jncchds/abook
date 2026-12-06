@@ -133,7 +133,7 @@ public class ContinuityCheckerAgent : AgentBase
             : doneChapters;
 
         // Structured context from planning artifacts (also returns the bible to avoid a second fetch)
-        var (structuredContext, bible) = await BuildStructuredContextAsync(bookId);
+        var (structuredContext, bible) = await BuildStructuredContextAsync(bookId, currentChapter);
 
         // RAG passages
         var ragContext = string.Empty;
@@ -358,19 +358,26 @@ public class ContinuityCheckerAgent : AgentBase
             .OrderBy(c => c.Number)
             .ToList();
 
-        return Prompts.Current.EstablishedFacts(bible, cards, threads, priorChapters, await ChapterLocationsAsync(bookId, chapter));
+        var locations = await ChapterLocationsAsync(bookId, chapter);
+        return Prompts.Current.EstablishedFacts(bible, cards, threads, priorChapters, locations) +
+               await ChangesAtAsync(bookId, chapter, cards.Select(c => c.Name).Concat(locations.Select(l => l.Name)));
     }
 
     /// <summary>
     /// Builds the full structured context block for the complete CheckAsync (Story Bible + all characters + all threads).
     /// Returns both the formatted context string and the fetched StoryBible to avoid a second DB round-trip.
     /// </summary>
-    private async Task<(string context, StoryBible? bible)> BuildStructuredContextAsync(int bookId)
+    private async Task<(string context, StoryBible? bible)> BuildStructuredContextAsync(int bookId, Chapter? chapter)
     {
         var bible = await Repo.GetStoryBibleAsync(bookId);
         var cards = (await Repo.GetCharacterCardsAsync(bookId)).ToList();
         var threads = (await Repo.GetPlotThreadsAsync(bookId)).ToList();
         // Every location: its rules are canon wherever a scene takes place there.
-        return (Prompts.Current.CheckerStructuredContext(bible, cards, threads, await Repo.GetLocationsAsync(bookId)), bible);
+        // How characters and places have changed: at the chapter checked, or every change for the whole book —
+        // a chapter showing the state before a change is no contradiction.
+        var changes = chapter is not null
+            ? await ChangesAtAsync(bookId, chapter)
+            : Prompts.Current.DigestChanges(await ChangeLinesAsync(bookId));
+        return (Prompts.Current.CheckerStructuredContext(bible, cards, threads, await Repo.GetLocationsAsync(bookId)) + changes, bible);
     }
 }

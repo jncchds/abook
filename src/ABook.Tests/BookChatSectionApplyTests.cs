@@ -146,6 +146,7 @@ public class BookChatSectionApplyTests
                     case nameof(IBookRepository.GetCharacterCardsAsync): return Enumerable.Empty<CharacterCard>();
                     case nameof(IBookRepository.GetPlotThreadsAsync): return Enumerable.Empty<PlotThread>();
                     case nameof(IBookRepository.GetLocationsAsync): return (IReadOnlyList<LocationCard>)[];
+                    case nameof(IBookRepository.GetStoryChangesAsync): return (IReadOnlyList<StoryChange>)[];
                     case nameof(IBookRepository.AddChatMessageAsync):
                     {
                         var message = (BookChatMessage)args![0]!;

@@ -34,6 +34,7 @@
       "character": "Character {name}",
       "thread": "Plot thread {name}",
       "location": "Location {name}",
+      "change": "Change “{text}”",
       "clarification": "Clarification “{text}”",
       "proposal": "Book-chat suggestion “{text}”"
     },

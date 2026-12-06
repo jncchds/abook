@@ -102,6 +102,8 @@
       "archived": "🗄 Archived",
       "wasNumber": "(was {n}) {title}",
       "newCharacter": "👤 New character",
+      "changesHeading": "🔀 <b>Changes over the book</b>",
+      "changeLine": "From chapter {n}: {text}",
       "newThread": "🧵 New plot thread",
       "newChapter": "📚 New chapter",
       "insertedBefore": "Inserted before Chapter {n}: {title} — later chapters are renumbered.",

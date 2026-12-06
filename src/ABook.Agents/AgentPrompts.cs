@@ -1355,6 +1355,12 @@ public class PromptTemplates
               free of contradictions. For a lasting decision (style, tone, rules, things to avoid): when a note already
               covers its subject, propose update_note with that note's complete new text — never a second note that
               contradicts or repeats it; propose add_note only for a new subject; archive_note a note that no longer holds.
+            - Characters and places change over the book. A change (T1, T2 … under "Changes over the book") holds from its
+              chapter on and overrides the card from there; a chapter before it showing the earlier state is not a
+              conflict. When the author develops a character or a place from some chapter on, that is development, not a
+              conflict with earlier chapters: propose add_change from that chapter instead of listing the scenes that show
+              the old state, and archive_change for a change that no longer holds. Flag a conflict only when a chapter at
+              or after a change contradicts it.
             - When the author asks to run a check or a summary again, propose check_outline, check_chapter or
               summarize_chapter for those chapters — do not check them yourself in your message. These change nothing in
               the book; their findings come back as new proposals. To redo a chapter's prose, use write_chapter (from its
@@ -1401,6 +1407,10 @@ public class PromptTemplates
         BookChatActions.UpsertLocation => "\"name\"; \"changes\" among description, rules (what always holds there — the writer never breaks it), notes. " +
                                           "Adds the location, or updates the one with that name. The world's global rules stay in the Story Bible.",
         BookChatActions.ArchiveLocation => "\"name\" — removes the location (kept in the archive).",
+        BookChatActions.AddChange => "\"name\" = a character or a location; \"chapter\" = the chapter where it changes; \"text\" = what is " +
+                                     "true of it from that chapter on (one or two sentences). For lasting development — an injury, a new " +
+                                     "loyalty, a ruined building — instead of rewriting the card, which tells how it starts.",
+        BookChatActions.ArchiveChange => "\"name\" = the change (\"T2\") — removes a change that no longer holds (kept in the archive).",
         BookChatActions.AddChapter => "\"changes\" among title, outline (3-6 sentences: the key events and decisions), povCharacter, " +
                                       "charactersInvolved and plotThreads (comma-separated names), foreshadowingNotes, payoffNotes. " +
                                       "Added after the last chapter, in a section of its own; with \"section\" = N it is added at the end of " +
@@ -1503,7 +1513,8 @@ public class PromptTemplates
     public string BookChatDigest(
         Book book, bool bibleLocked, StoryBible? bible, IReadOnlyList<CharacterCard> characters, IReadOnlyList<PlotThread> threads,
         IReadOnlyList<Chapter> chapters, IReadOnlyCollection<string> focusNames, int budget = BookChatDigestBudget,
-        IReadOnlyList<Section>? sections = null, IReadOnlyList<LocationCard>? locations = null)
+        IReadOnlyList<Section>? sections = null, IReadOnlyList<LocationCard>? locations = null,
+        IReadOnlyList<StoryChangeLine>? changes = null)
     {
         var head = new StringBuilder();
         head.AppendLine(DigestHeading);
@@ -1548,6 +1559,7 @@ public class PromptTemplates
                 head.AppendLine();
             }
         }
+        head.Append(DigestChanges(changes ?? []));
 
         var bySection = sections?.Where(s => !s.IsArchived).ToDictionary(s => s.Id);
         if (bySection is { Count: > 0 })
@@ -1784,6 +1796,35 @@ public class PromptTemplates
         return sb.ToString();
     }
 
+    public virtual string ChangesHeading =>
+        "## How characters and places have changed by this chapter (canon — where a change differs from a card, the change " +
+        "holds; an earlier chapter showing the state before a change is not a contradiction)";
+    public virtual string ChangeSinceChapter(int n) => $"since chapter {n}";
+    public virtual string ChangeInThisChapter => "happens in this chapter";
+    public virtual string DigestChangesHeading =>
+        "## Changes over the book (T1, T2 … — each holds from its chapter on; earlier chapters showing the state before it are not conflicts)";
+    public virtual string ChangeFromChapter(int n) => $"from chapter {n}";
+
+    /// <summary>The changes in effect at a chapter, for the writer, the editor and the checker; empty when there are none.</summary>
+    public string ChangesBlock(IReadOnlyList<StoryChangeLine> lines, int chapterNumber)
+    {
+        if (lines.Count == 0) return "";
+        var sb = new StringBuilder($"\n{ChangesHeading}\n");
+        foreach (var l in lines)
+            sb.AppendLine($"- {l.Subject} — {(l.FromChapterNumber == chapterNumber ? ChangeInThisChapter : ChangeSinceChapter(l.FromChapterNumber))}: {l.Description}");
+        return sb.ToString();
+    }
+
+    /// <summary>Every change, numbered for the book chat (archive_change refers to them as T1, T2 …).</summary>
+    public string DigestChanges(IReadOnlyList<StoryChangeLine> lines)
+    {
+        if (lines.Count == 0) return "";
+        var sb = new StringBuilder($"\n{DigestChangesHeading}\n");
+        foreach (var l in lines)
+            sb.AppendLine($"T{l.Number}. {l.Subject} — {ChangeFromChapter(l.FromChapterNumber)}: {l.Description}");
+        return sb.ToString();
+    }
+
     public BookChatPart BookChatLocationPart(LocationCard l) =>
         new($"{LocationLabel}: {l.Name}", FieldLines(BookContentRender.Fields(l).Where(kv => kv.Key != "name")));
 
@@ -1866,19 +1907,27 @@ public class PromptTemplates
              "name", "role" (Protagonist, Antagonist, Supporting or Minor) and "description" (one sentence).
           "threadChanges": known plot threads whose state the chapter changes — each with "name" (exactly as
              listed), "status" (Active, Resolved or Dormant) and "note" (one sentence on what changed).
+          "stateChanges": lasting changes this chapter makes to a known character or location — an injury, a loss, a new
+             allegiance or belief, a place destroyed or taken — each with "name" (exactly as listed) and "change" (one
+             sentence: what is true of it from now on). Not passing moods, and nothing already true before the chapter.
         Use empty arrays when there is nothing to report. Output only the JSON object.
         """;
 
     public virtual string KnownCharactersLabel => "Known characters";
     public virtual string KnownThreadsLabel => "Known plot threads";
 
-    public string ChapterSummaryUser(Chapter chapter, IEnumerable<string> characterNames, IEnumerable<string> threadNames)
+    public virtual string KnownLocationsLabel => "Known locations";
+
+    public string ChapterSummaryUser(Chapter chapter, IEnumerable<string> characterNames, IEnumerable<string> threadNames,
+        IEnumerable<string>? locationNames = null)
     {
         var cast = string.Join(", ", characterNames);
         var threads = string.Join(", ", threadNames);
+        var places = string.Join(", ", locationNames ?? []);
         return $"""
             {KnownCharactersLabel}: {(cast.Length > 0 ? cast : NoneYet)}
             {KnownThreadsLabel}: {(threads.Length > 0 ? threads : NoneYet)}
+            {KnownLocationsLabel}: {(places.Length > 0 ? places : NoneYet)}
 
             {Chapter(chapter.Number)}: {chapter.Title}
             {chapter.Content}

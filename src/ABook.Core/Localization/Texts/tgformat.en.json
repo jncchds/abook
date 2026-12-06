@@ -120,6 +120,8 @@
       "archive_plot_thread": "Plot thread",
       "upsert_location": "Location",
       "archive_location": "Location",
+      "add_change": "Change",
+      "archive_change": "Change",
       "add_section": "New section",
       "update_section_plan": "Section plan",
       "move_section": "Move section",

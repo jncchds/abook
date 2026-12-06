@@ -102,6 +102,8 @@
       "archived": "🗄 Архив",
       "wasNumber": "(была {n}) {title}",
       "newCharacter": "👤 Новый персонаж",
+      "changesHeading": "🔀 <b>Изменения по ходу книги</b>",
+      "changeLine": "С главы {n}: {text}",
       "newThread": "🧵 Новая сюжетная линия",
       "newChapter": "📚 Новая глава",
       "insertedBefore": "Вставляется перед главой {n}: {title} — следующие главы будут перенумерованы.",

@@ -692,7 +692,7 @@ const uk: Messages = {
     },
     proposalType: {
       update_premise: 'Задум', update_story_bible: 'Біблія історії', upsert_character: 'Персонаж', archive_character: 'Персонаж',
-      upsert_plot_thread: 'Сюжетна лінія', archive_plot_thread: 'Сюжетна лінія', upsert_location: 'Місце', archive_location: 'Місце', add_section: 'Нова частина',
+      upsert_plot_thread: 'Сюжетна лінія', archive_plot_thread: 'Сюжетна лінія', upsert_location: 'Місце', archive_location: 'Місце', add_change: 'Зміна', archive_change: 'Зміна', add_section: 'Нова частина',
       update_section_plan: 'План частини', move_section: 'Перемістити частину', archive_section: 'Прибрати частину',
       add_chapter: 'Новий розділ', update_chapter_outline: 'План', archive_chapter: 'Прибрати розділ', move_chapter: 'Перемістити розділ',
       write_chapter: 'Написати', write_section: 'Написати частину', revise_chapter: 'Переглянути', patch_chapter: 'Виправити уривок',
@@ -776,6 +776,16 @@ const uk: Messages = {
     notes: 'Нотатки',
     empty: 'Місць поки немає. Додайте місце та його правила або попросіть чат книги.',
     archiveHint: 'Архівувати місце (його можна відновити)',
+  },
+  changes: {
+    title: 'Зміни впродовж книги',
+    hint: 'Що правдиве починаючи з якогось розділу — поранення, нова вірність, зруйнована будівля. Картка описує початок; раніші розділи зі старим станом — не суперечність.',
+    fromChapter: 'З розд. {n}:',
+    archive: 'Архівувати цю зміну',
+    add: 'Зміна з розділу',
+    chapter: 'З розділу',
+    description: 'Що правдиве відтепер',
+    placeholder: 'Вона втратила ліву руку; вона більше не довіряє гільдії.',
   },
   repeated: {
     title: 'Повторювані звороти',

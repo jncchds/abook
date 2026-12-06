@@ -53,18 +53,21 @@ public sealed record BookChatState(
     IReadOnlyList<BookChatChapter> Chapters,
     IReadOnlyList<BookChatNote>? Notes = null,
     IReadOnlyList<BookChatSection>? Sections = null,
-    IReadOnlyList<string>? Locations = null)
+    IReadOnlyList<string>? Locations = null,
+    IReadOnlyList<StoryChangeLine>? Changes = null)
 {
     /// <summary>The state of a book as the chat sees it: active chapters with their sections, notes, cast and threads.</summary>
     public static BookChatState Of(Book book, bool bibleLocked, IEnumerable<CharacterCard> characters, IEnumerable<PlotThread> threads,
-        IEnumerable<Chapter> chapters, IEnumerable<Section> sections, IEnumerable<LocationCard>? locations = null) => new(
+        IEnumerable<Chapter> chapters, IEnumerable<Section> sections, IEnumerable<LocationCard>? locations = null,
+        IReadOnlyList<StoryChangeLine>? changes = null) => new(
         bibleLocked,
         characters.Select(c => c.Name).ToList(),
         threads.Select(t => t.Name).ToList(),
         chapters.Select(c => new BookChatChapter(c.Id, c.Number, c.Title, c.Content, c.Outline, c.SectionId)).ToList(),
         BookChatNote.Of(book.Clarifications),
         sections.Where(s => !s.IsArchived).Select(s => new BookChatSection(s.Id, s.Number, s.Title, s.PlannedChapters)).ToList(),
-        (locations ?? []).Select(l => l.Name).ToList());
+        (locations ?? []).Select(l => l.Name).ToList(),
+        changes ?? []);
 }
 
 /// <summary>An active section as the chat numbers it (Section N).</summary>
@@ -94,6 +97,8 @@ public static partial class BookChatActions
     public const string ArchivePlotThread = "archive_plot_thread";
     public const string UpsertLocation = "upsert_location";
     public const string ArchiveLocation = "archive_location";
+    public const string AddChange = "add_change";
+    public const string ArchiveChange = "archive_change";
     public const string AddChapter = "add_chapter";
     public const string UpdateChapterOutline = "update_chapter_outline";
     public const string ArchiveChapter = "archive_chapter";
@@ -121,7 +126,7 @@ public static partial class BookChatActions
     public static readonly string[] All =
     [
         UpdatePremise, UpdateStoryBible, UpsertCharacter, ArchiveCharacter, UpsertPlotThread, ArchivePlotThread, UpsertLocation, ArchiveLocation,
-        AddSection, UpdateSectionPlan, MoveSection, ArchiveSection, AddChapter, UpdateChapterOutline, ArchiveChapter,
+        AddChange, ArchiveChange, AddSection, UpdateSectionPlan, MoveSection, ArchiveSection, AddChapter, UpdateChapterOutline, ArchiveChapter,
         MoveChapter, WriteChapter, WriteSection, ReviseChapter, PatchChapter, AddNote, UpdateNote, ArchiveNote,
         SetPartRequests, CheckOutline, CheckChapter, SummarizeChapter, BreakDownSection,
     ];
@@ -476,6 +481,36 @@ public static partial class BookChatActions
                     if (a.Name is null) return Texts.T("actions.noName");
                     if (!locations.TryGetValue(a.Name, out var name)) return Texts.T("actions.noLocation", new { name = a.Name });
                     actions.Add(Make(Payload(a.Type, name: name), Texts.T("actions.archiveLocation", new { name }), BookContentService.LocationTarget(name)));
+                    return null;
+                }
+
+                // A lasting change to a character or a location, from an existing chapter on.
+                case AddChange:
+                {
+                    if (a.Name is null) return Texts.T("actions.noName");
+                    string name;
+                    bool isLocation;
+                    if (characters.TryGetValue(a.Name, out var character)) (name, isLocation) = (character, false);
+                    else if (locations.TryGetValue(a.Name, out var place)) (name, isLocation) = (place, true);
+                    else return Texts.T("actions.noChangeSubject", new { name = a.Name });
+                    var from = a.Chapter is int n ? chapters.FirstOrDefault(c => c.Number == n) : null;
+                    if (from is null) return Texts.T("actions.noChangeChapter");
+                    if ((a.Text ?? a.Instructions)?.Trim() is not { Length: > 0 } text) return Texts.T("actions.noChangeText");
+                    actions.Add(Make(Payload(a.Type, chapterId: from.Id, number: from.Number, name: name, text: text,
+                            changes: new() { [ChangeKindField] = isLocation ? ChangeKindLocation : ChangeKindCharacter }),
+                        Texts.T("actions.addChange", new { name, n = from.Number }), BookContentService.ChangeTarget));
+                    return null;
+                }
+
+                case ArchiveChange:
+                {
+                    var reference = a.Name ?? a.Text;
+                    var number = reference is null ? null : BookContentRender.Number(reference.Trim().TrimStart('T', 't', '[').TrimEnd(']'));
+                    if (number is null) return Texts.T("actions.noChangeNumber");
+                    var change = (state.Changes ?? []).FirstOrDefault(c => c.Number == number);
+                    if (change is null) return Texts.T("actions.noChange", new { n = number });
+                    actions.Add(Make(Payload(a.Type, name: $"T{number}"), Texts.T("actions.archiveChange", new { n = number, name = change.Subject }),
+                        BookContentService.ChangeIdTarget(change.Id)));
                     return null;
                 }
 
@@ -877,6 +912,11 @@ public static partial class BookChatActions
         changes.TryGetValue(BookContentRender.PlannedChaptersField, out var n)
             ? Texts.T("actions.breakDownInto", new { n = section, count = n })
             : Texts.T("actions.breakDown", new { n = section });
+
+    /// <summary>add_change: which kind of subject "name" is, in the payload's changes.</summary>
+    public const string ChangeKindField = "kind";
+    public const string ChangeKindCharacter = "character";
+    public const string ChangeKindLocation = "location";
 
     /// <summary>"on"/"off" and the usual synonyms; null when it is neither.</summary>
     public static bool? OnOff(string? text) => text?.Trim().ToLowerInvariant() switch

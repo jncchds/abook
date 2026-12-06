@@ -1494,6 +1494,24 @@ public class BookRepository : IBookRepository
         await _db.SaveChangesAsync();
     }
 
+    public async Task<IReadOnlyList<StoryChange>> GetStoryChangesAsync(int bookId, bool includeArchived = false) =>
+        await _db.StoryChanges.Where(c => c.BookId == bookId && (includeArchived || !c.IsArchived)).OrderBy(c => c.Id).ToListAsync();
+
+    public async Task<StoryChange> AddStoryChangeAsync(StoryChange change)
+    {
+        change.CreatedAt = change.UpdatedAt = DateTime.UtcNow;
+        _db.StoryChanges.Add(change);
+        await _db.SaveChangesAsync();
+        return change;
+    }
+
+    public async Task UpdateStoryChangeAsync(StoryChange change)
+    {
+        change.UpdatedAt = DateTime.UtcNow;
+        _db.StoryChanges.Update(change);
+        await _db.SaveChangesAsync();
+    }
+
     public async Task<IEnumerable<PlotThread>> GetAllPlotThreadsAsync(int bookId) =>
         await _db.PlotThreads.Where(p => p.BookId == bookId).OrderBy(p => p.IntroducedChapterNumber).ThenBy(p => p.Name).ToListAsync();
 

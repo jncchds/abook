@@ -102,6 +102,8 @@
       "archived": "🗄 Archiwum",
       "wasNumber": "(był {n}) {title}",
       "newCharacter": "👤 Nowa postać",
+      "changesHeading": "🔀 <b>Zmiany w toku książki</b>",
+      "changeLine": "Od rozdziału {n}: {text}",
       "newThread": "🧵 Nowy wątek fabularny",
       "newChapter": "📚 Nowy rozdział",
       "insertedBefore": "Wstawiany przed rozdziałem {n}: {title} — dalsze rozdziały zostaną przenumerowane.",

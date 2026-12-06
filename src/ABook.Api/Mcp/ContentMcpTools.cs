@@ -404,6 +404,55 @@ public class ContentMcpTools : McpToolBase
         return JsonSerializer.Serialize(new { archived = true, locationId }, JsonOptions);
     }
 
+    // ── Changes (characters and locations over the book) ────────────────────
+
+    [McpServerTool(Name = "list_changes", ReadOnly = true)]
+    [Description("List how characters and locations change over the book: each change holds from its chapter on and overrides the card from there. Numbered T1, T2 … in book order.")]
+    public async Task<string> ListChanges(
+        [Description("The book ID.")] int bookId)
+    {
+        await GetOwnedBookAsync(bookId, _repo);
+        var lines = StoryChanges.Lines(await _repo.GetStoryChangesAsync(bookId), await _repo.GetChaptersAsync(bookId),
+            await _repo.GetCharacterCardsAsync(bookId), await _repo.GetLocationsAsync(bookId));
+        return JsonSerializer.Serialize(lines.Select(l => new
+        {
+            l.Id, Number = $"T{l.Number}", l.Subject, Kind = l.IsLocation ? "location" : "character", FromChapter = l.FromChapterNumber, l.Description,
+        }), JsonOptions);
+    }
+
+    [McpServerTool(Name = "add_change")]
+    [Description("Record a lasting change to a character or a location from a chapter on (an injury, a new loyalty, a ruined building) — instead of rewriting the card, which tells how it starts.")]
+    public async Task<string> AddChange(
+        [Description("The book ID.")] int bookId,
+        [Description("The character's or location's name.")] string name,
+        [Description("The chapter number where the change happens.")] int chapterNumber,
+        [Description("What is true of it from that chapter on.")] string description)
+    {
+        await GetOwnedBookAsync(bookId, _repo);
+        var chapter = (await _repo.GetChaptersAsync(bookId)).FirstOrDefault(c => c.Number == chapterNumber)
+            ?? throw new McpException($"Chapter {chapterNumber} not found in book {bookId}.");
+        var isCharacter = (await _repo.GetCharacterCardsAsync(bookId)).Any(c => c.Name.Equals(name.Trim(), StringComparison.OrdinalIgnoreCase));
+        var isLocation = !isCharacter && (await _repo.GetLocationsAsync(bookId)).Any(l => l.Name.Equals(name.Trim(), StringComparison.OrdinalIgnoreCase));
+        if (!isCharacter && !isLocation) throw new McpException($"There is no character or location called '{name}'.");
+        try
+        {
+            var change = await _content.AddStoryChangeAsync(bookId, isLocation, name.Trim(), chapter.Id, description);
+            return JsonSerializer.Serialize(new { id = change.StoryChangeId, change.Note }, JsonOptions);
+        }
+        catch (InvalidOperationException ex) { throw new McpException(ex.Message); }
+    }
+
+    [McpServerTool(Name = "archive_change")]
+    [Description("Archive a change that no longer holds (by its id from list_changes).")]
+    public async Task<string> ArchiveChange(
+        [Description("The book ID.")] int bookId,
+        [Description("The change's id.")] int changeId)
+    {
+        await GetOwnedBookAsync(bookId, _repo);
+        try { return JsonSerializer.Serialize(new { (await _content.ArchiveStoryChangeAsync(bookId, changeId)).Note }, JsonOptions); }
+        catch (InvalidOperationException ex) { throw new McpException(ex.Message); }
+    }
+
     // ── Chapters ──────────────────────────────────────────────────────────────
 
     [McpServerTool(Name = "list_chapters", ReadOnly = true)]

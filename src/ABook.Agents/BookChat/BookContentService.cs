@@ -6,7 +6,8 @@ using Microsoft.Extensions.Logging;
 namespace ABook.Agents;
 
 /// <summary>What one change did: a note for the author, and the target rendered before and after it.</summary>
-public sealed record ContentChange(string Note, string Before, string After, int? ChapterId = null, int? ClarificationId = null, int? SectionId = null);
+public sealed record ContentChange(string Note, string Before, string After, int? ChapterId = null, int? ClarificationId = null, int? SectionId = null,
+    int? StoryChangeId = null);
 
 /// <summary>Thrown when an Interactive book's locked premise or Story Bible would be changed.</summary>
 public class StoryBibleLockedException() : InvalidOperationException(Texts.T("content.locked"));
@@ -44,6 +45,9 @@ public class BookContentService : AgentBase
     public static string ChapterTarget(int chapterId) => $"chapter:{chapterId}";
     public static string ProseTarget(int chapterId) => $"prose:{chapterId}";
     public static string NoteIdTarget(int clarificationId) => $"{NoteTarget}:{clarificationId}";
+    /// <summary>A character's or location's change (<see cref="StoryChange"/>); "change" alone until add_change is applied.</summary>
+    public const string ChangeTarget = "change";
+    public static string ChangeIdTarget(int changeId) => $"{ChangeTarget}:{changeId}";
     /// <summary>A section's plan and planned chapter count (<see cref="BookContentRender.RenderPlan"/>).</summary>
     public static string SectionTarget(int sectionId) => $"section:{sectionId}";
 
@@ -58,6 +62,8 @@ public class BookContentService : AgentBase
                 return (await Repo.GetByIdAsync(bookId))?.Premise ?? "";
             case BibleTarget:
                 return BookContentRender.Render(await Repo.GetStoryBibleAsync(bookId));
+            case ChangeTarget when int.TryParse(key, out var id):
+                return (await Repo.GetStoryChangesAsync(bookId)).FirstOrDefault(c => c.Id == id)?.Description ?? "";
             case NoteTarget when int.TryParse(key, out var id):
                 return await Repo.GetClarificationAsync(bookId, id) is { IsArchived: false } note ? note.Answer : "";
             case "setting" when target == PartRequestsTarget:
@@ -816,6 +822,47 @@ public class BookContentService : AgentBase
         return new ContentChange(versionId is null ? Texts.T("content.proseCleared", new { n = after.Number }) : Texts.T("content.proseRestored", new { n = after.Number }),
             before, after.Content, chapterId);
     }
+
+    // ── Changes (a character's or a location's state from a chapter on) ─────────
+
+    /// <summary>Adds a change of the character or location <paramref name="name"/> from chapter <paramref name="fromChapterId"/> on.</summary>
+    public async Task<ContentChange> AddStoryChangeAsync(int bookId, bool isLocation, string name, int fromChapterId, string text)
+    {
+        if (string.IsNullOrWhiteSpace(text)) throw new InvalidOperationException(Texts.T("content.changeNeedsText"));
+        var chapter = await Repo.GetChapterAsync(bookId, fromChapterId);
+        if (chapter is null || chapter.IsArchived) throw new InvalidOperationException(Texts.T("content.changeNoChapter"));
+        var change = new StoryChange { BookId = bookId, FromChapterId = fromChapterId, Description = text.Trim() };
+        if (isLocation)
+            change.LocationCardId = (await FindLocationAsync(bookId, name)
+                ?? throw new InvalidOperationException(Texts.T("content.noLocation", new { name }))).Id;
+        else
+            change.CharacterCardId = (await FindCharacterAsync(bookId, name)
+                ?? throw new InvalidOperationException(Texts.T("content.noCharacter", new { name }))).Id;
+        change = await Repo.AddStoryChangeAsync(change);
+        return new ContentChange(Texts.T("content.changeAdded", new { name, n = chapter.Number }), "", change.Description, StoryChangeId: change.Id);
+    }
+
+    public Task<ContentChange> ArchiveStoryChangeAsync(int bookId, int changeId) => SetChangeArchivedAsync(bookId, changeId, true);
+
+    /// <summary>Brings an archived change back (the undo of archive_change).</summary>
+    public Task<ContentChange> RestoreStoryChangeAsync(int bookId, int changeId) => SetChangeArchivedAsync(bookId, changeId, false);
+
+    private async Task<ContentChange> SetChangeArchivedAsync(int bookId, int changeId, bool archived)
+    {
+        var change = (await Repo.GetStoryChangesAsync(bookId, includeArchived: true)).FirstOrDefault(c => c.Id == changeId);
+        if (change is null || change.IsArchived == archived) throw new InvalidOperationException(Texts.T("content.changeGone"));
+        change.IsArchived = archived;
+        await Repo.UpdateStoryChangeAsync(change);
+        var name = await ChangeSubjectAsync(bookId, change);
+        return archived
+            ? new ContentChange(Texts.T("content.changeArchived", new { name }), change.Description, "", StoryChangeId: change.Id)
+            : new ContentChange(Texts.T("content.changeRestored", new { name }), "", change.Description, StoryChangeId: change.Id);
+    }
+
+    private async Task<string> ChangeSubjectAsync(int bookId, StoryChange change) =>
+        change.CharacterCardId is int c
+            ? (await Repo.GetAllCharacterCardsAsync(bookId)).FirstOrDefault(x => x.Id == c)?.Name ?? "?"
+            : (await Repo.GetLocationsAsync(bookId, includeArchived: true)).FirstOrDefault(x => x.Id == change.LocationCardId)?.Name ?? "?";
 
     // ── Notes ───────────────────────────────────────────────────────────────────
 

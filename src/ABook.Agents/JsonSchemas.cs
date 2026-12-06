@@ -222,9 +222,21 @@ internal static class JsonSchemas
                 "required": ["name", "status", "note"],
                 "additionalProperties": false
               }
+            },
+            "stateChanges": {
+              "type": "array",
+              "items": {
+                "type": "object",
+                "properties": {
+                  "name": { "type": "string" },
+                  "change": { "type": "string" }
+                },
+                "required": ["name", "change"],
+                "additionalProperties": false
+              }
             }
           },
-          "required": ["summary", "facts", "newCharacters", "threadChanges"],
+          "required": ["summary", "facts", "newCharacters", "threadChanges", "stateChanges"],
           "additionalProperties": false
         }
         """;

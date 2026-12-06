@@ -688,6 +688,12 @@ public class GermanPrompts : PromptTemplates
               frei von Widersprüchen. Für eine dauerhafte Entscheidung (Stil, Ton, Regeln, was zu vermeiden ist): Wenn eine Notiz das Thema bereits
               abdeckt, schlage update_note mit dem vollständigen neuen Text dieser Notiz vor — nie eine zweite Notiz, die ihr
               widerspricht oder sie wiederholt; schlage add_note nur für ein neues Thema vor; archive_note für eine Notiz, die nicht mehr gilt.
+            - Figuren und Orte verändern sich im Lauf des Buches. Eine Veränderung (T1, T2 … unter „Veränderungen im Lauf des
+              Buches") gilt ab ihrem Kapitel und geht von dort an der Karte vor; ein Kapitel davor, das den früheren Zustand
+              zeigt, ist kein Konflikt. Entwickelt der Autor eine Figur oder einen Ort ab einem Kapitel weiter, ist das
+              Entwicklung, kein Konflikt mit früheren Kapiteln: schlage add_change ab diesem Kapitel vor, statt die Szenen
+              aufzuzählen, die den alten Zustand zeigen, und archive_change für eine Veränderung, die nicht mehr gilt. Melde
+              einen Konflikt nur, wenn ein Kapitel ab einer Veränderung ihr widerspricht.
             - Bittet der Autor darum, eine Prüfung oder Zusammenfassung erneut auszuführen, schlage check_outline, check_chapter oder
               summarize_chapter für diese Kapitel vor — prüfe sie nicht selbst in deiner Nachricht. Diese ändern nichts am
               Buch; ihre Ergebnisse kommen als neue Vorschläge zurück. Um die Prosa eines Kapitels neu zu machen, verwende write_chapter (aus seinem
@@ -732,6 +738,10 @@ public class GermanPrompts : PromptTemplates
         BookChatActions.ArchivePlotThread => "\"name\" — entfernt den Handlungsstrang (bleibt im Archiv).",
         BookChatActions.UpsertLocation => "\"name\"; \"changes\" unter description, rules (was dort immer gilt — der Autor-Agent bricht es nie), notes. Fügt den Ort hinzu oder aktualisiert den mit diesem Namen. Die globalen Regeln der Welt bleiben in der Story Bible.",
         BookChatActions.ArchiveLocation => "\"name\" — entfernt den Ort (bleibt im Archiv).",
+        BookChatActions.AddChange => "\"name\" = eine Figur oder ein Ort; \"chapter\" = das Kapitel, in dem sie sich ändern; \"text\" = was " +
+                                     "ab diesem Kapitel für sie gilt (ein oder zwei Sätze). Für dauerhafte Entwicklung — eine Verletzung, eine neue " +
+                                     "Loyalität, ein zerstörtes Gebäude — statt die Karte umzuschreiben, die den Anfangszustand beschreibt.",
+        BookChatActions.ArchiveChange => "\"name\" = die Veränderung (\"T2\") — entfernt eine Veränderung, die nicht mehr gilt (bleibt im Archiv).",
         BookChatActions.AddChapter => "\"changes\" unter title, outline (3-6 Sätze: die wichtigsten Ereignisse und Entscheidungen), povCharacter, " +
                                       "charactersInvolved und plotThreads (kommagetrennte Namen), foreshadowingNotes, payoffNotes. " +
                                       "Wird nach dem letzten Kapitel in einem eigenen Teil angefügt; mit \"section\" = N am Ende von " +
@@ -937,6 +947,15 @@ public class GermanPrompts : PromptTemplates
     public override string LocationRulesLabel => "Regeln";
     public override string LocationLabel => "Ort";
     public override string DigestLocationsHeading => "## Orte";
+    public override string ChangesHeading =>
+        "## Wie sich Figuren und Orte bis zu diesem Kapitel verändert haben (Kanon — wo eine Änderung von einer Karte abweicht, " +
+        "gilt die Änderung; ein früheres Kapitel, das den Zustand vor einer Änderung zeigt, ist kein Widerspruch)";
+    public override string ChangeSinceChapter(int n) => $"seit Kapitel {n}";
+    public override string ChangeInThisChapter => "geschieht in diesem Kapitel";
+    public override string DigestChangesHeading =>
+        "## Veränderungen im Lauf des Buches (T1, T2 … — jede gilt ab ihrem Kapitel; frühere Kapitel, die den Zustand davor zeigen, sind keine Konflikte)";
+    public override string ChangeFromChapter(int n) => $"ab Kapitel {n}";
+    public override string KnownLocationsLabel => "Bekannte Orte";
     public override string RepeatedPhrasesPartHeading => "Formulierungen, die die geschriebenen Kapitel wiederholen (gezählt)";
     public override string BookChatNoRepeatedPhrases => "(keine Formulierung wiederholt sich über Kapitel hinweg oft genug, um sie aufzuführen)";
     public override string BookChatPartUnknownKind => "unbekannte Art von Teil";
@@ -975,6 +994,10 @@ public class GermanPrompts : PromptTemplates
              "name", "role" (Protagonist, Antagonist, Supporting oder Minor) und "description" (ein Satz).
           "threadChanges": bekannte Handlungsstränge, deren Stand das Kapitel ändert — jeder mit "name" (genau wie
              aufgeführt), "status" (Active, Resolved oder Dormant) und "note" (ein Satz dazu, was sich geändert hat).
+          "stateChanges": dauerhafte Veränderungen, die das Kapitel an einer bekannten Figur oder einem bekannten Ort bewirkt —
+             eine Verletzung, ein Verlust, eine neue Loyalität oder Überzeugung, ein zerstörter oder eingenommener Ort — jede mit
+             "name" (genau wie aufgeführt) und "change" (ein Satz: was ab jetzt für sie gilt). Keine flüchtigen Stimmungen und
+             nichts, was schon vor dem Kapitel galt.
         Verwende leere Arrays, wenn es nichts zu melden gibt. Gib nur das JSON-Objekt aus.
         """;
 

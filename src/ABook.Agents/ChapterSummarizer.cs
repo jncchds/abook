@@ -11,9 +11,16 @@ public sealed record SummaryCharacter(string Name, CharacterRole Role, string De
 /// <summary>A known plot thread whose state a chapter changed.</summary>
 public sealed record SummaryThreadChange(string Name, PlotThreadStatus Status, string Note);
 
+/// <summary>A lasting change a chapter made to a known character or location (a <see cref="StoryChange"/> to propose).</summary>
+public sealed record SummaryStateChange(string Name, string Change);
+
 /// <summary>What the summarizer recorded about one chapter.</summary>
 public sealed record ChapterSummaryResult(
-    string Summary, IReadOnlyList<SummaryCharacter> NewCharacters, IReadOnlyList<SummaryThreadChange> ThreadChanges);
+    string Summary, IReadOnlyList<SummaryCharacter> NewCharacters, IReadOnlyList<SummaryThreadChange> ThreadChanges,
+    IReadOnlyList<SummaryStateChange>? StateChanges = null)
+{
+    public IReadOnlyList<SummaryStateChange> StateChanges { get; init; } = StateChanges ?? [];
+}
 
 /// <summary>
 /// Records what a written chapter actually tells — a short account plus the facts it establishes — on
@@ -42,18 +49,19 @@ public class ChapterSummarizer : AgentBase
         var versionId = (await Repo.GetActiveChapterVersionIdsAsync(bookId)).GetValueOrDefault(chapterId);
         var characters = (await Repo.GetCharacterCardsAsync(bookId)).Select(c => c.Name).ToList();
         var threads = (await Repo.GetPlotThreadsAsync(bookId)).Select(t => t.Name).ToList();
+        var locations = (await Repo.GetLocationsAsync(bookId)).Select(l => l.Name).ToList();
 
         await StateService.ReportStepAsync(Notifier, bookId, AgentRole.ChapterSummarizer, chapterId, ct);
         var (client, config) = await GetChatClientAsync(bookId);
         var messages = new List<LlmChatMessage>
         {
             new(LlmChatRole.System, Prompts.Current.ChapterSummarySystem(book)),
-            new(LlmChatRole.User, Prompts.Current.ChapterSummaryUser(chapter, characters, threads)),
+            new(LlmChatRole.User, Prompts.Current.ChapterSummaryUser(chapter, characters, threads, locations)),
         };
         var raw = await StreamResponseAsync(client, config, messages, bookId, chapterId, AgentRole.ChapterSummarizer, ct,
             suspiciousThreshold: 0, jsonSchema: JsonSchemas.ChapterSummary, forwardToUi: false);
 
-        var result = Parse(raw, characters, threads);
+        var result = Parse(raw, characters, threads, locations);
         // Re-read: the chapter row may have been saved by someone else while the model was writing.
         var fresh = await Repo.GetChapterAsync(bookId, chapterId) ?? chapter;
         fresh.Summary = result.Summary;
@@ -97,7 +105,8 @@ public class ChapterSummarizer : AgentBase
     /// Reads the summarizer's JSON. Characters already known and threads that are not are dropped — the model
     /// is only asked about the others, but small models do not always listen.
     /// </summary>
-    internal static ChapterSummaryResult Parse(string raw, IReadOnlyCollection<string> knownCharacters, IReadOnlyCollection<string> knownThreads)
+    internal static ChapterSummaryResult Parse(string raw, IReadOnlyCollection<string> knownCharacters, IReadOnlyCollection<string> knownThreads,
+        IReadOnlyCollection<string>? knownLocations = null)
     {
         using var doc = PlanningParse.OpenObject(raw, "Chapter summary");
         var root = doc.RootElement;
@@ -125,7 +134,16 @@ public class ChapterSummarizer : AgentBase
             .DistinctBy(t => t.Name, StringComparer.OrdinalIgnoreCase)
             .ToList();
 
-        return new ChapterSummaryResult(Prompts.Current.ChapterSummaryText(summary, facts), newCharacters, threadChanges);
+        // Lasting changes to known characters and locations, by their exact name.
+        var subjects = knownCharacters.Concat(knownLocations ?? []).DistinctBy(n => n, StringComparer.OrdinalIgnoreCase)
+            .ToDictionary(n => n, n => n, StringComparer.OrdinalIgnoreCase);
+        var stateChanges = Items(root, "stateChanges")
+            .Select(e => (Name: LenientJson.Text(e, "name").Trim(), Change: LenientJson.Text(e, "change").Trim()))
+            .Where(c => c.Change.Length > 0 && subjects.ContainsKey(c.Name))
+            .Select(c => new SummaryStateChange(subjects[c.Name], c.Change))
+            .ToList();
+
+        return new ChapterSummaryResult(Prompts.Current.ChapterSummaryText(summary, facts), newCharacters, threadChanges, stateChanges);
     }
 
     private static IEnumerable<JsonElement> Items(JsonElement root, string key) =>

@@ -688,6 +688,11 @@ public class RussianPrompts : PromptTemplates
               без противоречий. Для долгосрочного решения (стиль, тон, правила, чего избегать): когда заметка уже
               охватывает эту тему, предложи update_note с полным новым текстом этой заметки — никогда вторую заметку, которая
               ей противоречит или её повторяет; add_note предлагай только для новой темы; archive_note — для заметки, которая больше не действует.
+            - Персонажи и места меняются по ходу книги. Изменение (T1, T2 … под «Изменения по ходу книги») действует со своей
+              главы и с этого места важнее карточки; глава до него, показывающая прежнее состояние, — не конфликт. Когда автор
+              развивает персонажа или место начиная с какой-то главы, это развитие, а не конфликт с более ранними главами:
+              предложи add_change с этой главы вместо перечисления сцен, показывающих старое состояние, и archive_change для
+              изменения, которое больше не действует. Отмечай конфликт, только когда глава начиная с изменения ему противоречит.
             - Когда автор просит снова запустить проверку или сводку, предложи check_outline, check_chapter или
               summarize_chapter для этих глав — не проверяй их сам в сообщении. Они ничего не меняют в
               книге; их выводы возвращаются как новые предложения. Чтобы переделать прозу главы, используй write_chapter (по её
@@ -732,6 +737,10 @@ public class RussianPrompts : PromptTemplates
         BookChatActions.ArchivePlotThread => "\"name\" — удаляет сюжетную линию (сохраняется в архиве).",
         BookChatActions.UpsertLocation => "\"name\"; \"changes\" из description, rules (что там всегда действует — писатель никогда это не нарушает), notes. Добавляет место или обновляет место с этим названием. Глобальные правила мира остаются в Story Bible.",
         BookChatActions.ArchiveLocation => "\"name\" — удаляет место (сохраняется в архиве).",
+        BookChatActions.AddChange => "\"name\" = персонаж или место; \"chapter\" = глава, в которой он меняется; \"text\" = что " +
+                                     "верно о нём начиная с этой главы (одно-два предложения). Для долгосрочного развития — ранения, новой " +
+                                     "верности, разрушенного здания — вместо переписывания карточки, которая описывает исходное состояние.",
+        BookChatActions.ArchiveChange => "\"name\" = изменение (\"T2\") — удаляет изменение, которое больше не действует (сохраняется в архиве).",
         BookChatActions.AddChapter => "\"changes\" среди title, outline (3-6 предложений: ключевые события и решения), povCharacter, " +
                                       "charactersInvolved и plotThreads (имена через запятую), foreshadowingNotes, payoffNotes. " +
                                       "Добавляется после последней главы, в отдельную часть; с \"section\" = N добавляется в конец " +
@@ -937,6 +946,15 @@ public class RussianPrompts : PromptTemplates
     public override string LocationRulesLabel => "Правила";
     public override string LocationLabel => "Место";
     public override string DigestLocationsHeading => "## Места";
+    public override string ChangesHeading =>
+        "## Как персонажи и места изменились к этой главе (канон — где изменение расходится с карточкой, действует изменение; " +
+        "более ранняя глава, показывающая состояние до изменения, — не противоречие)";
+    public override string ChangeSinceChapter(int n) => $"с главы {n}";
+    public override string ChangeInThisChapter => "происходит в этой главе";
+    public override string DigestChangesHeading =>
+        "## Изменения по ходу книги (T1, T2 … — каждое действует со своей главы; более ранние главы, показывающие состояние до него, — не конфликты)";
+    public override string ChangeFromChapter(int n) => $"с главы {n}";
+    public override string KnownLocationsLabel => "Известные места";
     public override string RepeatedPhrasesPartHeading => "Обороты, повторяющиеся в написанных главах (с подсчётом)";
     public override string BookChatNoRepeatedPhrases => "(ни один оборот не повторяется между главами настолько часто, чтобы его перечислить)";
     public override string BookChatPartUnknownKind => "неизвестный вид части";
@@ -975,6 +993,9 @@ public class RussianPrompts : PromptTemplates
              "name", "role" (Protagonist, Antagonist, Supporting или Minor) и "description" (одно предложение).
           "threadChanges": известные сюжетные линии, состояние которых меняет глава, — каждая с "name" (точно как в
              списке), "status" (Active, Resolved или Dormant) и "note" (одно предложение о том, что изменилось).
+          "stateChanges": долгосрочные изменения, которые глава вносит в известного персонажа или известное место, — ранение,
+             потеря, новая верность или убеждение, разрушенное или захваченное место, — каждое с "name" (точно как в списке) и
+             "change" (одно предложение: что верно о нём с этого момента). Не мимолётные настроения и ничего, что было верно ещё до главы.
         Используй пустые массивы, когда не о чем сообщить. Выводи только JSON-объект.
         """;
 

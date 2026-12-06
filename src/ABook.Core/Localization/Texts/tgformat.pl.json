@@ -140,6 +140,8 @@
       "archive_plot_thread": "Wątek fabularny",
       "upsert_location": "Miejsce",
       "archive_location": "Miejsce",
+      "add_change": "Zmiana",
+      "archive_change": "Zmiana",
       "add_section": "Nowa część",
       "update_section_plan": "Plan części",
       "move_section": "Przenieś część",

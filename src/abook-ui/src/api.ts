@@ -825,6 +825,28 @@ export const archiveLocation = (bookId: number, locationId: number) =>
 export const restoreLocation = (bookId: number, locationId: number) =>
   api.post<LocationCard>(`/books/${bookId}/locations/${locationId}/restore`)
 
+// Changes of characters and locations over the book: what is true of one from a chapter on
+export interface StoryChange {
+  id: number
+  bookId: number
+  characterCardId?: number | null
+  locationCardId?: number | null
+  fromChapterId: number
+  description: string
+  isArchived?: boolean
+  createdAt?: string
+  updatedAt?: string
+}
+export type StoryChangeInput = Pick<StoryChange, 'characterCardId' | 'locationCardId' | 'fromChapterId' | 'description'>
+export const getStoryChanges = (bookId: number, signal?: AbortSignal) =>
+  api.get<StoryChange[]>(`/books/${bookId}/changes`, { signal })
+export const createStoryChange = (bookId: number, data: StoryChangeInput) =>
+  api.post<StoryChange>(`/books/${bookId}/changes`, data)
+export const updateStoryChange = (bookId: number, changeId: number, data: StoryChangeInput) =>
+  api.put<StoryChange>(`/books/${bookId}/changes/${changeId}`, data)
+export const archiveStoryChange = (bookId: number, changeId: number) =>
+  api.post<StoryChange>(`/books/${bookId}/changes/${changeId}/archive`)
+
 // LLM Presets
 export interface LlmPreset extends LlmSettings {
   id: number

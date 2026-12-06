@@ -1814,6 +1814,54 @@ namespace ABook.Infrastructure.Migrations
                     b.ToTable("StoryBibleSnapshots");
                 });
 
+            modelBuilder.Entity("ABook.Core.Models.StoryChange", b =>
+                {
+                    b.Property<int>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("integer");
+
+                    NpgsqlPropertyBuilderExtensions.UseIdentityByDefaultColumn(b.Property<int>("Id"));
+
+                    b.Property<int>("BookId")
+                        .HasColumnType("integer");
+
+                    b.Property<int?>("CharacterCardId")
+                        .HasColumnType("integer");
+
+                    b.Property<DateTime>("CreatedAt")
+                        .HasColumnType("timestamp with time zone");
+
+                    b.Property<string>("Description")
+                        .IsRequired()
+                        .HasColumnType("text");
+
+                    b.Property<int>("FromChapterId")
+                        .HasColumnType("integer");
+
+                    b.Property<bool>("IsArchived")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("boolean")
+                        .HasDefaultValue(false);
+
+                    b.Property<int?>("LocationCardId")
+                        .HasColumnType("integer");
+
+                    b.Property<DateTime>("UpdatedAt")
+                        .HasColumnType("timestamp with time zone");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("BookId");
+
+                    b.HasIndex("CharacterCardId");
+
+                    b.HasIndex("FromChapterId");
+
+                    b.HasIndex("LocationCardId");
+
+                    b.ToTable("StoryChanges");
+                });
+
             modelBuilder.Entity("ABook.Core.Models.TelegramAccountCode", b =>
                 {
                     b.Property<int>("Id")
@@ -2502,6 +2550,39 @@ namespace ABook.Infrastructure.Migrations
                     b.Navigation("Book");
                 });
 
+            modelBuilder.Entity("ABook.Core.Models.StoryChange", b =>
+                {
+                    b.HasOne("ABook.Core.Models.Book", "Book")
+                        .WithMany("StoryChanges")
+                        .HasForeignKey("BookId")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired();
+
+                    b.HasOne("ABook.Core.Models.CharacterCard", "CharacterCard")
+                        .WithMany()
+                        .HasForeignKey("CharacterCardId")
+                        .OnDelete(DeleteBehavior.Cascade);
+
+                    b.HasOne("ABook.Core.Models.Chapter", "FromChapter")
+                        .WithMany()
+                        .HasForeignKey("FromChapterId")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired();
+
+                    b.HasOne("ABook.Core.Models.LocationCard", "LocationCard")
+                        .WithMany()
+                        .HasForeignKey("LocationCardId")
+                        .OnDelete(DeleteBehavior.Cascade);
+
+                    b.Navigation("Book");
+
+                    b.Navigation("CharacterCard");
+
+                    b.Navigation("FromChapter");
+
+                    b.Navigation("LocationCard");
+                });
+
             modelBuilder.Entity("ABook.Core.Models.TelegramAccountCode", b =>
                 {
                     b.HasOne("ABook.Core.Models.AppUser", "User")
@@ -2612,6 +2693,8 @@ namespace ABook.Infrastructure.Migrations
                     b.Navigation("Sections");
 
                     b.Navigation("StoryBible");
+
+                    b.Navigation("StoryChanges");
                 });
 
             modelBuilder.Entity("ABook.Core.Models.BookChatMessage", b =>

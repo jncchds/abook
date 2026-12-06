@@ -692,7 +692,7 @@ const ru: Messages = {
     },
     proposalType: {
       update_premise: 'Замысел', update_story_bible: 'Библия истории', upsert_character: 'Персонаж', archive_character: 'Персонаж',
-      upsert_plot_thread: 'Сюжетная линия', archive_plot_thread: 'Сюжетная линия', upsert_location: 'Место', archive_location: 'Место', add_section: 'Новая часть',
+      upsert_plot_thread: 'Сюжетная линия', archive_plot_thread: 'Сюжетная линия', upsert_location: 'Место', archive_location: 'Место', add_change: 'Изменение', archive_change: 'Изменение', add_section: 'Новая часть',
       update_section_plan: 'План части', move_section: 'Переместить часть', archive_section: 'Убрать часть',
       add_chapter: 'Новая глава', update_chapter_outline: 'План', archive_chapter: 'Убрать главу', move_chapter: 'Переместить главу',
       write_chapter: 'Написать', write_section: 'Написать часть', revise_chapter: 'Пересмотреть', patch_chapter: 'Исправить отрывок',
@@ -776,6 +776,16 @@ const ru: Messages = {
     notes: 'Заметки',
     empty: 'Мест пока нет. Добавьте место и его правила или попросите чат книги.',
     archiveHint: 'Архивировать место (его можно восстановить)',
+  },
+  changes: {
+    title: 'Изменения по ходу книги',
+    hint: 'Что верно начиная с какой-то главы — ранение, новая верность, разрушенное здание. Карточка описывает начало; более ранние главы со старым состоянием — не противоречие.',
+    fromChapter: 'С гл. {n}:',
+    archive: 'Архивировать это изменение',
+    add: 'Изменение с главы',
+    chapter: 'С главы',
+    description: 'Что верно с этого момента',
+    placeholder: 'Она потеряла левую руку; она больше не доверяет гильдии.',
   },
   repeated: {
     title: 'Повторяющиеся обороты',

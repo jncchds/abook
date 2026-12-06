@@ -130,7 +130,8 @@ public class BookChatAgent : AgentBase
         var book = await Repo.GetByIdAsync(bookId) ?? throw new InvalidOperationException($"Book {bookId} not found.");
         var chapters = (await Repo.GetChaptersAsync(bookId)).ToList();
         var state = BookChatState.Of(book, BookContentService.IsBibleLocked(book), await Repo.GetCharacterCardsAsync(bookId),
-            await Repo.GetPlotThreadsAsync(bookId), chapters, await Repo.GetSectionsAsync(bookId), await Repo.GetLocationsAsync(bookId));
+            await Repo.GetPlotThreadsAsync(bookId), chapters, await Repo.GetSectionsAsync(bookId), await Repo.GetLocationsAsync(bookId),
+            await ChangeLinesAsync(bookId));
         var (normalized, dropped) = BookChatActions.Normalize(actions, state, Math.Max(maxActions, BookChatActions.MaxActions));
         // Never silently: an action that could not be made into a card is listed, as in a chat reply.
         if (dropped.Count > 0)
@@ -176,12 +177,14 @@ public class BookChatAgent : AgentBase
         var chapters = (await Repo.GetChaptersAsync(bookId)).ToList();
         var sections = (await Repo.GetSectionsAsync(bookId)).ToList();
         var locations = await Repo.GetLocationsAsync(bookId);
+        var changes = await ChangeLinesAsync(bookId);
         var authorText = author?.Content ?? Prompts.Current.BookChatKickoff;
 
         var focus = characters.Select(c => c.Name)
             .Where(n => authorText.Contains(n, StringComparison.OrdinalIgnoreCase))
             .ToList();
-        var digest = Prompts.Current.BookChatDigest(book, locked, bible, characters, threads, chapters, focus, sections: sections, locations: locations);
+        var digest = Prompts.Current.BookChatDigest(book, locked, bible, characters, threads, chapters, focus, sections: sections, locations: locations,
+            changes: changes);
         // Two-step replies: the model may first name the parts it needs in full. Not for the opening reply — the
         // new book has nothing to read yet.
         var twoStep = book.ChatPartRequestsEnabled && author is not null;
@@ -250,7 +253,7 @@ public class BookChatAgent : AgentBase
                           "\n\n" + Texts.T("chat.badFormat"),
             }, false);
 
-        var state = BookChatState.Of(book, locked, characters, threads, chapters, sections, locations);
+        var state = BookChatState.Of(book, locked, characters, threads, chapters, sections, locations, changes);
         var (actions, dropped) = BookChatActions.Normalize(parsed.Actions, state);
         if (dropped.Count > 0)
         {
@@ -328,6 +331,7 @@ public class BookChatAgent : AgentBase
             BookChatActions.WriteSection => p.Text ?? "",
             BookChatActions.PatchChapter => PatchPreview(before, p.OriginalText ?? "", p.ReplacementText ?? "").After,
             BookChatActions.AddNote or BookChatActions.UpdateNote => p.Text ?? "",
+            BookChatActions.AddChange => $"{p.Name} — {Prompts.Current.ChangeFromChapter(p.ChapterNumber ?? 0)}: {p.Text}",
             BookChatActions.SetPartRequests => p.Text ?? "",
             _ => "",   // archives: gone; write/revise: the Writer or Editor decides
         };
@@ -387,7 +391,7 @@ public class BookChatAgent : AgentBase
         if (targets.Count == 0) return;
         foreach (var old in await Repo.GetProposalsByStatusAsync(bookId, ChatProposalStatus.Pending))
             if (old.MessageId != reply.Id && old.Target is { } t && targets.Contains(t)
-                && t != BookContentService.NoteTarget && !t.StartsWith("prose:"))
+                && t != BookContentService.NoteTarget && t != BookContentService.ChangeTarget && !t.StartsWith("prose:"))
             {
                 old.Status = ChatProposalStatus.Superseded;
                 old.ResultNote = Texts.T("chat.supersededLater");

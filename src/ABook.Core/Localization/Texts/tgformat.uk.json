@@ -140,6 +140,8 @@
       "archive_plot_thread": "Сюжетна лінія",
       "upsert_location": "Місце",
       "archive_location": "Місце",
+      "add_change": "Зміна",
+      "archive_change": "Зміна",
       "add_section": "Нова частина",
       "update_section_plan": "План частини",
       "move_section": "Перемістити частину",

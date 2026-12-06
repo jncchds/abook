@@ -34,6 +34,7 @@
       "character": "Postać {name}",
       "thread": "Wątek fabularny {name}",
       "location": "Miejsce {name}",
+      "change": "Zmiana „{text}”",
       "clarification": "Doprecyzowanie „{text}”",
       "proposal": "Propozycja czatu książki „{text}”"
     },

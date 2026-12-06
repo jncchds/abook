@@ -80,6 +80,7 @@ public class Book
     [JsonIgnore] public ICollection<CharacterCard> CharacterCards { get; set; } = new List<CharacterCard>();
     [JsonIgnore] public ICollection<PlotThread> PlotThreads { get; set; } = new List<PlotThread>();
     [JsonIgnore] public ICollection<LocationCard> Locations { get; set; } = new List<LocationCard>();
+    [JsonIgnore] public ICollection<StoryChange> StoryChanges { get; set; } = new List<StoryChange>();
     /// <summary>
     /// The active clarifications, filled (untracked) by the repository's single-book loads so prompts can
     /// append them to the premise. Not an EF navigation: saving the book must never write them back.

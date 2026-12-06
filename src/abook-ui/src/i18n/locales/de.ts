@@ -678,7 +678,7 @@ const de: Messages = {
     },
     proposalType: {
       update_premise: 'Prämisse', update_story_bible: 'Story-Bibel', upsert_character: 'Figur', archive_character: 'Figur',
-      upsert_plot_thread: 'Handlungsstrang', archive_plot_thread: 'Handlungsstrang', upsert_location: 'Ort', archive_location: 'Ort', add_section: 'Neuer Teil',
+      upsert_plot_thread: 'Handlungsstrang', archive_plot_thread: 'Handlungsstrang', upsert_location: 'Ort', archive_location: 'Ort', add_change: 'Veränderung', archive_change: 'Veränderung', add_section: 'Neuer Teil',
       update_section_plan: 'Plan des Teils', move_section: 'Teil verschieben', archive_section: 'Teil entfernen',
       add_chapter: 'Neues Kapitel', update_chapter_outline: 'Exposé', archive_chapter: 'Kapitel entfernen', move_chapter: 'Kapitel verschieben',
       write_chapter: 'Schreiben', write_section: 'Teil schreiben', revise_chapter: 'Überarbeiten', patch_chapter: 'Passage ändern',
@@ -758,6 +758,16 @@ const de: Messages = {
     notes: 'Notizen',
     empty: 'Noch keine Orte. Füge einen Ort mit seinen Regeln hinzu oder bitte den Buch-Chat darum.',
     archiveHint: 'Ort archivieren (kann wiederhergestellt werden)',
+  },
+  changes: {
+    title: 'Veränderungen im Lauf des Buches',
+    hint: 'Was ab einem Kapitel gilt — eine Verletzung, eine neue Loyalität, ein zerstörtes Gebäude. Die Karte beschreibt den Anfang; frühere Kapitel mit dem alten Zustand sind kein Widerspruch.',
+    fromChapter: 'Ab Kap. {n}:',
+    archive: 'Diese Veränderung archivieren',
+    add: 'Veränderung ab einem Kapitel',
+    chapter: 'Ab Kapitel',
+    description: 'Was ab dann gilt',
+    placeholder: 'Sie hat ihre linke Hand verloren; sie traut der Gilde nicht mehr.',
   },
   repeated: {
     title: 'Wiederholte Formulierungen',

@@ -105,7 +105,7 @@ public static class RewindPlanner
     private static int Order(string type) => type switch
     {
         nameof(Book) => 0, nameof(StoryBible) => 1, nameof(CharacterCard) => 2, nameof(PlotThread) => 3, nameof(LocationCard) => 3,
-        nameof(Section) => 4, nameof(Chapter) => 5, nameof(Clarification) => 6, _ => 7,
+        nameof(Section) => 4, nameof(Chapter) => 5, nameof(Clarification) => 6, nameof(StoryChange) => 6, _ => 7,
     };
 
     public static string Label(RowKey key, string json)
@@ -122,6 +122,7 @@ public static class RewindPlanner
             nameof(CharacterCard) => Texts.T("rewind.label.character", new { name = S("Name") }),
             nameof(PlotThread) => Texts.T("rewind.label.thread", new { name = S("Name") }),
             nameof(LocationCard) => Texts.T("rewind.label.location", new { name = S("Name") }),
+            nameof(StoryChange) => Texts.T("rewind.label.change", new { text = Short(S("Description")) }),
             nameof(Clarification) => Texts.T("rewind.label.clarification", new { text = Short(S("Question")) }),
             nameof(ChatProposal) => Texts.T("rewind.label.proposal", new { text = Short(S("Label")) }),
             _ => key.Type,

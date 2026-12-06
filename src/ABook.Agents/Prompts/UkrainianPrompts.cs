@@ -688,6 +688,11 @@ public class UkrainianPrompts : PromptTemplates
               без суперечностей. Для тривалого рішення (стиль, тон, правила, чого уникати): коли нотатка вже
               охоплює цю тему, запропонуй update_note з повним новим текстом цієї нотатки — ніколи другу нотатку, що
               їй суперечить чи її повторює; add_note пропонуй лише для нової теми; archive_note — для нотатки, що вже не чинна.
+            - Персонажі й місця змінюються впродовж книги. Зміна (T1, T2 … під «Зміни впродовж книги») діє зі свого розділу
+              і звідти важливіша за картку; розділ до неї, що показує попередній стан, — не конфлікт. Коли автор розвиває
+              персонажа чи місце починаючи з якогось розділу, це розвиток, а не конфлікт із ранішими розділами: запропонуй
+              add_change з цього розділу замість переліку сцен, що показують старий стан, і archive_change для зміни, що вже
+              не чинна. Познач конфлікт, лише коли розділ починаючи зі зміни їй суперечить.
             - Коли автор просить знову запустити перевірку чи підсумок, запропонуй check_outline, check_chapter або
               summarize_chapter для цих розділів — не перевіряй їх сам у повідомленні. Вони нічого не змінюють у
               книзі; їхні висновки повертаються як нові пропозиції. Щоб переробити прозу розділу, використай write_chapter (за його
@@ -732,6 +737,10 @@ public class UkrainianPrompts : PromptTemplates
         BookChatActions.ArchivePlotThread => "\"name\" — видаляє сюжетну лінію (зберігається в архіві).",
         BookChatActions.UpsertLocation => "\"name\"; \"changes\" з description, rules (що там завжди діє — письменник ніколи цього не порушує), notes. Додає місце або оновлює місце з цією назвою. Глобальні правила світу лишаються в Story Bible.",
         BookChatActions.ArchiveLocation => "\"name\" — видаляє місце (зберігається в архіві).",
+        BookChatActions.AddChange => "\"name\" = персонаж або місце; \"chapter\" = розділ, у якому він змінюється; \"text\" = що " +
+                                     "правдиве про нього починаючи з цього розділу (одне-два речення). Для тривалого розвитку — поранення, нової " +
+                                     "вірності, зруйнованої будівлі — замість переписування картки, яка описує початковий стан.",
+        BookChatActions.ArchiveChange => "\"name\" = зміна (\"T2\") — видаляє зміну, що вже не чинна (зберігається в архіві).",
         BookChatActions.AddChapter => "\"changes\" серед title, outline (3-6 речень: ключові події та рішення), povCharacter, " +
                                       "charactersInvolved і plotThreads (імена через кому), foreshadowingNotes, payoffNotes. " +
                                       "Додається після останнього розділу, в окрему частину; з \"section\" = N додається в кінець " +
@@ -937,6 +946,15 @@ public class UkrainianPrompts : PromptTemplates
     public override string LocationRulesLabel => "Правила";
     public override string LocationLabel => "Місце";
     public override string DigestLocationsHeading => "## Місця";
+    public override string ChangesHeading =>
+        "## Як персонажі й місця змінилися до цього розділу (канон — де зміна розходиться з карткою, діє зміна; " +
+        "раніший розділ, що показує стан до зміни, — не суперечність)";
+    public override string ChangeSinceChapter(int n) => $"з розділу {n}";
+    public override string ChangeInThisChapter => "відбувається в цьому розділі";
+    public override string DigestChangesHeading =>
+        "## Зміни впродовж книги (T1, T2 … — кожна діє зі свого розділу; раніші розділи, що показують стан до неї, — не конфлікти)";
+    public override string ChangeFromChapter(int n) => $"з розділу {n}";
+    public override string KnownLocationsLabel => "Відомі місця";
     public override string RepeatedPhrasesPartHeading => "Звороти, що повторюються в написаних розділах (з підрахунком)";
     public override string BookChatNoRepeatedPhrases => "(жоден зворот не повторюється між розділами настільки часто, щоб його перелічити)";
     public override string BookChatPartUnknownKind => "невідомий вид частини";
@@ -975,6 +993,9 @@ public class UkrainianPrompts : PromptTemplates
              "name", "role" (Protagonist, Antagonist, Supporting або Minor) і "description" (одне речення).
           "threadChanges": відомі сюжетні лінії, стан яких змінює розділ, — кожна з "name" (точно як у
              списку), "status" (Active, Resolved або Dormant) і "note" (одне речення про те, що змінилося).
+          "stateChanges": тривалі зміни, які розділ вносить у відомого персонажа чи відоме місце, — поранення, втрата, нова
+             вірність чи переконання, зруйноване чи захоплене місце, — кожна з "name" (точно як у списку) і "change" (одне
+             речення: що правдиве про нього відтепер). Не минущі настрої і нічого, що було правдою ще до розділу.
         Використовуй порожні масиви, коли нема про що повідомити. Виводь лише JSON-об'єкт.
         """;
 

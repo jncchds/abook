@@ -102,6 +102,8 @@
       "archived": "🗄 Архів",
       "wasNumber": "(був {n}) {title}",
       "newCharacter": "👤 Новий персонаж",
+      "changesHeading": "🔀 <b>Зміни впродовж книги</b>",
+      "changeLine": "З розділу {n}: {text}",
       "newThread": "🧵 Нова сюжетна лінія",
       "newChapter": "📚 Новий розділ",
       "insertedBefore": "Вставляється перед розділом {n}: {title} — наступні розділи буде перенумеровано.",

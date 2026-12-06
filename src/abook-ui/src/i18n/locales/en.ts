@@ -681,7 +681,7 @@ const en = {
     },
     proposalType: {
       update_premise: 'Premise', update_story_bible: 'Story Bible', upsert_character: 'Character', archive_character: 'Character',
-      upsert_plot_thread: 'Plot thread', archive_plot_thread: 'Plot thread', upsert_location: 'Location', archive_location: 'Location', add_section: 'New section',
+      upsert_plot_thread: 'Plot thread', archive_plot_thread: 'Plot thread', upsert_location: 'Location', archive_location: 'Location', add_change: 'Change', archive_change: 'Change', add_section: 'New section',
       update_section_plan: 'Section plan', move_section: 'Move section', archive_section: 'Remove section',
       add_chapter: 'New chapter', update_chapter_outline: 'Outline', archive_chapter: 'Remove chapter', move_chapter: 'Move chapter',
       write_chapter: 'Write', write_section: 'Write section', revise_chapter: 'Revise', patch_chapter: 'Edit passage',
@@ -761,6 +761,16 @@ const en = {
     notes: 'Notes',
     empty: 'No locations yet. Add a place and its rules, or ask the book chat for one.',
     archiveHint: 'Archive the location (it can be restored)',
+  },
+  changes: {
+    title: 'Changes over the book',
+    hint: 'What is true of it from a chapter on — an injury, a new loyalty, a ruined building. The card tells how it starts; earlier chapters showing the old state are not contradictions.',
+    fromChapter: 'From ch. {n}:',
+    archive: 'Archive this change',
+    add: 'Change from a chapter',
+    chapter: 'From chapter',
+    description: 'What is true from then on',
+    placeholder: 'She lost her left hand; she no longer trusts the guild.',
   },
   repeated: {
     title: 'Repeated wording',

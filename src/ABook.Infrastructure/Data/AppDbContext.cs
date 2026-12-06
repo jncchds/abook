@@ -28,6 +28,7 @@ public partial class AppDbContext : DbContext
     public DbSet<CharacterCard> CharacterCards => Set<CharacterCard>();
     public DbSet<PlotThread> PlotThreads => Set<PlotThread>();
     public DbSet<LocationCard> LocationCards => Set<LocationCard>();
+    public DbSet<StoryChange> StoryChanges => Set<StoryChange>();
     public DbSet<AgentRun> AgentRuns => Set<AgentRun>();
     public DbSet<ChapterEmbedding> ChapterEmbeddings => Set<ChapterEmbedding>();
     public DbSet<LlmPreset> LlmPresets => Set<LlmPreset>();
@@ -299,6 +300,17 @@ public partial class AppDbContext : DbContext
              .HasForeignKey(x => x.BookId)
              .OnDelete(DeleteBehavior.Cascade);
             l.HasIndex(x => x.BookId);
+        });
+
+        modelBuilder.Entity<StoryChange>(c =>
+        {
+            c.HasKey(x => x.Id);
+            c.Property(x => x.IsArchived).HasDefaultValue(false);
+            c.HasOne(x => x.Book).WithMany(x => x.StoryChanges).HasForeignKey(x => x.BookId).OnDelete(DeleteBehavior.Cascade);
+            c.HasOne(x => x.CharacterCard).WithMany().HasForeignKey(x => x.CharacterCardId).OnDelete(DeleteBehavior.Cascade);
+            c.HasOne(x => x.LocationCard).WithMany().HasForeignKey(x => x.LocationCardId).OnDelete(DeleteBehavior.Cascade);
+            c.HasOne(x => x.FromChapter).WithMany().HasForeignKey(x => x.FromChapterId).OnDelete(DeleteBehavior.Cascade);
+            c.HasIndex(x => x.BookId);
         });
 
         modelBuilder.Entity<PlotThreadVersion>(v =>

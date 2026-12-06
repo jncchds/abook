@@ -34,6 +34,7 @@
       "character": "Персонаж {name}",
       "thread": "Сюжетная линия {name}",
       "location": "Место {name}",
+      "change": "Изменение «{text}»",
       "clarification": "Уточнение «{text}»",
       "proposal": "Предложение чата книги «{text}»"
     },

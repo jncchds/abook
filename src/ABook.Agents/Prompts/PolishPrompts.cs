@@ -688,6 +688,12 @@ public class PolishPrompts : PromptTemplates
               bez sprzeczności. Dla trwałej decyzji (styl, ton, zasady, czego unikać): gdy notatka już
               obejmuje ten temat, zaproponuj update_note z pełnym nowym tekstem tej notatki — nigdy drugiej notatki, która
               jej przeczy lub ją powtarza; add_note proponuj tylko dla nowego tematu; archive_note dla notatki, która już nie obowiązuje.
+            - Postacie i miejsca zmieniają się w toku książki. Zmiana (T1, T2 … pod „Zmiany w toku książki") obowiązuje od
+              swojego rozdziału i od tego miejsca ma pierwszeństwo przed kartą; rozdział przed nią pokazujący wcześniejszy
+              stan nie jest konfliktem. Gdy autor rozwija postać lub miejsce od jakiegoś rozdziału, to jest rozwój, a nie
+              konflikt z wcześniejszymi rozdziałami: zaproponuj add_change od tego rozdziału zamiast wymieniać sceny
+              pokazujące dawny stan, a archive_change dla zmiany, która już nie obowiązuje. Zgłaszaj konflikt tylko wtedy,
+              gdy rozdział od zmiany lub późniejszy jej przeczy.
             - Gdy autor prosi o ponowne uruchomienie kontroli lub podsumowania, zaproponuj check_outline, check_chapter lub
               summarize_chapter dla tych rozdziałów — nie sprawdzaj ich sam w wiadomości. Niczego nie zmieniają w
               książce; ich wnioski wracają jako nowe propozycje. Aby przerobić prozę rozdziału, użyj write_chapter (z jego
@@ -732,6 +738,10 @@ public class PolishPrompts : PromptTemplates
         BookChatActions.ArchivePlotThread => "\"name\" — usuwa wątek (zostaje w archiwum).",
         BookChatActions.UpsertLocation => "\"name\"; \"changes\" spośród description, rules (co zawsze obowiązuje w tym miejscu — pisarz nigdy tego nie łamie), notes. Dodaje miejsce albo aktualizuje to o tej nazwie. Globalne zasady świata zostają w Story Bible.",
         BookChatActions.ArchiveLocation => "\"name\" — usuwa miejsce (zostaje w archiwum).",
+        BookChatActions.AddChange => "\"name\" = postać lub miejsce; \"chapter\" = rozdział, w którym się zmienia; \"text\" = co " +
+                                     "jest o nim prawdą od tego rozdziału (jedno lub dwa zdania). Dla trwałego rozwoju — rany, nowej " +
+                                     "lojalności, zburzonego budynku — zamiast przepisywać kartę, która opisuje stan początkowy.",
+        BookChatActions.ArchiveChange => "\"name\" = zmiana (\"T2\") — usuwa zmianę, która już nie obowiązuje (zostaje w archiwum).",
         BookChatActions.AddChapter => "\"changes\" spośród title, outline (3-6 zdań: kluczowe wydarzenia i decyzje), povCharacter, " +
                                       "charactersInvolved i plotThreads (imiona oddzielone przecinkami), foreshadowingNotes, payoffNotes. " +
                                       "Dodawany po ostatnim rozdziale, we własnej części; z \"section\" = N dodawany na końcu " +
@@ -937,6 +947,15 @@ public class PolishPrompts : PromptTemplates
     public override string LocationRulesLabel => "Zasady";
     public override string LocationLabel => "Miejsce";
     public override string DigestLocationsHeading => "## Miejsca";
+    public override string ChangesHeading =>
+        "## Jak postacie i miejsca zmieniły się do tego rozdziału (kanon — gdy zmiana różni się od karty, obowiązuje zmiana; " +
+        "wcześniejszy rozdział pokazujący stan sprzed zmiany nie jest sprzecznością)";
+    public override string ChangeSinceChapter(int n) => $"od rozdziału {n}";
+    public override string ChangeInThisChapter => "dzieje się w tym rozdziale";
+    public override string DigestChangesHeading =>
+        "## Zmiany w toku książki (T1, T2 … — każda obowiązuje od swojego rozdziału; wcześniejsze rozdziały pokazujące stan sprzed niej nie są konfliktami)";
+    public override string ChangeFromChapter(int n) => $"od rozdziału {n}";
+    public override string KnownLocationsLabel => "Znane miejsca";
     public override string RepeatedPhrasesPartHeading => "Sformułowania powtarzane w napisanych rozdziałach (policzone)";
     public override string BookChatNoRepeatedPhrases => "(żadne sformułowanie nie powtarza się między rozdziałami na tyle często, by je wymienić)";
     public override string BookChatPartUnknownKind => "nieznany rodzaj fragmentu";
@@ -975,6 +994,9 @@ public class PolishPrompts : PromptTemplates
              "name", "role" (Protagonist, Antagonist, Supporting lub Minor) i "description" (jedno zdanie).
           "threadChanges": znane wątki, których stan rozdział zmienia — każdy z "name" (dokładnie jak na
              liście), "status" (Active, Resolved lub Dormant) i "note" (jedno zdanie o tym, co się zmieniło).
+          "stateChanges": trwałe zmiany, które rozdział wprowadza w znanej postaci lub znanym miejscu — rana, strata, nowa
+             lojalność lub przekonanie, miejsce zniszczone lub zajęte — każda z "name" (dokładnie jak na liście) i "change"
+             (jedno zdanie: co jest prawdą od teraz). Nie przelotne nastroje i nic, co było prawdą już przed rozdziałem.
         Gdy nie ma nic do zgłoszenia, użyj pustych tablic. Zwróć tylko obiekt JSON.
         """;
 

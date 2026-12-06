@@ -585,6 +585,16 @@ public class ProposalExecutor(
                 return (await content.UpsertLocationAsync(bookId, a.Name!, a.Changes), null);
             case BookChatActions.ArchiveLocation:
                 return (await content.ArchiveLocationAsync(bookId, a.Name!), null);
+            case BookChatActions.AddChange:
+            {
+                var change = await content.AddStoryChangeAsync(bookId,
+                    a.Changes.GetValueOrDefault(BookChatActions.ChangeKindField) == BookChatActions.ChangeKindLocation,
+                    a.Name!, a.ChapterId!.Value, a.Text ?? "");
+                p.Target = BookContentService.ChangeIdTarget(change.StoryChangeId!.Value);
+                return (change, null);
+            }
+            case BookChatActions.ArchiveChange:
+                return (await content.ArchiveStoryChangeAsync(bookId, TargetId(p, "change:")), null);
             case BookChatActions.AddChapter:
             {
                 // A chapter of a section added by the same reply: that section, found through the proposal it depends on.
@@ -841,6 +851,10 @@ public class ProposalExecutor(
             actions.Add(Raw(BookChatActions.UpsertPlotThread, $"Mark {t.Name} {t.Status.ToString().ToLowerInvariant()}: {t.Note}",
                 name: t.Name, changes: changes));
         }
+        // Lasting changes to characters and places: from this chapter on, the card is no longer the whole story.
+        foreach (var c in summary.StateChanges)
+            actions.Add(Raw(BookChatActions.AddChange, Texts.T("actions.addChange", new { name = c.Name, n = chapter.Number }),
+                chapter: chapter.Number, name: c.Name, instructions: c.Change));
     }
 
     /// <summary>
@@ -1135,6 +1149,8 @@ public class ProposalExecutor(
                     a.UndoAtStart ? null : a.UndoAfterSectionId),
                 BookChatActions.ArchiveSection => await content.RestoreSectionAsync(bookId, a.SectionId!.Value),
                 BookChatActions.AddNote => await content.ArchiveNoteAsync(bookId, TargetId(p, "note:")),
+                BookChatActions.AddChange => await content.ArchiveStoryChangeAsync(bookId, TargetId(p, "change:")),
+                BookChatActions.ArchiveChange => await content.RestoreStoryChangeAsync(bookId, TargetId(p, "change:")),
                 BookChatActions.UpdateNote => await content.UpdateNoteAsync(bookId, TargetId(p, "note:"), before,
                     NoteScope.From(a.Changes, NoteScope.UndoPrefix)),
                 BookChatActions.ArchiveNote => await content.RestoreNoteAsync(bookId, TargetId(p, "note:")),

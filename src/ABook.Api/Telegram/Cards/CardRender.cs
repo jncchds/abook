@@ -406,6 +406,15 @@ public sealed partial class TelegramCardService
                 var card = s.ItemId is int id ? (await repo.GetAllCharacterCardsAsync(bookId)).FirstOrDefault(c => c.Id == id) : null;
                 if (card is not null) { saved = BookContentRender.Fields(card); archived = card.IsArchived; }
                 heading = card is null ? $"<h3>{Texts.T("cards.r.newCharacter")}</h3>" : $"<h3>👤 {H(card.Name)}</h3>";
+                // How the character changes over the book (read-only here; the book chat and the web page edit them).
+                if (card is not null)
+                {
+                    var lines = StoryChanges.Lines(await repo.GetStoryChangesAsync(bookId), await repo.GetChaptersAsync(bookId),
+                            [card], [])
+                        .Select(l => $"<p>{Texts.T("cards.r.changeLine", new { n = l.FromChapterNumber, text = H(Clip(l.Description, 300)) })}</p>");
+                    var list = string.Join("", lines);
+                    if (list.Length > 0) heading += $"<p>{Texts.T("cards.r.changesHeading")}</p>{list}";
+                }
                 break;
             }
             case "thread":

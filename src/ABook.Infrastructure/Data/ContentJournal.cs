@@ -18,7 +18,7 @@ public static class ContentJournal
     /// <summary>The content rows whose every state is logged — what a rewind restores.</summary>
     public static readonly IReadOnlySet<Type> LoggedTypes = new HashSet<Type>
     {
-        typeof(Book), typeof(Chapter), typeof(Section), typeof(StoryBible), typeof(CharacterCard), typeof(PlotThread), typeof(LocationCard),
+        typeof(Book), typeof(Chapter), typeof(Section), typeof(StoryBible), typeof(CharacterCard), typeof(PlotThread), typeof(LocationCard), typeof(StoryChange),
         typeof(Clarification), typeof(ChatProposal),
     };
 
@@ -36,6 +36,7 @@ public static class ContentJournal
         CharacterCard c => c.BookId,
         PlotThread t => t.BookId,
         LocationCard l => l.BookId,
+        StoryChange s => s.BookId,
         Clarification c => c.BookId,
         ChatProposal p => p.BookId,
         _ => throw new ArgumentException($"{entity.GetType().Name} is not a logged content type."),
@@ -108,6 +109,7 @@ public static class ContentJournal
             rows.AddRange(await db.CharacterCards.AsNoTracking().Where(x => x.BookId == bookId).ToListAsync(ct));
             rows.AddRange(await db.PlotThreads.AsNoTracking().Where(x => x.BookId == bookId).ToListAsync(ct));
             rows.AddRange(await db.LocationCards.AsNoTracking().Where(x => x.BookId == bookId).ToListAsync(ct));
+            rows.AddRange(await db.StoryChanges.AsNoTracking().Where(x => x.BookId == bookId).ToListAsync(ct));
             rows.AddRange(await db.Clarifications.AsNoTracking().Where(x => x.BookId == bookId).ToListAsync(ct));
             rows.AddRange(await db.ChatProposals.AsNoTracking().Where(x => x.BookId == bookId).ToListAsync(ct));
             foreach (var row in rows)
