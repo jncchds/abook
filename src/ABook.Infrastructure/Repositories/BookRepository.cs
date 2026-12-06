@@ -1476,6 +1476,24 @@ public class BookRepository : IBookRepository
     public async Task<IEnumerable<PlotThread>> GetPlotThreadsAsync(int bookId) =>
         await _db.PlotThreads.Where(p => p.BookId == bookId && !p.IsArchived).OrderBy(p => p.IntroducedChapterNumber).ThenBy(p => p.Name).ToListAsync();
 
+    public async Task<IReadOnlyList<LocationCard>> GetLocationsAsync(int bookId, bool includeArchived = false) =>
+        await _db.LocationCards.Where(l => l.BookId == bookId && (includeArchived || !l.IsArchived)).OrderBy(l => l.Name).ToListAsync();
+
+    public async Task<LocationCard> AddLocationAsync(LocationCard location)
+    {
+        location.CreatedAt = location.UpdatedAt = DateTime.UtcNow;
+        _db.LocationCards.Add(location);
+        await _db.SaveChangesAsync();
+        return location;
+    }
+
+    public async Task UpdateLocationAsync(LocationCard location)
+    {
+        location.UpdatedAt = DateTime.UtcNow;
+        _db.LocationCards.Update(location);
+        await _db.SaveChangesAsync();
+    }
+
     public async Task<IEnumerable<PlotThread>> GetAllPlotThreadsAsync(int bookId) =>
         await _db.PlotThreads.Where(p => p.BookId == bookId).OrderBy(p => p.IntroducedChapterNumber).ThenBy(p => p.Name).ToListAsync();
 

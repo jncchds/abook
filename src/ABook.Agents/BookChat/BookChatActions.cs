@@ -52,17 +52,19 @@ public sealed record BookChatState(
     IReadOnlyList<string> Threads,
     IReadOnlyList<BookChatChapter> Chapters,
     IReadOnlyList<BookChatNote>? Notes = null,
-    IReadOnlyList<BookChatSection>? Sections = null)
+    IReadOnlyList<BookChatSection>? Sections = null,
+    IReadOnlyList<string>? Locations = null)
 {
     /// <summary>The state of a book as the chat sees it: active chapters with their sections, notes, cast and threads.</summary>
     public static BookChatState Of(Book book, bool bibleLocked, IEnumerable<CharacterCard> characters, IEnumerable<PlotThread> threads,
-        IEnumerable<Chapter> chapters, IEnumerable<Section> sections) => new(
+        IEnumerable<Chapter> chapters, IEnumerable<Section> sections, IEnumerable<LocationCard>? locations = null) => new(
         bibleLocked,
         characters.Select(c => c.Name).ToList(),
         threads.Select(t => t.Name).ToList(),
         chapters.Select(c => new BookChatChapter(c.Id, c.Number, c.Title, c.Content, c.Outline, c.SectionId)).ToList(),
         BookChatNote.Of(book.Clarifications),
-        sections.Where(s => !s.IsArchived).Select(s => new BookChatSection(s.Id, s.Number, s.Title, s.PlannedChapters)).ToList());
+        sections.Where(s => !s.IsArchived).Select(s => new BookChatSection(s.Id, s.Number, s.Title, s.PlannedChapters)).ToList(),
+        (locations ?? []).Select(l => l.Name).ToList());
 }
 
 /// <summary>An active section as the chat numbers it (Section N).</summary>
@@ -90,6 +92,8 @@ public static partial class BookChatActions
     public const string ArchiveCharacter = "archive_character";
     public const string UpsertPlotThread = "upsert_plot_thread";
     public const string ArchivePlotThread = "archive_plot_thread";
+    public const string UpsertLocation = "upsert_location";
+    public const string ArchiveLocation = "archive_location";
     public const string AddChapter = "add_chapter";
     public const string UpdateChapterOutline = "update_chapter_outline";
     public const string ArchiveChapter = "archive_chapter";
@@ -116,7 +120,7 @@ public static partial class BookChatActions
 
     public static readonly string[] All =
     [
-        UpdatePremise, UpdateStoryBible, UpsertCharacter, ArchiveCharacter, UpsertPlotThread, ArchivePlotThread,
+        UpdatePremise, UpdateStoryBible, UpsertCharacter, ArchiveCharacter, UpsertPlotThread, ArchivePlotThread, UpsertLocation, ArchiveLocation,
         AddSection, UpdateSectionPlan, MoveSection, ArchiveSection, AddChapter, UpdateChapterOutline, ArchiveChapter,
         MoveChapter, WriteChapter, WriteSection, ReviseChapter, PatchChapter, AddNote, UpdateNote, ArchiveNote,
         SetPartRequests, CheckOutline, CheckChapter, SummarizeChapter, BreakDownSection,
@@ -156,10 +160,11 @@ public static partial class BookChatActions
     public const string PartChapterPlan = "chapter_plan";
     public const string PartCharacter = "character";
     public const string PartPlotThread = "plot_thread";
+    public const string PartLocation = "location";
     public const string PartSectionPlan = "section_plan";
     public const string PartRepeatedPhrases = "repeated_phrases";
     /// <summary>The kinds of part a two-step reply may ask for.</summary>
-    public static readonly string[] PartKinds = [PartChapterText, PartChapterPlan, PartSectionPlan, PartCharacter, PartPlotThread, PartRepeatedPhrases];
+    public static readonly string[] PartKinds = [PartChapterText, PartChapterPlan, PartSectionPlan, PartCharacter, PartPlotThread, PartLocation, PartRepeatedPhrases];
 
     /// <summary>
     /// The reply schema for the book's stage: once the bible is locked, bible actions do not exist. With
@@ -254,6 +259,7 @@ public static partial class BookChatActions
         UpdateStoryBible => BookContentRender.BibleFields,
         UpsertCharacter => BookContentRender.CharacterFields,
         UpsertPlotThread => BookContentRender.ThreadFields,
+        UpsertLocation => BookContentRender.LocationFields,
         AddChapter or UpdateChapterOutline => BookContentRender.ChapterFields,
         AddSection or UpdateSectionPlan => BookContentRender.SectionPlanFields,
         MoveChapter or MoveSection => ["after"],
@@ -376,6 +382,7 @@ public static partial class BookChatActions
         int LastNumberOf(BookChatSection? s) => s is null ? 0 : ChaptersOf(s).Select(c => c.Number).DefaultIfEmpty(0).Max();
         var characters = state.Characters.ToHashSet(StringComparer.OrdinalIgnoreCase);
         var threads = state.Threads.ToHashSet(StringComparer.OrdinalIgnoreCase);
+        var locations = (state.Locations ?? []).ToHashSet(StringComparer.OrdinalIgnoreCase);
         // Chapters listed for a section this reply adds: section number → how many so far. The first one becomes the
         // section's own chapter (the one add_section makes with the section's plan): held here until the next chapter of
         // the section is added — it then depends on that one, so the section, holding two chapters by then, keeps its
@@ -449,6 +456,26 @@ public static partial class BookChatActions
                         return Texts.T(isCharacter ? "actions.noCharacter" : "actions.noThread", new { name = a.Name });
                     actions.Add(Make(Payload(a.Type, name: name), Texts.T(isCharacter ? "actions.archiveCharacter" : "actions.archiveThread", new { name }),
                         isCharacter ? BookContentService.CharacterTarget(name) : BookContentService.ThreadTarget(name)));
+                    return null;
+                }
+
+                case UpsertLocation:
+                {
+                    if (a.Name is null) return Texts.T("actions.noName");
+                    var known = locations.TryGetValue(a.Name, out var existing);
+                    var name = known ? existing! : a.Name;
+                    if (known && changes.Count == 0) return Texts.T("actions.nothingToChange") + UnknownNote();
+                    locations.Add(name);
+                    actions.Add(Make(Payload(a.Type, name: name, changes: changes),
+                        Texts.T(known ? "actions.updateLocation" : "actions.addLocation", new { name }), BookContentService.LocationTarget(name)));
+                    return null;
+                }
+
+                case ArchiveLocation:
+                {
+                    if (a.Name is null) return Texts.T("actions.noName");
+                    if (!locations.TryGetValue(a.Name, out var name)) return Texts.T("actions.noLocation", new { name = a.Name });
+                    actions.Add(Make(Payload(a.Type, name: name), Texts.T("actions.archiveLocation", new { name }), BookContentService.LocationTarget(name)));
                     return null;
                 }
 

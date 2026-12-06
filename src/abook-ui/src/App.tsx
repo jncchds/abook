@@ -22,6 +22,7 @@ const Clarifications = lazy(() => import('./pages/book/Clarifications'))
 const StoryBible = lazy(() => import('./pages/book/StoryBible'))
 const Characters = lazy(() => import('./pages/book/Characters'))
 const PlotThreads = lazy(() => import('./pages/book/PlotThreads'))
+const Locations = lazy(() => import('./pages/book/Locations'))
 const ChapterView = lazy(() => import('./pages/book/ChapterView'))
 const Chapters = lazy(() => import('./pages/book/Chapters'))
 const ChatPage = lazy(() => import('./pages/book/ChatPage'))
@@ -66,6 +67,7 @@ function ProtectedRoutes() {
         <Route path="story-bible" element={<StoryBible />} />
         <Route path="characters" element={<Characters />} />
         <Route path="plot-threads" element={<PlotThreads />} />
+        <Route path="locations" element={<Locations />} />
         <Route path="chapters" element={<Chapters />} />
         <Route path="chapters/:chapterId" element={<ChapterView />} />
         <Route path="chat" element={<ChatPage />} />

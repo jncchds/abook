@@ -5,6 +5,7 @@
     "chapterNotFound": "Kapitel nicht gefunden.",
     "chapterIdNotFound": "Kapitel {id} nicht gefunden.",
     "sectionIdNotFound": "Teil {id} nicht gefunden.",
+    "locationNameTaken": "Es gibt bereits einen Ort namens {name}.",
     "chapterArchived": "Dieses Kapitel ist archiviert. Stelle es zuerst wieder her.",
     "sectionArchived": "Dieser Teil ist archiviert. Stelle ihn zuerst wieder her.",
     "runBusy": "Für dieses Buch läuft bereits ein Agent. Halte ihn zuerst an oder warte, bis er fertig ist.",

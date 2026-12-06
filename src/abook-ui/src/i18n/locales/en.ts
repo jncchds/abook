@@ -681,7 +681,7 @@ const en = {
     },
     proposalType: {
       update_premise: 'Premise', update_story_bible: 'Story Bible', upsert_character: 'Character', archive_character: 'Character',
-      upsert_plot_thread: 'Plot thread', archive_plot_thread: 'Plot thread', add_section: 'New section',
+      upsert_plot_thread: 'Plot thread', archive_plot_thread: 'Plot thread', upsert_location: 'Location', archive_location: 'Location', add_section: 'New section',
       update_section_plan: 'Section plan', move_section: 'Move section', archive_section: 'Remove section',
       add_chapter: 'New chapter', update_chapter_outline: 'Outline', archive_chapter: 'Remove chapter', move_chapter: 'Move chapter',
       write_chapter: 'Write', write_section: 'Write section', revise_chapter: 'Revise', patch_chapter: 'Edit passage',
@@ -751,6 +751,16 @@ const en = {
     placeholderFoundation: 'Discuss the premise and Story Bible, or add characters…',
     inputLabel: 'Message to your co-author',
     send: 'Send',
+  },
+  locations: {
+    add: 'Add Location',
+    name: 'Name',
+    description: 'Description',
+    rules: 'Rules',
+    rulesHint: 'What always holds here: laws, customs, physics, dangers. The writer, editor and checker keep to them.',
+    notes: 'Notes',
+    empty: 'No locations yet. Add a place and its rules, or ask the book chat for one.',
+    archiveHint: 'Archive the location (it can be restored)',
   },
   repeated: {
     title: 'Repeated wording',
@@ -832,6 +842,7 @@ const en = {
     clarifications: 'Clarifications',
     storyBible: 'Story Bible',
     characters: 'Characters',
+    locations: 'Locations',
     plotThreads: 'Plot Threads',
     illustrations: 'Illustrations',
     agentMessages: 'Agent Messages',

@@ -135,6 +135,10 @@ public interface IBookRepository
 
     // Plot Threads
     Task<IEnumerable<PlotThread>> GetPlotThreadsAsync(int bookId);
+    /// <summary>The book's locations by name; archived ones only with <paramref name="includeArchived"/>.</summary>
+    Task<IReadOnlyList<LocationCard>> GetLocationsAsync(int bookId, bool includeArchived = false);
+    Task<LocationCard> AddLocationAsync(LocationCard location);
+    Task UpdateLocationAsync(LocationCard location);
     Task<IEnumerable<PlotThread>> GetAllPlotThreadsAsync(int bookId);
     Task<PlotThread?> GetPlotThreadAsync(int bookId, int threadId);
     Task<PlotThread> AddPlotThreadAsync(PlotThread thread);

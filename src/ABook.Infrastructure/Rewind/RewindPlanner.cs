@@ -104,7 +104,7 @@ public static class RewindPlanner
     // Book first (its phase statuses), then content (sections before the chapters that point at them), proposals last.
     private static int Order(string type) => type switch
     {
-        nameof(Book) => 0, nameof(StoryBible) => 1, nameof(CharacterCard) => 2, nameof(PlotThread) => 3,
+        nameof(Book) => 0, nameof(StoryBible) => 1, nameof(CharacterCard) => 2, nameof(PlotThread) => 3, nameof(LocationCard) => 3,
         nameof(Section) => 4, nameof(Chapter) => 5, nameof(Clarification) => 6, _ => 7,
     };
 
@@ -121,6 +121,7 @@ public static class RewindPlanner
             nameof(Section) => Numbered("section", r.TryGetProperty("Number", out var sn) ? sn.GetRawText() : "?", S("Title")),
             nameof(CharacterCard) => Texts.T("rewind.label.character", new { name = S("Name") }),
             nameof(PlotThread) => Texts.T("rewind.label.thread", new { name = S("Name") }),
+            nameof(LocationCard) => Texts.T("rewind.label.location", new { name = S("Name") }),
             nameof(Clarification) => Texts.T("rewind.label.clarification", new { text = Short(S("Question")) }),
             nameof(ChatProposal) => Texts.T("rewind.label.proposal", new { text = Short(S("Label")) }),
             _ => key.Type,

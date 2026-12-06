@@ -31,6 +31,7 @@ public class ProposalExecutor(
         BookChatActions.UpdatePremise, BookChatActions.UpdateStoryBible,
         BookChatActions.UpsertCharacter, BookChatActions.ArchiveCharacter,
         BookChatActions.UpsertPlotThread, BookChatActions.ArchivePlotThread,
+        BookChatActions.UpsertLocation, BookChatActions.ArchiveLocation,
         BookChatActions.UpdateChapterOutline, BookChatActions.ArchiveChapter,
         BookChatActions.UpdateSectionPlan, BookChatActions.ArchiveSection,
     ];
@@ -580,6 +581,10 @@ public class ProposalExecutor(
                 return (await content.UpsertPlotThreadAsync(bookId, a.Name!, a.Changes), null);
             case BookChatActions.ArchivePlotThread:
                 return (await content.ArchivePlotThreadAsync(bookId, a.Name!), null);
+            case BookChatActions.UpsertLocation:
+                return (await content.UpsertLocationAsync(bookId, a.Name!, a.Changes), null);
+            case BookChatActions.ArchiveLocation:
+                return (await content.ArchiveLocationAsync(bookId, a.Name!), null);
             case BookChatActions.AddChapter:
             {
                 // A chapter of a section added by the same reply: that section, found through the proposal it depends on.
@@ -1115,6 +1120,8 @@ public class ProposalExecutor(
                     await content.RestoreCharacterAsync(bookId, a.Name!, before),
                 BookChatActions.UpsertPlotThread or BookChatActions.ArchivePlotThread =>
                     await content.RestorePlotThreadAsync(bookId, a.Name!, before),
+                BookChatActions.UpsertLocation or BookChatActions.ArchiveLocation =>
+                    await content.RestoreLocationAsync(bookId, a.Name!, before),
                 BookChatActions.AddChapter => await content.ArchiveLastChapterAsync(bookId, TargetId(p, "chapter:")),
                 BookChatActions.UpdateChapterOutline => await content.UpdateChapterOutlineAsync(bookId, a.ChapterId!.Value,
                     BookContentRender.Parse(before).Where(kv => kv.Key != "number").ToDictionary()),

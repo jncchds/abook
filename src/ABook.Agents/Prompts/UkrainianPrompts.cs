@@ -730,6 +730,8 @@ public class UkrainianPrompts : PromptTemplates
         BookChatActions.UpsertPlotThread => "\"name\"; \"changes\" серед description, type (MainPlot|Subplot|CharacterArc|Mystery|Foreshadowing|" +
                                             "WorldBuilding|ThematicThread), status (Active|Resolved|Dormant), introducedChapterNumber, resolvedChapterNumber.",
         BookChatActions.ArchivePlotThread => "\"name\" — видаляє сюжетну лінію (зберігається в архіві).",
+        BookChatActions.UpsertLocation => "\"name\"; \"changes\" з description, rules (що там завжди діє — письменник ніколи цього не порушує), notes. Додає місце або оновлює місце з цією назвою. Глобальні правила світу лишаються в Story Bible.",
+        BookChatActions.ArchiveLocation => "\"name\" — видаляє місце (зберігається в архіві).",
         BookChatActions.AddChapter => "\"changes\" серед title, outline (3-6 речень: ключові події та рішення), povCharacter, " +
                                       "charactersInvolved і plotThreads (імена через кому), foreshadowingNotes, payoffNotes. " +
                                       "Додається після останнього розділу, в окрему частину; з \"section\" = N додається в кінець " +
@@ -784,6 +786,7 @@ public class UkrainianPrompts : PromptTemplates
             - "section_plan": повний план частини "section" (її загальний план, запланована кількість розділів і її розділи).
             - "character": повна картка персонажа "name".
             - "plot_thread": повна сюжетна лінія "name".
+            - "location": повна картка місця "name".
             - "repeated_phrases": звороти, які написані розділи постійно повторюють, з підрахунком (для прохань на кшталт «текст повторюється»).
           Ключам, яких частина не використовує, дай null. Коли просиш частини, напиши в "message" лише короткий рядок про те,
           що прочитаєш, залиш "conflicts" і "actions" порожніми й чекай: частини прийдуть у наступному повідомленні, і тоді ти
@@ -929,6 +932,11 @@ public class UkrainianPrompts : PromptTemplates
     public override string BookChatPartNotWritten => "цей розділ ще не написано — попроси його chapter_plan";
     public override string BookChatPartNoCharacter => "немає персонажа з таким ім'ям";
     public override string BookChatPartNoThread => "немає сюжетної лінії з такою назвою";
+    public override string BookChatPartNoLocation => "немає місця з такою назвою";
+    public override string LocationsHeading => "## Місця (канон — їхні правила там завжди діють)";
+    public override string LocationRulesLabel => "Правила";
+    public override string LocationLabel => "Місце";
+    public override string DigestLocationsHeading => "## Місця";
     public override string RepeatedPhrasesPartHeading => "Звороти, що повторюються в написаних розділах (з підрахунком)";
     public override string BookChatNoRepeatedPhrases => "(жоден зворот не повторюється між розділами настільки часто, щоб його перелічити)";
     public override string BookChatPartUnknownKind => "невідомий вид частини";

@@ -692,7 +692,7 @@ const uk: Messages = {
     },
     proposalType: {
       update_premise: 'Задум', update_story_bible: 'Біблія історії', upsert_character: 'Персонаж', archive_character: 'Персонаж',
-      upsert_plot_thread: 'Сюжетна лінія', archive_plot_thread: 'Сюжетна лінія', add_section: 'Нова частина',
+      upsert_plot_thread: 'Сюжетна лінія', archive_plot_thread: 'Сюжетна лінія', upsert_location: 'Місце', archive_location: 'Місце', add_section: 'Нова частина',
       update_section_plan: 'План частини', move_section: 'Перемістити частину', archive_section: 'Прибрати частину',
       add_chapter: 'Новий розділ', update_chapter_outline: 'План', archive_chapter: 'Прибрати розділ', move_chapter: 'Перемістити розділ',
       write_chapter: 'Написати', write_section: 'Написати частину', revise_chapter: 'Переглянути', patch_chapter: 'Виправити уривок',
@@ -766,6 +766,16 @@ const uk: Messages = {
     placeholderFoundation: 'Обговоріть задум і Біблію історії або додайте персонажів…',
     inputLabel: 'Повідомлення вашому співавторові',
     send: 'Надіслати',
+  },
+  locations: {
+    add: 'Додати місце',
+    name: 'Назва',
+    description: 'Опис',
+    rules: 'Правила',
+    rulesHint: 'Що тут діє завжди: закони, звичаї, фізика, небезпеки. Письменник, редактор і перевірка їх дотримуються.',
+    notes: 'Нотатки',
+    empty: 'Місць поки немає. Додайте місце та його правила або попросіть чат книги.',
+    archiveHint: 'Архівувати місце (його можна відновити)',
   },
   repeated: {
     title: 'Повторювані звороти',
@@ -847,6 +857,7 @@ const uk: Messages = {
     clarifications: 'Уточнення',
     storyBible: 'Біблія історії',
     characters: 'Персонажі',
+    locations: 'Місця',
     plotThreads: 'Сюжетні лінії',
     illustrations: 'Ілюстрації',
     agentMessages: 'Повідомлення агентів',

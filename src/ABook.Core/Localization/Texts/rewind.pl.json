@@ -33,6 +33,7 @@
       "sectionTitled": "Część {n}: {title}",
       "character": "Postać {name}",
       "thread": "Wątek fabularny {name}",
+      "location": "Miejsce {name}",
       "clarification": "Doprecyzowanie „{text}”",
       "proposal": "Propozycja czatu książki „{text}”"
     },

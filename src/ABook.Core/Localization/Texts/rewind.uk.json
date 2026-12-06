@@ -33,6 +33,7 @@
       "sectionTitled": "Частина {n}: {title}",
       "character": "Персонаж {name}",
       "thread": "Сюжетна лінія {name}",
+      "location": "Місце {name}",
       "clarification": "Уточнення «{text}»",
       "proposal": "Пропозиція чату книги «{text}»"
     },

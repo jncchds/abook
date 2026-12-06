@@ -118,6 +118,8 @@
       "archive_character": "Figur",
       "upsert_plot_thread": "Handlungsstrang",
       "archive_plot_thread": "Handlungsstrang",
+      "upsert_location": "Ort",
+      "archive_location": "Ort",
       "add_section": "Neuer Teil",
       "update_section_plan": "Plan des Teils",
       "move_section": "Teil verschieben",

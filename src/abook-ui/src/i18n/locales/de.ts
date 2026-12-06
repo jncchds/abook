@@ -678,7 +678,7 @@ const de: Messages = {
     },
     proposalType: {
       update_premise: 'Prämisse', update_story_bible: 'Story-Bibel', upsert_character: 'Figur', archive_character: 'Figur',
-      upsert_plot_thread: 'Handlungsstrang', archive_plot_thread: 'Handlungsstrang', add_section: 'Neuer Teil',
+      upsert_plot_thread: 'Handlungsstrang', archive_plot_thread: 'Handlungsstrang', upsert_location: 'Ort', archive_location: 'Ort', add_section: 'Neuer Teil',
       update_section_plan: 'Plan des Teils', move_section: 'Teil verschieben', archive_section: 'Teil entfernen',
       add_chapter: 'Neues Kapitel', update_chapter_outline: 'Exposé', archive_chapter: 'Kapitel entfernen', move_chapter: 'Kapitel verschieben',
       write_chapter: 'Schreiben', write_section: 'Teil schreiben', revise_chapter: 'Überarbeiten', patch_chapter: 'Passage ändern',
@@ -748,6 +748,16 @@ const de: Messages = {
     placeholderFoundation: 'Besprich Prämisse und Story-Bibel oder füge Figuren hinzu…',
     inputLabel: 'Nachricht an deinen Co-Autor',
     send: 'Senden',
+  },
+  locations: {
+    add: 'Ort hinzufügen',
+    name: 'Name',
+    description: 'Beschreibung',
+    rules: 'Regeln',
+    rulesHint: 'Was hier immer gilt: Gesetze, Bräuche, Physik, Gefahren. Autor-, Lektorats- und Prüfagent halten sich daran.',
+    notes: 'Notizen',
+    empty: 'Noch keine Orte. Füge einen Ort mit seinen Regeln hinzu oder bitte den Buch-Chat darum.',
+    archiveHint: 'Ort archivieren (kann wiederhergestellt werden)',
   },
   repeated: {
     title: 'Wiederholte Formulierungen',
@@ -829,6 +839,7 @@ const de: Messages = {
     clarifications: 'Klarstellungen',
     storyBible: 'Story-Bibel',
     characters: 'Figuren',
+    locations: 'Orte',
     plotThreads: 'Handlungsstränge',
     illustrations: 'Illustrationen',
     agentMessages: 'Agentennachrichten',

@@ -40,6 +40,7 @@ public class BookContentService : AgentBase
     public const string PartRequestsTarget = "setting:partRequests";
     public static string CharacterTarget(string name) => $"character:{name}";
     public static string ThreadTarget(string name) => $"thread:{name}";
+    public static string LocationTarget(string name) => $"location:{name}";
     public static string ChapterTarget(int chapterId) => $"chapter:{chapterId}";
     public static string ProseTarget(int chapterId) => $"prose:{chapterId}";
     public static string NoteIdTarget(int clarificationId) => $"{NoteTarget}:{clarificationId}";
@@ -65,6 +66,8 @@ public class BookContentService : AgentBase
                 return BookContentRender.Render(await FindCharacterAsync(bookId, key));
             case "thread":
                 return BookContentRender.Render(await FindThreadAsync(bookId, key));
+            case "location":
+                return BookContentRender.Render(await FindLocationAsync(bookId, key));
             case "chapter" when int.TryParse(key, out var id):
                 var outlined = await Repo.GetChapterAsync(bookId, id);
                 return outlined is { IsArchived: false } ? BookContentRender.Render(outlined) : "";
@@ -84,6 +87,9 @@ public class BookContentService : AgentBase
 
     public async Task<PlotThread?> FindThreadAsync(int bookId, string name) =>
         (await Repo.GetPlotThreadsAsync(bookId)).FirstOrDefault(t => t.Name.Equals(name, StringComparison.OrdinalIgnoreCase));
+
+    public async Task<LocationCard?> FindLocationAsync(int bookId, string name) =>
+        (await Repo.GetLocationsAsync(bookId)).FirstOrDefault(l => l.Name.Equals(name, StringComparison.OrdinalIgnoreCase));
 
     // ── Premise and Story Bible ─────────────────────────────────────────────────
 
@@ -361,6 +367,49 @@ public class BookContentService : AgentBase
         rendered.Length == 0
             ? ArchivePlotThreadAsync(bookId, name)
             : UpsertPlotThreadAsync(bookId, name, BookContentRender.Parse(rendered));
+
+    // ── Locations ───────────────────────────────────────────────────────────────
+
+    /// <summary>Adds the location, updates the active one with that name, or brings back an archived one (same rules as characters).</summary>
+    public async Task<ContentChange> UpsertLocationAsync(int bookId, string name, IReadOnlyDictionary<string, string> changes)
+    {
+        name = name.Trim();
+        if (name.Length == 0) throw new InvalidOperationException(Texts.T("content.locationNeedsName"));
+        var all = await Repo.GetLocationsAsync(bookId, includeArchived: true);
+        var location = all.FirstOrDefault(l => !l.IsArchived && l.Name.Equals(name, StringComparison.OrdinalIgnoreCase));
+        var before = BookContentRender.Render(location);
+        string verb = "Updated";
+        if (location is null)
+        {
+            location = all.Where(l => l.IsArchived && l.Name.Equals(name, StringComparison.OrdinalIgnoreCase)).MaxBy(l => l.Id);
+            if (location is not null) { location.IsArchived = false; verb = "BroughtBack"; }
+            else { location = new LocationCard { BookId = bookId, Name = name }; verb = "Added"; }
+        }
+
+        var fields = BookContentRender.Merge(BookContentRender.Fields(location), changes);
+        location.Description = fields["description"];
+        location.Rules = fields["rules"];
+        location.Notes = fields["notes"];
+        if (location.Id == 0) location = await Repo.AddLocationAsync(location);
+        else await Repo.UpdateLocationAsync(location);
+        return new ContentChange(Texts.T($"content.location.{verb}", new { name = location.Name }), before, BookContentRender.Render(location));
+    }
+
+    public async Task<ContentChange> ArchiveLocationAsync(int bookId, string name)
+    {
+        var location = await FindLocationAsync(bookId, name)
+            ?? throw new InvalidOperationException(Texts.T("content.noLocation", new { name }));
+        var before = BookContentRender.Render(location);
+        location.IsArchived = true;
+        await Repo.UpdateLocationAsync(location);
+        return new ContentChange(Texts.T("content.locationArchived", new { name = location.Name }), before, "");
+    }
+
+    /// <summary>Puts a location back to <paramref name="rendered"/>; "" archives the one the chat added.</summary>
+    public Task<ContentChange> RestoreLocationAsync(int bookId, string name, string rendered) =>
+        rendered.Length == 0
+            ? ArchiveLocationAsync(bookId, name)
+            : UpsertLocationAsync(bookId, name, BookContentRender.Parse(rendered));
 
     // ── Chapters (append-only: a new chapter always goes at the end) ────────────
 

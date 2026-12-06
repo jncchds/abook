@@ -358,7 +358,7 @@ public class ContinuityCheckerAgent : AgentBase
             .OrderBy(c => c.Number)
             .ToList();
 
-        return Prompts.Current.EstablishedFacts(bible, cards, threads, priorChapters);
+        return Prompts.Current.EstablishedFacts(bible, cards, threads, priorChapters, await ChapterLocationsAsync(bookId, chapter));
     }
 
     /// <summary>
@@ -370,6 +370,7 @@ public class ContinuityCheckerAgent : AgentBase
         var bible = await Repo.GetStoryBibleAsync(bookId);
         var cards = (await Repo.GetCharacterCardsAsync(bookId)).ToList();
         var threads = (await Repo.GetPlotThreadsAsync(bookId)).ToList();
-        return (Prompts.Current.CheckerStructuredContext(bible, cards, threads), bible);
+        // Every location: its rules are canon wherever a scene takes place there.
+        return (Prompts.Current.CheckerStructuredContext(bible, cards, threads, await Repo.GetLocationsAsync(bookId)), bible);
     }
 }

@@ -172,6 +172,7 @@ public sealed class BookRewinder(AppDbContext db) : IBookRewinder
         await AddRows(db.StoryBibles.Where(x => x.BookId == bookId));
         await AddRows(db.CharacterCards.Where(x => x.BookId == bookId));
         await AddRows(db.PlotThreads.Where(x => x.BookId == bookId));
+        await AddRows(db.LocationCards.Where(x => x.BookId == bookId));
         await AddRows(db.Clarifications.Where(x => x.BookId == bookId));
         await AddRows(db.ChatProposals.Where(x => x.BookId == bookId));
 
@@ -214,6 +215,7 @@ public sealed class BookRewinder(AppDbContext db) : IBookRewinder
                 case nameof(PlotThread): await RestoreCardAsync<PlotThread, PlotThreadVersion>(change, nameof(PlotThreadVersion.PlotThreadId), ct); break;
                 case nameof(Clarification): await RestoreCardAsync<Clarification, ClarificationVersion>(change, nameof(ClarificationVersion.ClarificationId), ct); break;
                 case nameof(Section): await RestoreRowAsync<Section>(change, ct); break;
+                case nameof(LocationCard): await RestoreRowAsync<LocationCard>(change, ct); break;
                 case nameof(ChatProposal): await RestoreProposalAsync(change, ct); break;
             }
         }

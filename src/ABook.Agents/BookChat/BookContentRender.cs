@@ -20,6 +20,9 @@ public static class BookContentRender
     public static readonly string[] ThreadFields =
         ["description", "type", "status", "introducedChapterNumber", "resolvedChapterNumber"];
 
+    /// <summary>Location fields the chat may change; the name identifies the location.</summary>
+    public static readonly string[] LocationFields = ["description", "rules", "notes"];
+
     public static readonly string[] ChapterFields =
         ["title", "outline", "povCharacter", "charactersInvolved", "plotThreads", "foreshadowingNotes", "payoffNotes"];
 
@@ -60,6 +63,14 @@ public static class BookContentRender
         ["status"] = t.Status.ToString(),
         ["introducedChapterNumber"] = t.IntroducedChapterNumber?.ToString() ?? "",
         ["resolvedChapterNumber"] = t.ResolvedChapterNumber?.ToString() ?? "",
+    };
+
+    public static Dictionary<string, string> Fields(LocationCard l) => new()
+    {
+        ["name"] = l.Name,
+        ["description"] = l.Description,
+        ["rules"] = l.Rules,
+        ["notes"] = l.Notes,
     };
 
     public static Dictionary<string, string> Fields(Chapter c) => new()
@@ -110,6 +121,7 @@ public static class BookContentRender
     public static string Render(StoryBible? b) => b is null ? "" : Json(Fields(b));
     public static string Render(CharacterCard? c) => c is null ? "" : Json(Fields(c));
     public static string Render(PlotThread? t) => t is null ? "" : Json(Fields(t));
+    public static string Render(LocationCard? l) => l is null ? "" : Json(Fields(l));
     public static string Render(Chapter? c) => c is null ? "" : Json(Fields(c));
 
     /// <summary>Reads a rendering back into its fields; empty for "" (the thing did not exist).</summary>

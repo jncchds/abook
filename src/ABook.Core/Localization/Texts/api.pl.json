@@ -5,6 +5,7 @@
     "chapterNotFound": "Nie znaleziono rozdziału.",
     "chapterIdNotFound": "Nie znaleziono rozdziału {id}.",
     "sectionIdNotFound": "Nie znaleziono części {id}.",
+    "locationNameTaken": "Istnieje już miejsce o nazwie {name}.",
     "chapterArchived": "Ten rozdział jest zarchiwizowany. Najpierw go przywróć.",
     "sectionArchived": "Ta część jest zarchiwizowana. Najpierw ją przywróć.",
     "runBusy": "Dla tej książki działa już agent. Najpierw go zatrzymaj albo poczekaj, aż skończy.",

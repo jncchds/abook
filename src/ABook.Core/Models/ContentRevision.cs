@@ -14,7 +14,7 @@ public class ContentRevision
 {
     public long Id { get; set; }
     public int BookId { get; set; }
-    /// <summary>The entity's CLR type name: Book, Chapter, StoryBible, CharacterCard, PlotThread, Clarification, ChatProposal.</summary>
+    /// <summary>The entity's CLR type name: Book, Chapter, StoryBible, CharacterCard, PlotThread, LocationCard, Clarification, ChatProposal.</summary>
     public string EntityType { get; set; } = string.Empty;
     public int EntityId { get; set; }
     public ContentRevisionOp Op { get; set; }

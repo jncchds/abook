@@ -27,6 +27,7 @@ public partial class AppDbContext : DbContext
     public DbSet<StoryBible> StoryBibles => Set<StoryBible>();
     public DbSet<CharacterCard> CharacterCards => Set<CharacterCard>();
     public DbSet<PlotThread> PlotThreads => Set<PlotThread>();
+    public DbSet<LocationCard> LocationCards => Set<LocationCard>();
     public DbSet<AgentRun> AgentRuns => Set<AgentRun>();
     public DbSet<ChapterEmbedding> ChapterEmbeddings => Set<ChapterEmbedding>();
     public DbSet<LlmPreset> LlmPresets => Set<LlmPreset>();
@@ -286,6 +287,18 @@ public partial class AppDbContext : DbContext
              .WithMany(x => x.PlotThreads)
              .HasForeignKey(x => x.BookId)
              .OnDelete(DeleteBehavior.Cascade);
+        });
+
+        modelBuilder.Entity<LocationCard>(l =>
+        {
+            l.HasKey(x => x.Id);
+            l.Property(x => x.Name).IsRequired().HasMaxLength(300);
+            l.Property(x => x.IsArchived).HasDefaultValue(false);
+            l.HasOne(x => x.Book)
+             .WithMany(x => x.Locations)
+             .HasForeignKey(x => x.BookId)
+             .OnDelete(DeleteBehavior.Cascade);
+            l.HasIndex(x => x.BookId);
         });
 
         modelBuilder.Entity<PlotThreadVersion>(v =>

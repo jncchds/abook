@@ -730,6 +730,8 @@ public class GermanPrompts : PromptTemplates
         BookChatActions.UpsertPlotThread => "\"name\"; \"changes\" unter description, type (MainPlot|Subplot|CharacterArc|Mystery|Foreshadowing|" +
                                             "WorldBuilding|ThematicThread), status (Active|Resolved|Dormant), introducedChapterNumber, resolvedChapterNumber.",
         BookChatActions.ArchivePlotThread => "\"name\" — entfernt den Handlungsstrang (bleibt im Archiv).",
+        BookChatActions.UpsertLocation => "\"name\"; \"changes\" unter description, rules (was dort immer gilt — der Autor-Agent bricht es nie), notes. Fügt den Ort hinzu oder aktualisiert den mit diesem Namen. Die globalen Regeln der Welt bleiben in der Story Bible.",
+        BookChatActions.ArchiveLocation => "\"name\" — entfernt den Ort (bleibt im Archiv).",
         BookChatActions.AddChapter => "\"changes\" unter title, outline (3-6 Sätze: die wichtigsten Ereignisse und Entscheidungen), povCharacter, " +
                                       "charactersInvolved und plotThreads (kommagetrennte Namen), foreshadowingNotes, payoffNotes. " +
                                       "Wird nach dem letzten Kapitel in einem eigenen Teil angefügt; mit \"section\" = N am Ende von " +
@@ -784,6 +786,7 @@ public class GermanPrompts : PromptTemplates
             - "section_plan": der vollständige Plan des Teils "section" (sein Gesamtplan, geplante Kapitelzahl und seine Kapitel).
             - "character": die vollständige Karte der Figur "name".
             - "plot_thread": der vollständige Handlungsstrang "name".
+            - "location": die vollständige Karte des Ortes "name".
             - "repeated_phrases": die Formulierungen, die die geschriebenen Kapitel immer wieder verwenden, gezählt (für Anfragen wie „der Text wiederholt sich“).
           Setze die Schlüssel, die ein Teil nicht verwendet, auf null. Wenn du Teile anforderst, schreibe in "message" nur eine kurze Zeile darüber,
           was du lesen wirst, lass "conflicts" und "actions" leer und warte: Die Teile kommen in der nächsten Nachricht, und dann
@@ -929,6 +932,11 @@ public class GermanPrompts : PromptTemplates
     public override string BookChatPartNotWritten => "dieses Kapitel ist noch nicht geschrieben — fordere seinen chapter_plan an";
     public override string BookChatPartNoCharacter => "es gibt keine Figur mit diesem Namen";
     public override string BookChatPartNoThread => "es gibt keinen Handlungsstrang mit diesem Namen";
+    public override string BookChatPartNoLocation => "es gibt keinen Ort mit diesem Namen";
+    public override string LocationsHeading => "## Orte (kanonisch — ihre Regeln gelten dort immer)";
+    public override string LocationRulesLabel => "Regeln";
+    public override string LocationLabel => "Ort";
+    public override string DigestLocationsHeading => "## Orte";
     public override string RepeatedPhrasesPartHeading => "Formulierungen, die die geschriebenen Kapitel wiederholen (gezählt)";
     public override string BookChatNoRepeatedPhrases => "(keine Formulierung wiederholt sich über Kapitel hinweg oft genug, um sie aufzuführen)";
     public override string BookChatPartUnknownKind => "unbekannte Art von Teil";

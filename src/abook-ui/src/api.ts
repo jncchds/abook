@@ -801,6 +801,30 @@ export const getPlotThreadHistory = (bookId: number, threadId: number) =>
 export const restorePlotThreadVersion = (bookId: number, threadId: number, versionId: number) =>
   api.post<PlotThread>(`/books/${bookId}/plot-threads/${threadId}/history/${versionId}/restore`)
 
+// Locations
+export interface LocationCard {
+  id: number
+  bookId: number
+  name: string
+  description: string
+  rules: string
+  notes: string
+  isArchived?: boolean
+  createdAt?: string
+  updatedAt?: string
+}
+export type LocationInput = Pick<LocationCard, 'name' | 'description' | 'rules' | 'notes'>
+export const getLocations = (bookId: number, includeArchived = false, signal?: AbortSignal) =>
+  api.get<LocationCard[]>(`/books/${bookId}/locations`, { params: includeArchived ? { includeArchived: true } : undefined, signal })
+export const createLocation = (bookId: number, data: LocationInput) =>
+  api.post<LocationCard>(`/books/${bookId}/locations`, data)
+export const updateLocation = (bookId: number, locationId: number, data: LocationInput) =>
+  api.put<LocationCard>(`/books/${bookId}/locations/${locationId}`, data)
+export const archiveLocation = (bookId: number, locationId: number) =>
+  api.post<LocationCard>(`/books/${bookId}/locations/${locationId}/archive`)
+export const restoreLocation = (bookId: number, locationId: number) =>
+  api.post<LocationCard>(`/books/${bookId}/locations/${locationId}/restore`)
+
 // LLM Presets
 export interface LlmPreset extends LlmSettings {
   id: number

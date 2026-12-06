@@ -138,6 +138,8 @@
       "archive_character": "Персонаж",
       "upsert_plot_thread": "Сюжетна лінія",
       "archive_plot_thread": "Сюжетна лінія",
+      "upsert_location": "Місце",
+      "archive_location": "Місце",
       "add_section": "Нова частина",
       "update_section_plan": "План частини",
       "move_section": "Перемістити частину",

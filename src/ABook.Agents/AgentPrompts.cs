@@ -1074,7 +1074,8 @@ public class PromptTemplates
 
     /// <summary>Story Bible, relevant character cards and plot threads, plus retrieved prior-chapter passages.</summary>
     public string WriterContext(
-        StoryBible? bible, IReadOnlyList<CharacterCard> cards, IReadOnlyList<PlotThread> threads, ChapterRag rag)
+        StoryBible? bible, IReadOnlyList<CharacterCard> cards, IReadOnlyList<PlotThread> threads, ChapterRag rag,
+        IReadOnlyList<LocationCard>? locations = null)
     {
         var sb = new StringBuilder();
 
@@ -1105,6 +1106,8 @@ public class PromptTemplates
                     sb.AppendLine($"  {WriterArcLabel}: {card.Arc}");
             }
         }
+
+        sb.Append(LocationsBlock(locations ?? []));
 
         if (threads.Count > 0)
         {
@@ -1147,7 +1150,8 @@ public class PromptTemplates
     /// author's style, state and rules for this chapter. Appended to the editor's system prompt.
     /// </summary>
     public string EditorChapterContext(Book book, Chapter chapter, ChapterNotes notes, string sectionContext,
-        StoryBible? bible, IReadOnlyList<CharacterCard> cards, IReadOnlyList<PlotThread> threads)
+        StoryBible? bible, IReadOnlyList<CharacterCard> cards, IReadOnlyList<PlotThread> threads,
+        IReadOnlyList<LocationCard>? locations = null)
     {
         var sb = new StringBuilder();
         sb.AppendLine($"\n{EditorPlanHeading}");
@@ -1156,7 +1160,7 @@ public class PromptTemplates
         sb.AppendLine($"\n{Chapter(chapter.Number)}: {chapter.Title}");
         if (!string.IsNullOrWhiteSpace(chapter.Outline)) sb.AppendLine($"{OutlineLabel}: {chapter.Outline.Trim()}");
         if (chapter.PovCharacter.Length > 0) sb.AppendLine($"{PovLabel}: {chapter.PovCharacter}");
-        sb.Append(WriterContext(bible, cards, threads, ChapterRag.Empty));
+        sb.Append(WriterContext(bible, cards, threads, ChapterRag.Empty, locations));
         sb.Append(StyleBlock(notes)).Append(StateBlock(notes)).Append(RulesBlock(notes));
         return sb.ToString();
     }
@@ -1394,6 +1398,9 @@ public class PromptTemplates
         BookChatActions.UpsertPlotThread => "\"name\"; \"changes\" among description, type (MainPlot|Subplot|CharacterArc|Mystery|Foreshadowing|" +
                                             "WorldBuilding|ThematicThread), status (Active|Resolved|Dormant), introducedChapterNumber, resolvedChapterNumber.",
         BookChatActions.ArchivePlotThread => "\"name\" — removes the plot thread (kept in the archive).",
+        BookChatActions.UpsertLocation => "\"name\"; \"changes\" among description, rules (what always holds there — the writer never breaks it), notes. " +
+                                          "Adds the location, or updates the one with that name. The world's global rules stay in the Story Bible.",
+        BookChatActions.ArchiveLocation => "\"name\" — removes the location (kept in the archive).",
         BookChatActions.AddChapter => "\"changes\" among title, outline (3-6 sentences: the key events and decisions), povCharacter, " +
                                       "charactersInvolved and plotThreads (comma-separated names), foreshadowingNotes, payoffNotes. " +
                                       "Added after the last chapter, in a section of its own; with \"section\" = N it is added at the end of " +
@@ -1448,6 +1455,7 @@ public class PromptTemplates
             - "section_plan": the full plan of Section "section" (its overall plan, planned chapter count and its chapters).
             - "character": the full card of the character "name".
             - "plot_thread": the full plot thread "name".
+            - "location": the full card of the location "name".
             - "repeated_phrases": the wordings the written chapters keep repeating, counted (for "the text repeats itself" requests).
           Set the keys a part does not use to null. When you ask for parts, put only a short line in "message" saying what
           you will read, leave "conflicts" and "actions" empty, and wait: the parts come back in the next message and you
@@ -1495,7 +1503,7 @@ public class PromptTemplates
     public string BookChatDigest(
         Book book, bool bibleLocked, StoryBible? bible, IReadOnlyList<CharacterCard> characters, IReadOnlyList<PlotThread> threads,
         IReadOnlyList<Chapter> chapters, IReadOnlyCollection<string> focusNames, int budget = BookChatDigestBudget,
-        IReadOnlyList<Section>? sections = null)
+        IReadOnlyList<Section>? sections = null, IReadOnlyList<LocationCard>? locations = null)
     {
         var head = new StringBuilder();
         head.AppendLine(DigestHeading);
@@ -1526,6 +1534,20 @@ public class PromptTemplates
         if (threads.Count == 0) head.AppendLine(NoneYet);
         foreach (var t in threads)
             head.AppendLine($"- {t.Name} ({t.Type}, {t.Status}): {t.Description}");
+
+        if (locations is { Count: > 0 })
+        {
+            // Rules in full — they are canon; the description cut to a line.
+            head.AppendLine($"\n{DigestLocationsHeading}");
+            foreach (var l in locations)
+            {
+                var description = l.Description.Trim().Replace('\n', ' ');
+                head.Append($"- {l.Name}");
+                if (description.Length > 0) head.Append($": {(description.Length > 200 ? description[..200] + "…" : description)}");
+                if (!string.IsNullOrWhiteSpace(l.Rules)) head.Append($" | {LocationRulesLabel}: {l.Rules.Trim().Replace('\n', ' ')}");
+                head.AppendLine();
+            }
+        }
 
         var bySection = sections?.Where(s => !s.IsArchived).ToDictionary(s => s.Id);
         if (bySection is { Count: > 0 })
@@ -1742,6 +1764,28 @@ public class PromptTemplates
     public virtual string ChaptersListLabel => "chapters";
     public virtual string CharacterLabel => "Character";
     public virtual string PlotThreadLabel => "Plot thread";
+    public virtual string LocationLabel => "Location";
+    public virtual string LocationsHeading => "## Locations (canonical — their rules always hold there)";
+    public virtual string LocationRulesLabel => "Rules";
+    public virtual string DigestLocationsHeading => "## Locations";
+
+    /// <summary>Location cards with their rules; empty when there are none.</summary>
+    public string LocationsBlock(IReadOnlyList<LocationCard> locations)
+    {
+        if (locations.Count == 0) return "";
+        var sb = new StringBuilder($"\n{LocationsHeading}\n");
+        foreach (var l in locations)
+        {
+            sb.AppendLine($"\n**{l.Name}**");
+            if (!string.IsNullOrWhiteSpace(l.Description)) sb.AppendLine($"  {l.Description.Trim()}");
+            if (!string.IsNullOrWhiteSpace(l.Rules)) sb.AppendLine($"  {LocationRulesLabel}: {l.Rules.Trim()}");
+            if (!string.IsNullOrWhiteSpace(l.Notes)) sb.AppendLine($"  {NotesLabel}: {l.Notes.Trim()}");
+        }
+        return sb.ToString();
+    }
+
+    public BookChatPart BookChatLocationPart(LocationCard l) =>
+        new($"{LocationLabel}: {l.Name}", FieldLines(BookContentRender.Fields(l).Where(kv => kv.Key != "name")));
 
     public BookChatPart BookChatChapterTextPart(Chapter c, string text) =>
         new($"{Chapter(c.Number)}: {c.Title} — {FullTextLabel}", text);
@@ -1777,6 +1821,7 @@ public class PromptTemplates
     public virtual string BookChatPartNotWritten => "this chapter is not written yet — ask for its chapter_plan";
     public virtual string BookChatPartNoCharacter => "there is no character with that name";
     public virtual string BookChatPartNoThread => "there is no plot thread with that name";
+    public virtual string BookChatPartNoLocation => "there is no location with that name";
     public virtual string RepeatedPhrasesPartHeading => "Wordings the written chapters repeat (counted)";
     public virtual string BookChatNoRepeatedPhrases => "(no wording is repeated across chapters often enough to list)";
 
@@ -1910,7 +1955,7 @@ public class PromptTemplates
     /// <summary>World rules, relevant character cards and plot threads, and prior chapter synopses.</summary>
     public string EstablishedFacts(
         StoryBible? bible, IReadOnlyList<CharacterCard> cards, IReadOnlyList<PlotThread> threads,
-        IReadOnlyList<Chapter> priorChapters)
+        IReadOnlyList<Chapter> priorChapters, IReadOnlyList<LocationCard>? locations = null)
     {
         var sb = new StringBuilder();
 
@@ -1926,6 +1971,8 @@ public class PromptTemplates
             foreach (var card in cards)
                 AppendCharacterCard(card, sb);
         }
+
+        sb.Append(LocationsBlock(locations ?? []));
 
         if (threads.Count > 0)
         {
@@ -1961,7 +2008,8 @@ public class PromptTemplates
 
     /// <summary>Story Bible plus every character card and plot thread.</summary>
     public string CheckerStructuredContext(
-        StoryBible? bible, IReadOnlyList<CharacterCard> cards, IReadOnlyList<PlotThread> threads)
+        StoryBible? bible, IReadOnlyList<CharacterCard> cards, IReadOnlyList<PlotThread> threads,
+        IReadOnlyList<LocationCard>? locations = null)
     {
         var sb = new StringBuilder();
 
@@ -1982,6 +2030,8 @@ public class PromptTemplates
             foreach (var card in cards)
                 AppendCharacterCard(card, sb);
         }
+
+        sb.Append(LocationsBlock(locations ?? []));
 
         if (threads.Count > 0)
         {

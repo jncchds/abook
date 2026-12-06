@@ -12,7 +12,7 @@ public enum RewindChangeKind
 }
 
 /// <summary>One change a rewind makes, in words for the preview.</summary>
-/// <param name="EntityType">Book, Chapter, StoryBible, CharacterCard, PlotThread, Clarification or ChatProposal.</param>
+/// <param name="EntityType">Book, Chapter, StoryBible, CharacterCard, PlotThread, LocationCard, Clarification or ChatProposal.</param>
 /// <param name="Label">"Chapter 3: The Start", "Mortimer", "Story Bible"…</param>
 /// <param name="Fields">For a restore: what goes back ("text", "outline", "status"…).</param>
 public sealed record RewindChange(string EntityType, int EntityId, RewindChangeKind Kind, string Label, IReadOnlyList<string> Fields);

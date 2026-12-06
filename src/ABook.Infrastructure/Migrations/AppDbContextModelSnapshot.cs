@@ -1396,6 +1396,52 @@ namespace ABook.Infrastructure.Migrations
                     b.ToTable("LlmPresets");
                 });
 
+            modelBuilder.Entity("ABook.Core.Models.LocationCard", b =>
+                {
+                    b.Property<int>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("integer");
+
+                    NpgsqlPropertyBuilderExtensions.UseIdentityByDefaultColumn(b.Property<int>("Id"));
+
+                    b.Property<int>("BookId")
+                        .HasColumnType("integer");
+
+                    b.Property<DateTime>("CreatedAt")
+                        .HasColumnType("timestamp with time zone");
+
+                    b.Property<string>("Description")
+                        .IsRequired()
+                        .HasColumnType("text");
+
+                    b.Property<bool>("IsArchived")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("boolean")
+                        .HasDefaultValue(false);
+
+                    b.Property<string>("Name")
+                        .IsRequired()
+                        .HasMaxLength(300)
+                        .HasColumnType("character varying(300)");
+
+                    b.Property<string>("Notes")
+                        .IsRequired()
+                        .HasColumnType("text");
+
+                    b.Property<string>("Rules")
+                        .IsRequired()
+                        .HasColumnType("text");
+
+                    b.Property<DateTime>("UpdatedAt")
+                        .HasColumnType("timestamp with time zone");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("BookId");
+
+                    b.ToTable("LocationCards");
+                });
+
             modelBuilder.Entity("ABook.Core.Models.PlotThread", b =>
                 {
                     b.Property<int>("Id")
@@ -2390,6 +2436,17 @@ namespace ABook.Infrastructure.Migrations
                     b.Navigation("User");
                 });
 
+            modelBuilder.Entity("ABook.Core.Models.LocationCard", b =>
+                {
+                    b.HasOne("ABook.Core.Models.Book", "Book")
+                        .WithMany("Locations")
+                        .HasForeignKey("BookId")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired();
+
+                    b.Navigation("Book");
+                });
+
             modelBuilder.Entity("ABook.Core.Models.PlotThread", b =>
                 {
                     b.HasOne("ABook.Core.Models.Book", "Book")
@@ -2547,6 +2604,8 @@ namespace ABook.Infrastructure.Migrations
                     b.Navigation("DerivedBooks");
 
                     b.Navigation("LlmConfigurations");
+
+                    b.Navigation("Locations");
 
                     b.Navigation("PlotThreads");
 

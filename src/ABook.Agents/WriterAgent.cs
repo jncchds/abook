@@ -76,6 +76,6 @@ public class WriterAgent : AgentBase
     {
         var (cards, threads) = await ChapterCastAsync(bookId, chapter);
         var rag = await GetChapterRagAsync(bookId, chapter, config, includeRepeatedPhrases: false, ct);
-        return Prompts.Current.WriterContext(bible, cards, threads, rag);
+        return Prompts.Current.WriterContext(bible, cards, threads, rag, await ChapterLocationsAsync(bookId, chapter));
     }
 }

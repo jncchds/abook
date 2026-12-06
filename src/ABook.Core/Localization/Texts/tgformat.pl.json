@@ -138,6 +138,8 @@
       "archive_character": "Postać",
       "upsert_plot_thread": "Wątek fabularny",
       "archive_plot_thread": "Wątek fabularny",
+      "upsert_location": "Miejsce",
+      "archive_location": "Miejsce",
       "add_section": "Nowa część",
       "update_section_plan": "Plan części",
       "move_section": "Przenieś część",

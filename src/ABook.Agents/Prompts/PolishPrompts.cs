@@ -730,6 +730,8 @@ public class PolishPrompts : PromptTemplates
         BookChatActions.UpsertPlotThread => "\"name\"; \"changes\" spośród description, type (MainPlot|Subplot|CharacterArc|Mystery|Foreshadowing|" +
                                             "WorldBuilding|ThematicThread), status (Active|Resolved|Dormant), introducedChapterNumber, resolvedChapterNumber.",
         BookChatActions.ArchivePlotThread => "\"name\" — usuwa wątek (zostaje w archiwum).",
+        BookChatActions.UpsertLocation => "\"name\"; \"changes\" spośród description, rules (co zawsze obowiązuje w tym miejscu — pisarz nigdy tego nie łamie), notes. Dodaje miejsce albo aktualizuje to o tej nazwie. Globalne zasady świata zostają w Story Bible.",
+        BookChatActions.ArchiveLocation => "\"name\" — usuwa miejsce (zostaje w archiwum).",
         BookChatActions.AddChapter => "\"changes\" spośród title, outline (3-6 zdań: kluczowe wydarzenia i decyzje), povCharacter, " +
                                       "charactersInvolved i plotThreads (imiona oddzielone przecinkami), foreshadowingNotes, payoffNotes. " +
                                       "Dodawany po ostatnim rozdziale, we własnej części; z \"section\" = N dodawany na końcu " +
@@ -784,6 +786,7 @@ public class PolishPrompts : PromptTemplates
             - "section_plan": pełny plan części "section" (jej ogólny plan, planowana liczba rozdziałów i jej rozdziały).
             - "character": pełna karta postaci "name".
             - "plot_thread": pełny wątek "name".
+            - "location": pełna karta miejsca "name".
             - "repeated_phrases": sformułowania, które napisane rozdziały ciągle powtarzają, z liczbą wystąpień (przy prośbach typu „tekst się powtarza”).
           Kluczom, których fragment nie używa, nadaj null. Gdy prosisz o fragmenty, w "message" napisz tylko krótki wiersz o tym,
           co przeczytasz, zostaw "conflicts" i "actions" puste i czekaj: fragmenty przyjdą w następnej wiadomości, a wtedy
@@ -929,6 +932,11 @@ public class PolishPrompts : PromptTemplates
     public override string BookChatPartNotWritten => "ten rozdział nie jest jeszcze napisany — poproś o jego chapter_plan";
     public override string BookChatPartNoCharacter => "nie ma postaci o takim imieniu";
     public override string BookChatPartNoThread => "nie ma wątku o takiej nazwie";
+    public override string BookChatPartNoLocation => "nie ma miejsca o takiej nazwie";
+    public override string LocationsHeading => "## Miejsca (kanoniczne — ich zasady zawsze tam obowiązują)";
+    public override string LocationRulesLabel => "Zasady";
+    public override string LocationLabel => "Miejsce";
+    public override string DigestLocationsHeading => "## Miejsca";
     public override string RepeatedPhrasesPartHeading => "Sformułowania powtarzane w napisanych rozdziałach (policzone)";
     public override string BookChatNoRepeatedPhrases => "(żadne sformułowanie nie powtarza się między rozdziałami na tyle często, by je wymienić)";
     public override string BookChatPartUnknownKind => "nieznany rodzaj fragmentu";

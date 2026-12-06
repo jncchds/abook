@@ -730,6 +730,8 @@ public class RussianPrompts : PromptTemplates
         BookChatActions.UpsertPlotThread => "\"name\"; \"changes\" среди description, type (MainPlot|Subplot|CharacterArc|Mystery|Foreshadowing|" +
                                             "WorldBuilding|ThematicThread), status (Active|Resolved|Dormant), introducedChapterNumber, resolvedChapterNumber.",
         BookChatActions.ArchivePlotThread => "\"name\" — удаляет сюжетную линию (сохраняется в архиве).",
+        BookChatActions.UpsertLocation => "\"name\"; \"changes\" из description, rules (что там всегда действует — писатель никогда это не нарушает), notes. Добавляет место или обновляет место с этим названием. Глобальные правила мира остаются в Story Bible.",
+        BookChatActions.ArchiveLocation => "\"name\" — удаляет место (сохраняется в архиве).",
         BookChatActions.AddChapter => "\"changes\" среди title, outline (3-6 предложений: ключевые события и решения), povCharacter, " +
                                       "charactersInvolved и plotThreads (имена через запятую), foreshadowingNotes, payoffNotes. " +
                                       "Добавляется после последней главы, в отдельную часть; с \"section\" = N добавляется в конец " +
@@ -784,6 +786,7 @@ public class RussianPrompts : PromptTemplates
             - "section_plan": полный план части "section" (её общий план, запланированное число глав и её главы).
             - "character": полная карточка персонажа "name".
             - "plot_thread": полная сюжетная линия "name".
+            - "location": полная карточка места "name".
             - "repeated_phrases": обороты, которые написанные главы постоянно повторяют, с подсчётом (для просьб вроде «текст повторяется»).
           Ключам, которые часть не использует, дай null. Когда просишь части, напиши в "message" только короткую строку о том,
           что прочитаешь, оставь "conflicts" и "actions" пустыми и жди: части придут в следующем сообщении, и тогда ты
@@ -929,6 +932,11 @@ public class RussianPrompts : PromptTemplates
     public override string BookChatPartNotWritten => "эта глава ещё не написана — попроси её chapter_plan";
     public override string BookChatPartNoCharacter => "нет персонажа с таким именем";
     public override string BookChatPartNoThread => "нет сюжетной линии с таким названием";
+    public override string BookChatPartNoLocation => "нет места с таким названием";
+    public override string LocationsHeading => "## Места (канон — их правила там всегда действуют)";
+    public override string LocationRulesLabel => "Правила";
+    public override string LocationLabel => "Место";
+    public override string DigestLocationsHeading => "## Места";
     public override string RepeatedPhrasesPartHeading => "Обороты, повторяющиеся в написанных главах (с подсчётом)";
     public override string BookChatNoRepeatedPhrases => "(ни один оборот не повторяется между главами настолько часто, чтобы его перечислить)";
     public override string BookChatPartUnknownKind => "неизвестный вид части";

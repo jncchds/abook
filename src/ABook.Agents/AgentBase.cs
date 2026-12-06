@@ -587,6 +587,22 @@ public abstract class AgentBase
     /// The character cards and plot threads a chapter involves: the ones its plan names, otherwise the protagonists and
     /// antagonists and the threads active by its section.
     /// </summary>
+    /// <summary>
+    /// The locations a chapter involves: those named in its title, plan or prose (case ignored). Their rules go to the
+    /// writer, the editor and the checks for that chapter.
+    /// </summary>
+    protected async Task<IReadOnlyList<LocationCard>> ChapterLocationsAsync(int bookId, Chapter chapter) =>
+        LocationsNamedIn(await Repo.GetLocationsAsync(bookId), chapter);
+
+    /// <summary>The locations a chapter names in its title, plan or prose (case-insensitive).</summary>
+    public static IReadOnlyList<LocationCard> LocationsNamedIn(IEnumerable<LocationCard> locations, Chapter chapter)
+    {
+        var text = string.Join('\n', chapter.Title, chapter.Outline, chapter.ForeshadowingNotes, chapter.PayoffNotes, chapter.Content);
+        return locations
+            .Where(l => l.Name.Trim().Length > 0 && text.Contains(l.Name.Trim(), StringComparison.OrdinalIgnoreCase))
+            .ToList();
+    }
+
     protected async Task<(List<CharacterCard> Cards, List<PlotThread> Threads)> ChapterCastAsync(int bookId, Chapter chapter)
     {
         var allCards = await Repo.GetCharacterCardsAsync(bookId);

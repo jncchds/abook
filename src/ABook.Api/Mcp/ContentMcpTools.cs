@@ -346,6 +346,64 @@ public class ContentMcpTools : McpToolBase
         return JsonSerializer.Serialize(new { deleted = true, threadId }, JsonOptions);
     }
 
+    // ── Locations ─────────────────────────────────────────────────────────────
+
+    [McpServerTool(Name = "list_locations", ReadOnly = true)]
+    [Description("List the book's locations: places with a description, their own rules (what is always true there) and notes.")]
+    public async Task<string> ListLocations(
+        [Description("The book ID.")] int bookId,
+        [Description("Include archived locations.")] bool includeArchived = false)
+    {
+        await GetOwnedBookAsync(bookId, _repo);
+        var locations = await _repo.GetLocationsAsync(bookId, includeArchived);
+        return JsonSerializer.Serialize(locations.Select(l => new { l.Id, l.Name, l.Description, l.Rules, l.Notes, l.IsArchived }), JsonOptions);
+    }
+
+    [McpServerTool(Name = "upsert_location")]
+    [Description("Add a location, or update the active location with this name. Provide only the fields you want to change.")]
+    public async Task<string> UpsertLocation(
+        [Description("The book ID.")] int bookId,
+        [Description("The location's name (matched case-insensitively).")] string name,
+        [Description("What the place is and looks like.")] string? description = null,
+        [Description("Rules that always hold there (laws, customs, physics, dangers).")] string? rules = null,
+        [Description("Other notes.")] string? notes = null)
+    {
+        await GetOwnedBookAsync(bookId, _repo);
+        if (string.IsNullOrWhiteSpace(name)) throw new McpException("A location needs a name.");
+        var location = (await _repo.GetLocationsAsync(bookId))
+            .FirstOrDefault(l => l.Name.Equals(name.Trim(), StringComparison.OrdinalIgnoreCase));
+        if (location is null)
+        {
+            location = await _repo.AddLocationAsync(new LocationCard
+            {
+                BookId = bookId, Name = name.Trim(),
+                Description = description?.Trim() ?? "", Rules = rules?.Trim() ?? "", Notes = notes?.Trim() ?? "",
+            });
+        }
+        else
+        {
+            if (description != null) location.Description = description.Trim();
+            if (rules != null) location.Rules = rules.Trim();
+            if (notes != null) location.Notes = notes.Trim();
+            await _repo.UpdateLocationAsync(location);
+        }
+        return JsonSerializer.Serialize(new { location.Id, location.Name }, JsonOptions);
+    }
+
+    [McpServerTool(Name = "archive_location")]
+    [Description("Archive a location (it stays restorable from the web UI).")]
+    public async Task<string> ArchiveLocation(
+        [Description("The book ID.")] int bookId,
+        [Description("The location ID.")] int locationId)
+    {
+        await GetOwnedBookAsync(bookId, _repo);
+        var location = (await _repo.GetLocationsAsync(bookId)).FirstOrDefault(l => l.Id == locationId)
+            ?? throw new McpException($"Location {locationId} not found in book {bookId}.");
+        location.IsArchived = true;
+        await _repo.UpdateLocationAsync(location);
+        return JsonSerializer.Serialize(new { archived = true, locationId }, JsonOptions);
+    }
+
     // ── Chapters ──────────────────────────────────────────────────────────────
 
     [McpServerTool(Name = "list_chapters", ReadOnly = true)]

@@ -692,7 +692,7 @@ const ru: Messages = {
     },
     proposalType: {
       update_premise: 'Замысел', update_story_bible: 'Библия истории', upsert_character: 'Персонаж', archive_character: 'Персонаж',
-      upsert_plot_thread: 'Сюжетная линия', archive_plot_thread: 'Сюжетная линия', add_section: 'Новая часть',
+      upsert_plot_thread: 'Сюжетная линия', archive_plot_thread: 'Сюжетная линия', upsert_location: 'Место', archive_location: 'Место', add_section: 'Новая часть',
       update_section_plan: 'План части', move_section: 'Переместить часть', archive_section: 'Убрать часть',
       add_chapter: 'Новая глава', update_chapter_outline: 'План', archive_chapter: 'Убрать главу', move_chapter: 'Переместить главу',
       write_chapter: 'Написать', write_section: 'Написать часть', revise_chapter: 'Пересмотреть', patch_chapter: 'Исправить отрывок',
@@ -766,6 +766,16 @@ const ru: Messages = {
     placeholderFoundation: 'Обсудите замысел и Библию истории или добавьте персонажей…',
     inputLabel: 'Сообщение вашему соавтору',
     send: 'Отправить',
+  },
+  locations: {
+    add: 'Добавить место',
+    name: 'Название',
+    description: 'Описание',
+    rules: 'Правила',
+    rulesHint: 'Что здесь действует всегда: законы, обычаи, физика, опасности. Писатель, редактор и проверка их соблюдают.',
+    notes: 'Заметки',
+    empty: 'Мест пока нет. Добавьте место и его правила или попросите чат книги.',
+    archiveHint: 'Архивировать место (его можно восстановить)',
   },
   repeated: {
     title: 'Повторяющиеся обороты',
@@ -847,6 +857,7 @@ const ru: Messages = {
     clarifications: 'Уточнения',
     storyBible: 'Библия истории',
     characters: 'Персонажи',
+    locations: 'Места',
     plotThreads: 'Сюжетные линии',
     illustrations: 'Иллюстрации',
     agentMessages: 'Сообщения агентов',

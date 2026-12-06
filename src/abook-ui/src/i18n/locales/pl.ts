@@ -692,7 +692,7 @@ const pl: Messages = {
     },
     proposalType: {
       update_premise: 'Założenie fabuły', update_story_bible: 'Biblia historii', upsert_character: 'Postać', archive_character: 'Postać',
-      upsert_plot_thread: 'Wątek fabularny', archive_plot_thread: 'Wątek fabularny', add_section: 'Nowa część',
+      upsert_plot_thread: 'Wątek fabularny', archive_plot_thread: 'Wątek fabularny', upsert_location: 'Miejsce', archive_location: 'Miejsce', add_section: 'Nowa część',
       update_section_plan: 'Plan części', move_section: 'Przenieś część', archive_section: 'Usuń część',
       add_chapter: 'Nowy rozdział', update_chapter_outline: 'Plan', archive_chapter: 'Usuń rozdział', move_chapter: 'Przenieś rozdział',
       write_chapter: 'Napisz', write_section: 'Napisz część', revise_chapter: 'Popraw', patch_chapter: 'Popraw fragment',
@@ -766,6 +766,16 @@ const pl: Messages = {
     placeholderFoundation: 'Omów założenie fabuły i Biblię historii albo dodaj postacie…',
     inputLabel: 'Wiadomość do współautora',
     send: 'Wyślij',
+  },
+  locations: {
+    add: 'Dodaj miejsce',
+    name: 'Nazwa',
+    description: 'Opis',
+    rules: 'Zasady',
+    rulesHint: 'Co zawsze obowiązuje w tym miejscu: prawa, zwyczaje, fizyka, zagrożenia. Pisarz, redaktor i weryfikator się ich trzymają.',
+    notes: 'Notatki',
+    empty: 'Brak miejsc. Dodaj miejsce i jego zasady albo poproś o nie czat książki.',
+    archiveHint: 'Zarchiwizuj miejsce (można je przywrócić)',
   },
   repeated: {
     title: 'Powtarzane sformułowania',
@@ -847,6 +857,7 @@ const pl: Messages = {
     clarifications: 'Doprecyzowania',
     storyBible: 'Biblia historii',
     characters: 'Postacie',
+    locations: 'Miejsca',
     plotThreads: 'Wątki fabularne',
     illustrations: 'Ilustracje',
     agentMessages: 'Wiadomości agentów',

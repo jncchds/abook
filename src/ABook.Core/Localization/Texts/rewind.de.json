@@ -33,6 +33,7 @@
       "sectionTitled": "Teil {n}: {title}",
       "character": "Figur {name}",
       "thread": "Handlungsstrang {name}",
+      "location": "Ort {name}",
       "clarification": "Klarstellung „{text}“",
       "proposal": "Buch-Chat-Vorschlag „{text}“"
     },

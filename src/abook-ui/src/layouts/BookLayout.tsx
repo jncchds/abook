@@ -137,6 +137,7 @@ function BookSidebar() {
       <SidebarBtn icon={interactive && book.storyBibleLockedAt ? '🔒' : '🌍'} label={t('bookNav.storyBible')} active={isAt('story-bible')} onClick={() => navigate(`/books/${id}/story-bible`)} dot={!interactive && isPhaseComplete('storybible')} />
       <SidebarBtn icon="👤" label={t('bookNav.characters')} active={isAt('characters')} onClick={() => navigate(`/books/${id}/characters`)} dot={!interactive && isPhaseComplete('characters')} />
       <SidebarBtn icon="🧵" label={t('bookNav.plotThreads')} active={isAt('plot-threads')} onClick={() => navigate(`/books/${id}/plot-threads`)} dot={!interactive && isPhaseComplete('plotthreads')} />
+      <SidebarBtn icon="🗺" label={t('bookNav.locations')} active={isAt('locations')} onClick={() => navigate(`/books/${id}/locations`)} />
       <SidebarBtn icon="🎨" label={t('bookNav.illustrations')} active={isAt('illustrations')} onClick={() => navigate(`/books/${id}/illustrations`)} />
       <SidebarDivider />
       <SidebarBtn icon="💬" label={t('bookNav.agentMessages')} active={isAt('chat')} onClick={() => navigate(`/books/${id}/chat`)} dot={!!pendingQuestion} dotColor={pendingQuestion ? 'var(--warning)' : undefined} />

@@ -118,6 +118,8 @@
       "archive_character": "Character",
       "upsert_plot_thread": "Plot thread",
       "archive_plot_thread": "Plot thread",
+      "upsert_location": "Location",
+      "archive_location": "Location",
       "add_section": "New section",
       "update_section_plan": "Section plan",
       "move_section": "Move section",

@@ -130,7 +130,7 @@ public class BookChatAgent : AgentBase
         var book = await Repo.GetByIdAsync(bookId) ?? throw new InvalidOperationException($"Book {bookId} not found.");
         var chapters = (await Repo.GetChaptersAsync(bookId)).ToList();
         var state = BookChatState.Of(book, BookContentService.IsBibleLocked(book), await Repo.GetCharacterCardsAsync(bookId),
-            await Repo.GetPlotThreadsAsync(bookId), chapters, await Repo.GetSectionsAsync(bookId));
+            await Repo.GetPlotThreadsAsync(bookId), chapters, await Repo.GetSectionsAsync(bookId), await Repo.GetLocationsAsync(bookId));
         var (normalized, dropped) = BookChatActions.Normalize(actions, state, Math.Max(maxActions, BookChatActions.MaxActions));
         // Never silently: an action that could not be made into a card is listed, as in a chat reply.
         if (dropped.Count > 0)
@@ -175,12 +175,13 @@ public class BookChatAgent : AgentBase
         var threads = (await Repo.GetPlotThreadsAsync(bookId)).ToList();
         var chapters = (await Repo.GetChaptersAsync(bookId)).ToList();
         var sections = (await Repo.GetSectionsAsync(bookId)).ToList();
+        var locations = await Repo.GetLocationsAsync(bookId);
         var authorText = author?.Content ?? Prompts.Current.BookChatKickoff;
 
         var focus = characters.Select(c => c.Name)
             .Where(n => authorText.Contains(n, StringComparison.OrdinalIgnoreCase))
             .ToList();
-        var digest = Prompts.Current.BookChatDigest(book, locked, bible, characters, threads, chapters, focus, sections: sections);
+        var digest = Prompts.Current.BookChatDigest(book, locked, bible, characters, threads, chapters, focus, sections: sections, locations: locations);
         // Two-step replies: the model may first name the parts it needs in full. Not for the opening reply — the
         // new book has nothing to read yet.
         var twoStep = book.ChatPartRequestsEnabled && author is not null;
@@ -227,7 +228,7 @@ public class BookChatAgent : AgentBase
         {
             // Step two: send the parts it asked for and take the answer to that as the reply. The first answer is
             // only the request — the event tells the author what is being read (and clears the streamed text).
-            var resolved = ResolveParts(parsed.Parts, chapters, characters, threads, sections: sections);
+            var resolved = ResolveParts(parsed.Parts, chapters, characters, threads, sections: sections, locations: locations);
             await AddEventAsync(bookId, resolved.Labels.Count > 0
                 ? $"{ReadingPrefix} {Texts.T("chat.reading", new { parts = string.Join(", ", resolved.Labels) })}"
                 : $"{ReadingPrefix} {Texts.T("chat.partsMissing")}");
@@ -249,7 +250,7 @@ public class BookChatAgent : AgentBase
                           "\n\n" + Texts.T("chat.badFormat"),
             }, false);
 
-        var state = BookChatState.Of(book, locked, characters, threads, chapters, sections);
+        var state = BookChatState.Of(book, locked, characters, threads, chapters, sections, locations);
         var (actions, dropped) = BookChatActions.Normalize(parsed.Actions, state);
         if (dropped.Count > 0)
         {
@@ -313,6 +314,8 @@ public class BookChatAgent : AgentBase
                 before.Length > 0 ? BookContentRender.Parse(before) : BookContentRender.Fields(new StoryBible()), p.Changes)),
             BookChatActions.UpsertCharacter => BookContentRender.Json(BookContentRender.Merge(
                 before.Length > 0 ? BookContentRender.Parse(before) : BookContentRender.Fields(new CharacterCard { Name = p.Name ?? "" }), p.Changes)),
+            BookChatActions.UpsertLocation => BookContentRender.Json(BookContentRender.Merge(
+                before.Length > 0 ? BookContentRender.Parse(before) : BookContentRender.Fields(new LocationCard { Name = p.Name ?? "" }), p.Changes)),
             BookChatActions.UpsertPlotThread => BookContentRender.Json(BookContentRender.Merge(
                 before.Length > 0 ? BookContentRender.Parse(before) : BookContentRender.Fields(new PlotThread { Name = p.Name ?? "", Type = PlotThreadType.Subplot }), p.Changes)),
             // An update of a chapter not added yet: the first chapter of a section added by the same reply.
@@ -413,7 +416,8 @@ public class BookChatAgent : AgentBase
     /// </summary>
     internal static (List<PromptTemplates.BookChatPart> Parts, List<string> Missing, List<string> Labels) ResolveParts(
         IReadOnlyList<ChatPartRequest> requests, IReadOnlyList<Chapter> chapters, IReadOnlyList<CharacterCard> characters,
-        IReadOnlyList<PlotThread> threads, int budget = PromptTemplates.BookChatPartsBudget, IReadOnlyList<Section>? sections = null)
+        IReadOnlyList<PlotThread> threads, int budget = PromptTemplates.BookChatPartsBudget, IReadOnlyList<Section>? sections = null,
+        IReadOnlyList<LocationCard>? locations = null)
     {
         var parts = new List<PromptTemplates.BookChatPart>();
         var missing = new List<string>();
@@ -479,6 +483,13 @@ public class BookChatAgent : AgentBase
                     var thread = threads.FirstOrDefault(t => t.Name.Equals(r.Name?.Trim(), StringComparison.OrdinalIgnoreCase));
                     if (thread is null) reason = Prompts.Current.BookChatPartNoThread;
                     else (part, label) = (Prompts.Current.BookChatThreadPart(thread), Texts.T("chat.partThread", new { name = thread.Name }));
+                    break;
+                }
+                case BookChatActions.PartLocation:
+                {
+                    var location = locations?.FirstOrDefault(l => l.Name.Equals(r.Name?.Trim(), StringComparison.OrdinalIgnoreCase));
+                    if (location is null) reason = Prompts.Current.BookChatPartNoLocation;
+                    else (part, label) = (Prompts.Current.BookChatLocationPart(location), location.Name);
                     break;
                 }
                 case BookChatActions.PartRepeatedPhrases:

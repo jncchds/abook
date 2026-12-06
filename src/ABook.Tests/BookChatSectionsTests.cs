@@ -275,14 +275,14 @@ public class BookChatSectionsTests
             new() { Id = 13, Number = 4, SectionId = 3, Title = "Four", Outline = "Siege." },
         };
 
-        var digest = Prompts.Current.BookChatDigest(book, true, null, [], [], chapters, [], sections: sections);
+        var digest = Prompts.Current.BookChatDigest(book, true, null, [], [], chapters, [], sections: sections).ReplaceLineEndings("\n");
 
         Assert.Contains("## Sections and chapters", digest);
         Assert.Contains("Section 1:\n  1. One [written] — She came.", digest);
         Assert.Contains("Section 2: Sea (2 chapters, planned for 3) — plan: The voyage.\n  2. Two [outline only] — planned: Storm.\n  3. Three", digest);
         Assert.Contains("Section 3 (1 chapter, planned for 2 — its plan is the chapter's outline):\n  4. Four", digest);
         // Without sections the digest is the flat chapter list it always was.
-        Assert.Contains("## Chapters\n1. One [written]", Prompts.Current.BookChatDigest(book, true, null, [], [], chapters, []));
+        Assert.Contains("## Chapters\n1. One [written]", Prompts.Current.BookChatDigest(book, true, null, [], [], chapters, []).ReplaceLineEndings("\n"));
     }
 
     [Fact]

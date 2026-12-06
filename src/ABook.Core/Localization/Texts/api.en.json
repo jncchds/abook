@@ -5,6 +5,7 @@
     "chapterNotFound": "Chapter not found.",
     "chapterIdNotFound": "Chapter {id} not found.",
     "sectionIdNotFound": "Section {id} not found.",
+    "locationNameTaken": "There is already a location called {name}.",
     "chapterArchived": "This chapter is archived. Restore it first.",
     "sectionArchived": "This section is archived. Restore it first.",
     "runBusy": "An agent run is already in progress for this book. Stop it first or wait for it to complete.",
