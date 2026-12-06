@@ -23,6 +23,9 @@ builder.Configuration.AddJsonFile("appsettings.Local.json", optional: true, relo
 // ── Database ──────────────────────────────────────────────────────────────────
 var connectionString = builder.Configuration.GetConnectionString("DefaultConnection")
     ?? "Host=localhost;Port=5432;Database=abook;Username=abook;Password=abook";
+// Npgsql tries GSSAPI encryption on every connection by default, which needs libgssapi (absent from the chiseled
+// image) and logs an error without it. Off unless the connection string asks for it.
+connectionString = WithoutGssProbe(connectionString);
 
 // `dotnet ABook.Api.dll secrets show` — print database-stored secrets as env vars, then exit.
 if (SecretsCommand.Matches(args))
@@ -221,3 +224,11 @@ app.Logger.LogInformation("ABook API starting.");
 
 app.Run();
 return 0;
+
+static string WithoutGssProbe(string connectionString)
+{
+    var csb = new Npgsql.NpgsqlConnectionStringBuilder(connectionString);
+    if (!connectionString.Contains("gss", StringComparison.OrdinalIgnoreCase))
+        csb.GssEncryptionMode = Npgsql.GssEncryptionMode.Disable;
+    return csb.ConnectionString;
+}

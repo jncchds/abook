@@ -478,7 +478,7 @@ Always use the `dotnet ef` CLI — never create migration files by hand.
 docker build -t abook .
 ```
 
-The multi-stage Dockerfile builds the React app (Node 24), compiles the .NET API (.NET 10 SDK), and produces a minimal runtime image (ASP.NET 10).
+The multi-stage Dockerfile builds the React app (Node 24), compiles the .NET API (.NET 10 SDK), and produces a minimal runtime image (ASP.NET 10, chiseled: no shell, runs as a non-root user). Both architectures build natively, without emulation, and a type error in the UI fails the build.
 
 ### LLM Debug Logging
 

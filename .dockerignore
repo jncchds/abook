@@ -11,3 +11,15 @@ src/ABook.Api/wwwroot/
 
 # Logs
 *.log
+
+# Not part of the image: history, CI, docs, tests, local settings
+.git/
+.github/
+.claude/
+.vscode/
+*.md
+src/ABook.Tests/
+**/appsettings.Local.json
+src/abook-ui/dist/
+docker-compose*.yml
+Dockerfile
