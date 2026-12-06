@@ -734,7 +734,7 @@ public sealed class TelegramUpdateHandler(
             // Applying, rejecting and undoing book-chat suggestions is how an Interactive book gets written:
             // part of using the book chat, like writing in it.
             "skipc" or "retry" or "apply" or "applyf" or "applyall" or "reject" or "undo" or "undof"
-                or "tick" or "aptk" or "aptkf" or "rjtk" or "clrtk" or "rejall" or "opt" or "lock" or "wrch"
+                or "tick" or "aptk" or "aptkf" or "rjtk" or "clrtk" or "rejall" or "opt" or "lock" or "wrch" or "intend"
                 => TelegramAccessLevel.Participate,
             _ => TelegramAccessLevel.Control,
         };
@@ -833,6 +833,12 @@ public sealed class TelegramUpdateHandler(
                 return await ChatOutcomeAsync(binding, message, await chat.RetryAsync(binding.BookId, arg), null, arg);
             case "lock":
                 return (Plain(await LockBibleAsync(binding)), false);
+            case "intend":
+            {
+                // The reply's id and the conflict's place in it: id × 100 + index.
+                var outcome = await chat.AcceptConflictAsync(binding.BookId, (int)(longArg / 100), (int)(longArg % 100));
+                return (outcome.Message, outcome.Result != BookChatResult.Done);
+            }
             case "wrch":
                 return await ChatOutcomeAsync(binding, message, await runs.WriteChapterAsync(binding.BookId, arg), null, arg);
             default:

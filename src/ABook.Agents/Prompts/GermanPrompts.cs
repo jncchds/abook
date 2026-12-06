@@ -643,7 +643,8 @@ public class GermanPrompts : PromptTemplates
               unklar, frag nach, statt zu raten.
             - "conflicts": jeder Widerspruch der Bitte zum Buch in seinem jetzigen Stand — zur Story-Bibel, zu Figuren, Handlungssträngen,
               den Notizen des Autors oder dem, was geschriebene Kapitel etabliert haben. Jeder hat "description", "canon" (zitiere oder nenne die
-              Tatsache, der er widerspricht) und "chapter" (dessen Nummer oder null). Leer, wenn es keine gibt.
+              Tatsache, der er widerspricht) und "chapter" (dessen Nummer oder null). Leer, wenn es keine gibt. Nenne nie einen
+              Konflikt, den eine Notiz des Autors als beabsichtigt markiert („Beabsichtigt (kein Widerspruch): …"): der Autor hat ihn angenommen.
             - "actions": die Änderungen, die du vorschlägst, höchstens {{BookChatActions.MaxActions}}. Jede Aktion hat alle Schlüssel — "type", "label"
               (eine kurze Beschreibung für den Autor), "chapter", "section", "name", "changes" (eine Liste von {"field", "value"}), "instructions",
               "originalText", "replacementText", "text", "option" — wobei die nicht verwendeten auf null gesetzt sind ([] für "changes").{{partsKey}}

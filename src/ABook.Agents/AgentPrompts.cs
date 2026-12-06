@@ -1310,7 +1310,8 @@ public class PromptTemplates
               concrete. When a request is unclear, ask instead of guessing.
             - "conflicts": every way the request contradicts the book as it stands — the Story Bible, characters, plot threads,
               the author's notes, or what written chapters established. Each has "description", "canon" (quote or name the
-              fact it contradicts) and "chapter" (its number, or null). Empty when there are none.
+              fact it contradicts) and "chapter" (its number, or null). Empty when there are none. Never list a conflict that an
+              author's note marks as intended ("Intended (not a contradiction): …"): the author has accepted it.
             - "actions": the changes you propose, at most {{BookChatActions.MaxActions}}. Each action has every key — "type", "label"
               (a short description for the author), "chapter", "section", "name", "changes" (a list of {"field", "value"}), "instructions",
               "originalText", "replacementText", "text", "option" — with the ones it does not use set to null ([] for "changes").{{partsKey}}

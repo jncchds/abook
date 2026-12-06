@@ -58,6 +58,9 @@
       "staleUndo": "Po tej zmianie to edytowano — cofnięcie odrzuci tamtą edycję.",
       "alreadyLocked": "Już zablokowane.",
       "notLocked": "Nie zablokowane.",
+      "noConflict": "Tego konfliktu już nie ma.",
+      "conflictAccepted": "Zapisano jako zamierzone — czat nie będzie tego już zgłaszał.",
+      "conflictAlreadyAccepted": "Już zapisano jako zamierzone.",
       "unlocked": "🔓 Autor odblokował założenie fabuły i Biblię historii.",
       "busy": "Książka jest zajęta (trwa odpowiedź albo zmiana). Poczekaj, aż się skończy, albo ją zatrzymaj.",
       "interactiveOnly": "Czat książki jest tylko dla książek interaktywnych. Zmień tryb książki w ustawieniach książki."

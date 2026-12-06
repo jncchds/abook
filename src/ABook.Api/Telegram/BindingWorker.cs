@@ -890,11 +890,18 @@ public sealed class BindingWorker
         var text = m.Content.Trim();
         var conflicts = ReadConflicts(m.ConflictsJson);
         if (conflicts.Count > 0)
-            text += "\n\n" + Texts.T("tg.worker.conflicts") + "\n" + string.Join("\n", conflicts.Select(c => "• " + c));
+            text += "\n\n" + Texts.T("tg.worker.conflicts") + "\n" + string.Join("\n", conflicts.Select((c, i) => $"{i + 1}. {c}"));
+        // "✓ Intended: N" — the author means it: it becomes a note and the chat stops raising it.
+        var intended = ChatConflict.ListOf(m.ConflictsJson)
+            .Select((c, i) => (c, i)).Where(x => x.c.AcceptedNoteId is null && !string.IsNullOrWhiteSpace(x.c.Description))
+            .Select(x => new TgButton(Texts.T("tg.worker.intended", new { n = x.i + 1 }), Callback(_b.Id, "intend", (long)m.Id * 100 + x.i)))
+            .Chunk(3).Select(row => (IReadOnlyList<TgButton>)row).ToList();
+        var keyboard = _b.Level >= TelegramAccessLevel.Participate && intended.Count > 0 ? intended : null;
+        var chunks = SplitForMessages(text.Length > 0 ? text : "…").ToList();
         var first = 0;
-        foreach (var chunk in SplitForMessages(text.Length > 0 ? text : "…"))
+        foreach (var (chunk, i) in chunks.Select((c, i) => (c, i)))
         {
-            var sent = await SendTextAsync("🤖 " + H(chunk));
+            var sent = await SendTextAsync("🤖 " + H(chunk), i == chunks.Count - 1 ? keyboard : null);
             if (first == 0) first = sent.MessageId;
         }
         return await tg.AddLinkAsync(new TelegramMessageLink
@@ -910,7 +917,8 @@ public sealed class BindingWorker
             return (JsonSerializer.Deserialize<List<ChatConflict>>(json,
                         new JsonSerializerOptions { PropertyNameCaseInsensitive = true }) ?? [])
                 .Where(c => !string.IsNullOrWhiteSpace(c.Description))
-                .Select(c => c.Chapter is int n ? Texts.T("tg.worker.conflictChapter", new { text = c.Description, n }) : c.Description)
+                .Select(c => (c.Chapter is int n ? Texts.T("tg.worker.conflictChapter", new { text = c.Description, n }) : c.Description) +
+                             (c.AcceptedNoteId is null ? "" : $" ({Texts.T("tg.worker.intendedMark")})"))
                 .ToList();
         }
         catch (JsonException) { return []; }

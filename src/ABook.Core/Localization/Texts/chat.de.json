@@ -30,6 +30,8 @@
     "notStartedGone": "Nicht gestartet: Worauf es gewartet hat, gibt es nicht mehr. Übernimm es, wenn du so weit bist.",
     "notStartedFailed": "Nicht gestartet: „{label}“ ist nicht durchgelaufen. Übernimm es, wenn du so weit bist.",
     "queuedAfter": "Eingereiht: startet, sobald „{label}“ geschrieben und geprüft ist und seine Folgeschritte übernommen oder abgelehnt sind.",
+    "intendedNote": "Beabsichtigt (kein Widerspruch): {description}",
+    "intendedNoteCanon": "Beabsichtigt (kein Widerspruch): {description} — weicht ab von: {canon}",
     "locked": "📌 Prämisse und Story-Bibel sind jetzt gesperrt — das Schreiben hat begonnen.",
     "alreadyDone": "Bereits erledigt, nachdem sich das Kapitel geändert hat — siehe seinen Folgeschritt.",
     "sectionGone": "Den Teil gibt es nicht mehr.",

@@ -643,7 +643,8 @@ public class PolishPrompts : PromptTemplates
               niejasna, zapytaj zamiast zgadywać.
             - "conflicts": każda sprzeczność prośby z książką w jej obecnym stanie — z Biblią historii, postaciami, wątkami,
               notatkami autora lub tym, co ustaliły napisane rozdziały. Każda ma "description", "canon" (zacytuj lub nazwij
-              fakt, któremu przeczy) i "chapter" (jego numer lub null). Pusto, gdy ich nie ma.
+              fakt, któremu przeczy) i "chapter" (jego numer lub null). Pusto, gdy ich nie ma. Nigdy nie wymieniaj konfliktu,
+              który notatka autora oznacza jako zamierzony („Zamierzone (to nie sprzeczność): …"): autor go zaakceptował.
             - "actions": zmiany, które proponujesz, najwyżej {{BookChatActions.MaxActions}}. Każda akcja ma wszystkie klucze — "type", "label"
               (krótki opis dla autora), "chapter", "section", "name", "changes" (lista {"field", "value"}), "instructions",
               "originalText", "replacementText", "text", "option" — a te, których nie używa, mają wartość null ([] dla "changes").{{partsKey}}

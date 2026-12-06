@@ -338,6 +338,32 @@ public class BookChatService(
     }
 
     /// <summary>Locks the premise and Story Bible: the book starts its writing stage.</summary>
+    /// <summary>
+    /// "Intended" on a conflict the chat flagged: the author means it. Saves it as a note (a memo for the whole book), so
+    /// the chat stops raising it and the checker treats it as canon, and marks the conflict as accepted.
+    /// </summary>
+    public async Task<BookChatOutcome> AcceptConflictAsync(int bookId, int messageId, int index)
+    {
+        using var scope = scopeFactory.CreateScope();
+        var repo = scope.ServiceProvider.GetRequiredService<IBookRepository>();
+        if (await RequireInteractiveAsync(repo, bookId) is { } refused) return refused;
+        var message = await repo.GetChatMessageAsync(bookId, messageId);
+        var conflicts = message is { Role: BookChatRole.Assistant, HiddenAt: null } ? ChatConflict.ListOf(message.ConflictsJson) : [];
+        if (index < 0 || index >= conflicts.Count) return new(BookChatResult.NotFound, Texts.T("api.chat.noConflict"));
+        var conflict = conflicts[index];
+        if (conflict.AcceptedNoteId is not null) return new(BookChatResult.Done, Texts.T("api.chat.conflictAlreadyAccepted"));
+
+        var text = string.IsNullOrWhiteSpace(conflict.Canon)
+            ? Texts.T("chat.intendedNote", new { description = conflict.Description.Trim() })
+            : Texts.T("chat.intendedNoteCanon", new { description = conflict.Description.Trim(), canon = conflict.Canon.Trim() });
+        var note = await scope.ServiceProvider.GetRequiredService<BookContentService>().AddNoteAsync(bookId, text);
+        conflicts[index] = conflict with { AcceptedNoteId = note.ClarificationId };
+        message!.ConflictsJson = ChatConflict.Json(conflicts);
+        await repo.UpdateChatMessageAsync(message);
+        await scope.ServiceProvider.GetRequiredService<IBookNotifier>().NotifyBookChatAsync(bookId, messageId);
+        return new(BookChatResult.Done, Texts.T("api.chat.conflictAccepted"));
+    }
+
     public Task<BookChatOutcome> LockBibleAsync(int bookId) => SetBibleLockAsync(bookId, locked: true);
 
     /// <summary>Author only (never offered to the LLM or over MCP): makes the premise and Story Bible editable again.</summary>

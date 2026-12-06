@@ -567,6 +567,10 @@ Cards are how a character or a place **starts**; **`StoryChange`** (table `Story
 - **Summarizer** — JSON key `stateChanges` (`name`, `change`; known characters and locations only — `ChapterSummaryUser` now lists the known locations) → `add_change` proposals after a chapter is written or summarized.
 - **REST** `StoryChangesController` (`api/books/{id}/changes`: GET, POST, PUT `{changeId}`, POST `{changeId}/archive` / `restore`); **MCP** `list_changes`, `add_change`, `archive_change`; **UI** `StoryChangesPanel` (+ `hooks/useStoryChanges`) on every card of the Characters and Locations pages; **Telegram** the character card lists them (read-only).
 
+## Accepted conflicts (v0.7.5)
+
+A conflict the book chat flags may be what the author wants. **Intended** (web: next to each conflict; Telegram: "✓ Intended: N" buttons under the reply, Participate) calls `BookChatService.AcceptConflictAsync` (`POST api/books/{id}/book-chat/messages/{messageId}/conflicts/{index}/accept`): it saves the conflict as a note through `BookContentService.AddNoteAsync` — a memo for the whole book, `chat.intendedNote(Canon)` ("Intended (not a contradiction): … — departs from: …") — and sets `ChatConflict.AcceptedNoteId` in the reply's `ConflictsJson`. No new table: notes already reach every prompt (the checker included), and the book-chat system prompt says never to list a conflict a note marks as intended. Archiving the note withdraws the acceptance.
+
 ## Stability & safety guards (v0.2.0)
 
 - **One place for LLM text** — every prompt string lives in `AgentPrompts.cs` (`DefaultPrompts`, `PromptTemplates`, `RagQueries`) and its translations in `Prompts/` (see "Languages"). Agents gather data and call the templates; they never build prompt text. The repository no longer formats prompts either: `GetAncestorPlanningContextAsync` returns data, `PromptTemplates.AncestorReference` formats it.

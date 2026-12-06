@@ -9,7 +9,7 @@ import { readChatCache, removeChatCache, writeChatCache } from '../../utils/chat
 import { agentCaption } from '../../utils/agentCaption'
 import { useAuth } from '../../hooks/useAuth'
 import {
-  getBookChat, sendBookChat, reviseBookChat, retryBookChat, kickoffBookChat, applyProposals, rejectProposals, undoProposal,
+  getBookChat, sendBookChat, reviseBookChat, retryBookChat, acceptBookChatConflict, kickoffBookChat, applyProposals, rejectProposals, undoProposal,
   lockStoryBible,
   type BookChatMessage, type BookChatState, type ChatProposal, type ChatConflict, type BookChatConflict,
 } from '../../api'
@@ -207,7 +207,7 @@ function segmentByHidden(messages: BookChatMessage[]): { hidden: boolean; items:
   return segments
 }
 
-function Conflicts({ json }: { json: string }) {
+function Conflicts({ json, onIntended, disabled }: { json: string; onIntended?: (index: number) => void; disabled?: boolean }) {
   const t = useT()
   const conflicts = useMemo(() => { try { return JSON.parse(json) as ChatConflict[] } catch { return [] } }, [json])
   if (conflicts.length === 0) return null
@@ -219,6 +219,9 @@ function Conflicts({ json }: { json: string }) {
           <li key={i}>
             {c.description}
             {(c.canon || c.chapter) && <span className="chat-conflict-canon"> — {c.chapter ? `${t('chapter.short', { n: c.chapter })}: ` : ''}{c.canon}</span>}
+            {c.acceptedNoteId != null
+              ? <span className="chat-conflict-canon"> ✓ {t('chat.intendedDone')}</span>
+              : onIntended && <> <button className="btn-link" disabled={disabled} title={t('chat.intendedHint')} onClick={() => onIntended(i)}>✓ {t('chat.intended')}</button></>}
           </li>
         ))}
       </ul>
@@ -516,7 +519,8 @@ export default function BookChat() {
         ) : (
           <div key={m.id} className="chat-msg from-llm">
             <ReactMarkdown>{m.content}</ReactMarkdown>
-            <Conflicts json={m.conflictsJson} />
+            <Conflicts json={m.conflictsJson} disabled={busy}
+              onIntended={i => void run(() => acceptBookChatConflict(bookId, m.id, i))} />
             {m.proposals.length > 0 && <Proposals message={m} {...cardProps} />}
           </div>
         )))}

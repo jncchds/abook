@@ -69,6 +69,11 @@ public class BookChatController(IBookRepository repo, BookChatService chat, Agen
     public async Task<IActionResult> Undo(int bookId, int proposalId, [FromBody] BookChatUndoRequest? req) =>
         await RunAsync(bookId, () => chat.UndoAsync(bookId, proposalId, req?.Force ?? false));
 
+    /// <summary>The author marks conflict <paramref name="index"/> of a reply as intended: it becomes a note.</summary>
+    [HttpPost("messages/{messageId:int}/conflicts/{index:int}/accept")]
+    public async Task<IActionResult> AcceptConflict(int bookId, int messageId, int index) =>
+        await RunAsync(bookId, () => chat.AcceptConflictAsync(bookId, messageId, index));
+
     [HttpPost("lock-bible")]
     public async Task<IActionResult> LockBible(int bookId) =>
         await RunAsync(bookId, () => chat.LockBibleAsync(bookId));

@@ -198,6 +198,8 @@
       "replyFailed": "⚠️ Odpowiedź na „{text}” nie powiodła się albo została zatrzymana.",
       "conflicts": "⚠️ Sprzeczności z książką:",
       "conflictChapter": "{text} (rozdział {n})",
+      "intended": "✓ Zamierzone: {n}",
+      "intendedMark": "✓ zamierzone",
       "followOnly": "Ten czat może tylko śledzić książkę — zastosuj to w abook albo poproś właściciela książki o dostęp „Udział”.",
       "tickSeveral": "Zaznacz kilka i zastosuj je razem — albo odpowiedz ich numerami („1 3”, „odrzuć 2”). Coś jeszcze? Odpowiedz, co zmienić, a dostaniesz poprawioną listę.",
       "anythingElse": "Coś jeszcze? Odpowiedz, co zmienić, a dostaniesz poprawioną listę.",

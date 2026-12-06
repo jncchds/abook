@@ -30,6 +30,8 @@
     "notStartedGone": "Nie rozpoczęto: to, na co czekało, już nie istnieje. Zastosuj, gdy będziesz gotów.",
     "notStartedFailed": "Nie rozpoczęto: „{label}” się nie powiodło. Zastosuj, gdy będziesz gotów.",
     "queuedAfter": "W kolejce: zacznie się, gdy „{label}” zostanie napisane i sprawdzone, a jego kolejne kroki zastosowane lub odrzucone.",
+    "intendedNote": "Zamierzone (to nie sprzeczność): {description}",
+    "intendedNoteCanon": "Zamierzone (to nie sprzeczność): {description} — odchodzi od: {canon}",
     "locked": "📌 Założenie fabuły i Biblia historii są teraz zablokowane — zaczęło się pisanie.",
     "alreadyDone": "Już zrobione po zmianie rozdziału — zobacz jego kolejny krok.",
     "sectionGone": "Ta część już nie istnieje.",

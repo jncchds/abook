@@ -58,6 +58,9 @@
       "staleUndo": "It was edited after this change — undoing discards that edit.",
       "alreadyLocked": "Already locked.",
       "notLocked": "Not locked.",
+      "noConflict": "That conflict is no longer there.",
+      "conflictAccepted": "Noted as intended — the chat will not raise it again.",
+      "conflictAlreadyAccepted": "Already noted as intended.",
       "unlocked": "🔓 The author unlocked the premise and Story Bible.",
       "busy": "The book is busy (a reply or a change is in progress). Wait for it to finish or stop it.",
       "interactiveOnly": "The book chat is only for Interactive books. Switch the book's mode in Book Settings."

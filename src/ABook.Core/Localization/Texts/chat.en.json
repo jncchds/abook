@@ -30,6 +30,8 @@
     "notStartedGone": "Not started: what it waited for is gone. Apply it when you are ready.",
     "notStartedFailed": "Not started: \"{label}\" did not go through. Apply it when you are ready.",
     "queuedAfter": "Queued: starts after \"{label}\" is written and checked, and its follow-ups are applied or rejected.",
+    "intendedNote": "Intended (not a contradiction): {description}",
+    "intendedNoteCanon": "Intended (not a contradiction): {description} — departs from: {canon}",
     "locked": "📌 The premise and Story Bible are now locked — writing has started.",
     "alreadyDone": "Already done after the chapter changed — see its follow-up.",
     "sectionGone": "The section no longer exists.",

@@ -4,7 +4,17 @@ using ABook.Core.Models;
 namespace ABook.Agents;
 
 /// <summary>A conflict with the book's canon the LLM flagged in a reply.</summary>
-public sealed record ChatConflict(string Description, string Canon, int? Chapter);
+/// <param name="AcceptedNoteId">Set when the author marked the conflict as intended: the note that records it.</param>
+public sealed record ChatConflict(string Description, string Canon, int? Chapter, int? AcceptedNoteId = null)
+{
+    private static readonly JsonSerializerOptions Options = new() { PropertyNamingPolicy = JsonNamingPolicy.CamelCase, PropertyNameCaseInsensitive = true };
+    public static List<ChatConflict> ListOf(string json)
+    {
+        try { return JsonSerializer.Deserialize<List<ChatConflict>>(json, Options) ?? []; }
+        catch (JsonException) { return []; }
+    }
+    public static string Json(IEnumerable<ChatConflict> conflicts) => JsonSerializer.Serialize(conflicts, Options);
+}
 
 /// <summary>One action as the LLM wrote it, before it is checked against the book.</summary>
 /// <param name="Section">The section the action refers to (Section N), for the section actions and add_chapter.</param>

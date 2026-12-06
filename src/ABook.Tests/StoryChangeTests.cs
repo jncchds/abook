@@ -109,3 +109,19 @@ public class StoryChangeTests
         Assert.Empty(ChapterSummarizer.Parse("""{"summary":"S.","facts":[],"newCharacters":[],"threadChanges":[]}""", [], []).StateChanges);
     }
 }
+
+public class AcceptedConflictTests
+{
+    [Fact]
+    public void Conflicts_RoundTripWithTheirAcceptedNote_AndOldJsonStillReads()
+    {
+        var conflicts = ChatConflict.ListOf("""[{"description":"Blue eyes","canon":"green","chapter":2}]""");
+        Assert.Null(Assert.Single(conflicts).AcceptedNoteId);
+
+        conflicts[0] = conflicts[0] with { AcceptedNoteId = 7 };
+        var json = ChatConflict.Json(conflicts);
+        Assert.Contains("\"acceptedNoteId\":7", json);
+        Assert.Equal(7, Assert.Single(ChatConflict.ListOf(json)).AcceptedNoteId);
+        Assert.Empty(ChatConflict.ListOf("not json"));
+    }
+}

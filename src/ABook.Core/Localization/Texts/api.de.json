@@ -58,6 +58,9 @@
       "staleUndo": "Es wurde nach dieser Änderung bearbeitet — Rückgängigmachen verwirft diese Bearbeitung.",
       "alreadyLocked": "Bereits gesperrt.",
       "notLocked": "Nicht gesperrt.",
+      "noConflict": "Diesen Konflikt gibt es nicht mehr.",
+      "conflictAccepted": "Als beabsichtigt notiert — der Chat meldet es nicht mehr.",
+      "conflictAlreadyAccepted": "Bereits als beabsichtigt notiert.",
       "unlocked": "🔓 Der Autor hat Prämisse und Story-Bibel entsperrt.",
       "busy": "Das Buch ist beschäftigt (eine Antwort oder Änderung läuft). Warte, bis sie fertig ist, oder halte sie an.",
       "interactiveOnly": "Der Buch-Chat ist nur für interaktive Bücher. Ändere den Modus des Buchs in den Bucheinstellungen."

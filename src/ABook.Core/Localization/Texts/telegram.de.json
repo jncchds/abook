@@ -192,6 +192,8 @@
       "replyFailed": "⚠️ Die Antwort auf „{text}“ ist fehlgeschlagen oder wurde angehalten.",
       "conflicts": "⚠️ Widersprüche zum Buch:",
       "conflictChapter": "{text} (Kapitel {n})",
+      "intended": "✓ Beabsichtigt: {n}",
+      "intendedMark": "✓ beabsichtigt",
       "followOnly": "Dieser Chat kann dem Buch nur folgen — übernimm diese in abook oder bitte den Besitzer des Buchs um den Zugriff „Mitwirken“.",
       "tickSeveral": "Hake mehrere an und übernimm sie gemeinsam — oder antworte mit ihren Nummern („1 3“, „ablehnen 2“). Noch etwas? Antworte, was geändert werden soll, und du bekommst eine überarbeitete Liste.",
       "anythingElse": "Noch etwas? Antworte, was geändert werden soll, und du bekommst eine überarbeitete Liste.",

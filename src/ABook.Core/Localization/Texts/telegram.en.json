@@ -192,6 +192,8 @@
       "replyFailed": "⚠️ The reply to “{text}” failed or was stopped.",
       "conflicts": "⚠️ Conflicts with the book:",
       "conflictChapter": "{text} (chapter {n})",
+      "intended": "✓ Intended: {n}",
+      "intendedMark": "✓ intended",
       "followOnly": "This chat can only follow the book — apply these in abook, or ask the book's owner for Participate access.",
       "tickSeveral": "Tick several and apply them together — or reply with their numbers (“1 3”, “reject 2”). Anything else? Reply with what to change and get a revised list.",
       "anythingElse": "Anything else? Reply with what to change and get a revised list.",

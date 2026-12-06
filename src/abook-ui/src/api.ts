@@ -260,6 +260,8 @@ export interface ChatConflict {
   description: string
   canon: string
   chapter: number | null
+  /** Set once the author marked it as intended: the note that records it. */
+  acceptedNoteId?: number | null
 }
 
 export interface BookChatMessage {
@@ -527,6 +529,9 @@ export const sendBookChat = (bookId: number, message: string) =>
 /** "Anything else?" on a reply's suggestions: a revised list covering the note replaces the open ones. */
 export const reviseBookChat = (bookId: number, messageId: number, message: string) =>
   api.post<{ messageId: number }>(`/books/${bookId}/book-chat/revise/${messageId}`, { message })
+/** The author means it: conflict `index` of a reply becomes a note, and the chat stops raising it. */
+export const acceptBookChatConflict = (bookId: number, messageId: number, index: number) =>
+  api.post<{ message?: string }>(`/books/${bookId}/book-chat/messages/${messageId}/conflicts/${index}/accept`)
 export const retryBookChat = (bookId: number, messageId: number) =>
   api.post(`/books/${bookId}/book-chat/retry/${messageId}`)
 export const kickoffBookChat = (bookId: number) =>
