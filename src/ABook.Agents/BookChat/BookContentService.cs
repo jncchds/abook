@@ -437,12 +437,23 @@ public class BookContentService : AgentBase
         return new ContentChange(Texts.T("content.chapterAdded", new { n = chapter.Number, title = chapter.Title }), "", BookContentRender.Render(chapter), chapter.Id);
     }
 
-    /// <summary>Sets outline fields of a chapter; its number, prose and status stay as they are.</summary>
+    /// <summary>
+    /// Sets outline fields of a chapter; its number, prose and status stay as they are. With
+    /// <paramref name="keepSectionPlan"/> the chapter's section keeps its own plan even when the chapter is its only one
+    /// (the first chapter of a section added with a plan of its own).
+    /// </summary>
     public async Task<ContentChange> UpdateChapterOutlineAsync(
-        int bookId, int chapterId, IReadOnlyDictionary<string, string> changes, string createdBy = AgentCreatedBy.BookChat)
+        int bookId, int chapterId, IReadOnlyDictionary<string, string> changes, string createdBy = AgentCreatedBy.BookChat,
+        bool keepSectionPlan = false)
     {
         var chapter = await LoadActiveChapterAsync(bookId, chapterId);
         var before = BookContentRender.Render(chapter);
+        Chapter? sectionPlan = null;
+        if (keepSectionPlan && chapter.SectionId is int sid && await Repo.GetSectionAsync(bookId, sid) is { } own)
+        {
+            sectionPlan = new Chapter();
+            sectionPlan.CopyPlanFrom(own);
+        }
         ApplyOutline(chapter, BookContentRender.Merge(BookContentRender.Fields(chapter), changes));
         // Saved as a chapter version (the version list shows it; a manual edit amends a manual version).
         await Repo.AddChapterVersionAsync(new ChapterVersion
@@ -453,6 +464,10 @@ public class BookContentService : AgentBase
             ForeshadowingNotes = chapter.ForeshadowingNotes, PayoffNotes = chapter.PayoffNotes,
             CreatedBy = createdBy,   // the prose is unchanged: the repository moves its embeddings over
         });
+        // The save carried a section that agreed with the chapter along; set its own plan back (once apart, it stays).
+        if (sectionPlan is not null && await Repo.GetSectionAsync(bookId, chapter.SectionId!.Value) is { } section
+            && section.CopyPlanFrom(sectionPlan))
+            await Repo.UpdateSectionAsync(section);
         await Notifier.NotifyChapterUpdatedAsync(bookId, chapterId);
         return new ContentChange(Texts.T("content.outlineUpdated", new { n = chapter.Number }), before, BookContentRender.Render(chapter), chapterId);
     }
@@ -622,8 +637,9 @@ public class BookContentService : AgentBase
     // ── Sections ────────────────────────────────────────────────────────────────
 
     /// <summary>
-    /// Sets a section's plan. A section with a single active chapter has that chapter's plan, so the chapter's outline
-    /// is updated instead (as a chapter version) and the section follows it. A "chapters" entry
+    /// Sets a section's plan. A section with a single active chapter whose plan it shares has that chapter's plan, so
+    /// the chapter's outline is updated instead (as a chapter version) and the section follows it; a section with a
+    /// plan of its own (apart from its chapter's) is set itself. A "chapters" entry
     /// (<see cref="BookContentRender.PlannedChaptersField"/>) sets how many chapters the section is planned for.
     /// Before/after are <see cref="BookContentRender.RenderPlan"/>.
     /// </summary>
@@ -634,7 +650,7 @@ public class BookContentService : AgentBase
         var before = BookContentRender.RenderPlan(section);
         var plan = changes.Where(kv => kv.Key != BookContentRender.PlannedChaptersField).ToDictionary();
         var active = (await Repo.GetChaptersAsync(bookId)).Where(c => c.SectionId == sectionId).ToList();
-        if (plan.Count > 0 && active.Count == 1)
+        if (plan.Count > 0 && active.Count == 1 && section.HasPlanOf(active[0]))
         {
             await UpdateChapterOutlineAsync(bookId, active[0].Id, plan, createdBy);
         }

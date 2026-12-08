@@ -653,7 +653,8 @@ public class ProposalExecutor(
                 var chapterId = await FirstChapterOfAddedSectionAsync(bookId, p);
                 p.PayloadJson = (a with { ChapterId = chapterId }).ToJson();
                 p.Target = BookContentService.ChapterTarget(chapterId);
-                return (await content.UpdateChapterOutlineAsync(bookId, chapterId, a.Changes), null);
+                // The section keeps the plan it was added with: the section and its chapter each have their own.
+                return (await content.UpdateChapterOutlineAsync(bookId, chapterId, a.Changes, keepSectionPlan: true), null);
             }
             case BookChatActions.UpdateChapterOutline:
                 return (await content.UpdateChapterOutlineAsync(bookId, a.ChapterId!.Value, a.Changes), null);

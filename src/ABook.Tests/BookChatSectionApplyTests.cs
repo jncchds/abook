@@ -64,9 +64,18 @@ public class BookChatSectionApplyTests
                 var active = Chapters.Where(c => c.SectionId == s.Id && !c.IsArchived).ToList();
                 s.IsArchived = active.Count == 0;
                 if (!s.IsArchived) s.Number = ++m;
-                if (active.Count == 1) s.CopyPlanFrom(active[0]);
+                // As AppDbContext does: the section follows its only chapter while it had that chapter's plan.
+                if (active.Count == 1 && (!_saved.TryGetValue(active[0].Id, out var was) || was.SectionId != s.Id || s.HasPlanOf(was.Plan)))
+                    s.CopyPlanFrom(active[0]);
             }
+            foreach (var c in Chapters)
+                _saved[c.Id] = (c.SectionId, new Chapter { Title = c.Title, Outline = c.Outline, PovCharacter = c.PovCharacter,
+                    CharactersInvolvedJson = c.CharactersInvolvedJson, PlotThreadsJson = c.PlotThreadsJson,
+                    ForeshadowingNotes = c.ForeshadowingNotes, PayoffNotes = c.PayoffNotes });
         }
+
+        /// <summary>Each chapter's section and plan as last saved.</summary>
+        private readonly Dictionary<int, (int? SectionId, Chapter Plan)> _saved = [];
 
         private Section NewSection(Chapter chapter, int sortOrder)
         {
@@ -201,7 +210,7 @@ public class BookChatSectionApplyTests
         }
     }
 
-    private sealed record Harness(Store Store, BookChatAgent Chat, ProposalExecutor Executor);
+    private sealed record Harness(Store Store, BookChatAgent Chat, ProposalExecutor Executor, BookContentService Content);
 
     private static Harness Create(params Chapter[] breakdown)
     {
@@ -212,7 +221,7 @@ public class BookChatSectionApplyTests
         var chat = new BookChatAgent(repo, null!, null!, notifier, state, NullLoggerFactory.Instance, content, null!);
         var executor = new ProposalExecutor(repo, notifier, state, content, chat, null!, null!, null!, null!, null!,
             new FixedPlanner(repo, breakdown), NullLogger<ProposalExecutor>.Instance);
-        return new Harness(store, chat, executor);
+        return new Harness(store, chat, executor, content);
     }
 
     private static RawChatAction A(string type, int? section = null, int? chapter = null, params (string, string)[] changes) =>
@@ -367,6 +376,18 @@ public class BookChatSectionApplyTests
 
         Assert.All(ps, p => Assert.True(p.Status == ChatProposalStatus.Applied, p.ResultNote));
         Assert.Equal("S1:1.One | S2:2.Gate", Order(h.Store));
+        // The section keeps its own title and plan: it does not take its chapter's.
+        var section = h.Store.Sections.Single(s => s.Number == 2);
+        Assert.Equal(("Flight", "They run."), (section.Title, section.Outline));
+        var gate = h.Store.Chapters.Single(c => c.Title == "Gate");
+        Assert.Equal("Out the gate.", gate.Outline);
+
+        // Once apart, each is edited on its own.
+        var content = h.Content;
+        await content.UpdateChapterOutlineAsync(1, gate.Id, new Dictionary<string, string> { ["outline"] = "Through the gate." });
+        Assert.Equal("They run.", section.Outline);
+        await content.UpdateSectionPlanAsync(1, section.Id, new Dictionary<string, string> { ["outline"] = "They flee." });
+        Assert.Equal(("They flee.", "Through the gate."), (section.Outline, gate.Outline));
     }
 
     [Fact]

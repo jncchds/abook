@@ -1,5 +1,9 @@
 # Release Notes
 
+## v0.7.7 — 2026-12-09
+
+- fix(sections): **a section and its first chapter can have different plans** — when the book chat adds a section with its own title and outline together with its chapter, the section now keeps its title and outline instead of taking the chapter's. A section of one chapter follows its chapter's plan only while the two agree; once set apart, each is edited on its own (editing such a section's plan edits the section, not its chapter), and the Chapters page shows it as a section box so its plan can be seen and edited
+
 ## v0.7.6 — 2026-12-08
 
 - fix(summary): **a rewritten chapter no longer re-offers or contradicts what its first version left** — the chapter summary now sees what the book already records (characters with role and description, plot threads with their status, the changes recorded so far) and the suggestions still waiting for you, instead of bare names. A character the book knows under another form of the name ("Mara" for "Mara Voss") is no longer proposed as new, a setup is not proposed again as a second thread, a change already recorded is not proposed twice, and a change the earlier version recorded that the new text no longer shows is offered for removal (removed directly in Autonomous books). The first-appearance / resolved / introduced numbers the summary fills in now count sections, as they do everywhere else

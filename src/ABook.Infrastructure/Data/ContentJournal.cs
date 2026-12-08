@@ -173,8 +173,11 @@ public partial class AppDbContext
     private sealed record PendingRevision(EntityEntry Entry, ContentRevisionOp Op, string? DeletedJson, int BookId);
 
     /// <summary>
-    /// A section with a single active chapter has that chapter's plan: whatever saves a chapter's plan (an edit, a
-    /// version, the planner, a rewind) saves it on the section too. True when a section was changed.
+    /// A section with a single active chapter follows that chapter's plan while the two agree: whatever saves a
+    /// chapter's plan (an edit, a version, the planner, a rewind) saves it on the section too. A section whose plan was
+    /// set apart from its chapter's (a new section given its own title and outline next to its first chapter's) keeps
+    /// its own. A chapter that has just become the section's only one (added, moved in, restored) gives it its plan.
+    /// True when a section was changed.
     /// </summary>
     private async Task<bool> MirrorSingleChapterPlansAsync(CancellationToken ct)
     {
@@ -200,6 +203,15 @@ public partial class AppDbContext
                 || (section.Id != 0 && await Chapters.AnyAsync(c => c.SectionId == section.Id && !c.IsArchived
                     && c.Id != chapter.Id && !trackedIds.Contains(c.Id), ct));
             if (othersActive) continue;
+            if (section.Id != 0 && chapter.Id != 0)
+            {
+                // A saved chapter still in the same section: only its plan changed (Update() marks every property
+                // modified, so the stored row tells). The section follows only if it had the chapter's plan before.
+                var stored = await Chapters.AsNoTracking().FirstOrDefaultAsync(c => c.Id == chapter.Id, ct);
+                if (stored is not null && stored.SectionId == section.Id && stored.IsArchived == chapter.IsArchived
+                    && !section.HasPlanOf(stored))
+                    continue;
+            }
             if (section.CopyPlanFrom(chapter))
             {
                 section.UpdatedAt = DateTime.UtcNow;

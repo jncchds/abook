@@ -36,6 +36,20 @@ export function useChapterStructure(showArchived = false) {
 
   /** How many chapters a section holds at all (archived included): more than one makes it a box of its own. */
   const chapterCount = (s: Section | null) => s ? chapters.filter(c => c.sectionId === s.id).length : 1
+  /**
+   * A section of one chapter with a plan of its own (its title and plan set apart from its chapter's, e.g. a new section
+   * given its own next to its first chapter's): shown as a box of its own too, so its plan can be seen and edited.
+   */
+  const hasOwnPlan = (s: Section | null) => {
+    const own = s ? chapters.filter(c => c.sectionId === s.id) : []
+    if (!s || own.length !== 1) return false
+    const c = own[0]
+    return s.title !== c.title || s.outline !== c.outline || s.povCharacter !== c.povCharacter
+      || s.charactersInvolvedJson !== c.charactersInvolvedJson || s.plotThreadsJson !== c.plotThreadsJson
+      || s.foreshadowingNotes !== c.foreshadowingNotes || s.payoffNotes !== c.payoffNotes
+  }
+  /** Whether a section is shown as a box around its chapters (several chapters, or a plan of its own). */
+  const isBoxed = (s: Section | null) => chapterCount(s) > 1 || hasOwnPlan(s)
   const groupOf = (chapter: Chapter) => groups.find(g => g.chapters.some(c => c.id === chapter.id))
   const shownSections = groups.map(g => g.section).filter((s): s is Section => s !== null)
 
@@ -136,7 +150,7 @@ export function useChapterStructure(showArchived = false) {
   const sectionOf = (chapter: Chapter) => chapter.sectionId != null ? sectionById.get(chapter.sectionId) ?? null : null
 
   return {
-    chapters, sections, visible, groups, chapterCount, sectionOf,
+    chapters, sections, visible, groups, chapterCount, isBoxed, sectionOf,
     busy, error, setError, change,
     canMoveChapter, canMoveSection, handleMoveChapter, handleMoveSection, canBreakDown,
   }

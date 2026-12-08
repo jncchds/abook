@@ -5,8 +5,9 @@ namespace ABook.Core.Models;
 /// <summary>
 /// A part of the book's plan spanning one or more chapters. Planning works in sections; a new section has one chapter.
 /// It has a chapter's plan fields but no prose — its chapters hold that. A section with a single active chapter mirrors
-/// that chapter's plan (saving either keeps them equal); once it has several chapters, its plan is the overall plan
-/// and each chapter has its own detailed one.
+/// that chapter's plan while the two agree (saving either keeps them equal); a section given a plan of its own (a new
+/// section with its own title and outline next to its first chapter's) keeps it. Once it has several chapters, its plan
+/// is the overall plan and each chapter has its own detailed one.
 /// </summary>
 public class Section
 {
@@ -49,13 +50,16 @@ public class Section
         nameof(ForeshadowingNotes), nameof(PayoffNotes),
     ];
 
+    /// <summary>True when the section's plan fields equal the chapter's.</summary>
+    public bool HasPlanOf(Chapter c) =>
+        Title == c.Title && Outline == c.Outline && PovCharacter == c.PovCharacter
+        && CharactersInvolvedJson == c.CharactersInvolvedJson && PlotThreadsJson == c.PlotThreadsJson
+        && ForeshadowingNotes == c.ForeshadowingNotes && PayoffNotes == c.PayoffNotes;
+
     /// <summary>Copies the plan fields from a chapter; true when anything changed.</summary>
     public bool CopyPlanFrom(Chapter c)
     {
-        var changed = Title != c.Title || Outline != c.Outline || PovCharacter != c.PovCharacter
-            || CharactersInvolvedJson != c.CharactersInvolvedJson || PlotThreadsJson != c.PlotThreadsJson
-            || ForeshadowingNotes != c.ForeshadowingNotes || PayoffNotes != c.PayoffNotes;
-        if (!changed) return false;
+        if (HasPlanOf(c)) return false;
         Title = c.Title;
         Outline = c.Outline;
         PovCharacter = c.PovCharacter;

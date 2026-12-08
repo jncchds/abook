@@ -48,7 +48,7 @@ export default function Chapters() {
 
   const [showArchived, setShowArchived] = useState(false)
   const structure = useChapterStructure(showArchived)
-  const { chapters, sections, visible, groups, chapterCount, busy, error, change, canMoveSection, handleMoveSection, canBreakDown } = structure
+  const { chapters, sections, visible, groups, isBoxed, busy, error, change, canMoveSection, handleMoveSection, canBreakDown } = structure
 
   const [addingAt, setAddingAt] = useState<AddPlace | null>(() => placeFromUrl(searchParams))
   const [newTitle, setNewTitle] = useState('')
@@ -60,7 +60,7 @@ export default function Chapters() {
 
   const activeChapters = chapters.filter(c => !c.isArchived)
   const archivedCount = chapters.length - activeChapters.length
-  const anyMulti = sections.some(s => chapterCount(s) > 1)
+  const anyMulti = sections.some(s => isBoxed(s))
   const activeSectionCount = sections.filter(s => !s.isArchived).length
   const planningChapters = parsePlanningStream(plannerBuffer)
 
@@ -318,7 +318,7 @@ export default function Chapters() {
         <p className="empty"><Rich k="chapters.empty" /></p>
       ) : !(plannerBuffer && runStatus?.role === 'ChaptersAgent') && (
         <div className="book-list">
-          {groups.map(g => g.section && chapterCount(g.section) > 1
+          {groups.map(g => g.section && isBoxed(g.section)
             ? sectionGroup(g)
             : g.chapters.map(c => chapterCard(g, c, true)))}
         </div>
