@@ -4,10 +4,11 @@ namespace ABook.Core.Models;
 
 /// <summary>
 /// A part of the book's plan spanning one or more chapters. Planning works in sections; a new section has one chapter.
-/// It has a chapter's plan fields but no prose — its chapters hold that. A section with a single active chapter mirrors
-/// that chapter's plan while the two agree (saving either keeps them equal); a section given a plan of its own (a new
-/// section with its own title and outline next to its first chapter's) keeps it. Once it has several chapters, its plan
-/// is the overall plan and each chapter has its own detailed one.
+/// It has a chapter's plan fields but no prose — its chapters hold that. The section leads: a new
+/// section and its chapter start with the same plan, and editing the plan of a section with a single active chapter
+/// changes that chapter's too while the two are the same. A chapter's edits never change its section, so a section and
+/// its chapter can have different titles and plans. Once it has several chapters, its plan is the overall plan and each
+/// chapter has its own detailed one.
 /// </summary>
 public class Section
 {
@@ -43,7 +44,7 @@ public class Section
     [JsonIgnore] public Book Book { get; set; } = null!;
     [JsonIgnore] public ICollection<Chapter> Chapters { get; set; } = new List<Chapter>();
 
-    /// <summary>The plan fields a section shares with a chapter (and mirrors from its only chapter).</summary>
+    /// <summary>The plan fields a section shares with a chapter (and passes to its only chapter while they are the same).</summary>
     public static readonly string[] PlanFields =
     [
         nameof(Title), nameof(Outline), nameof(PovCharacter), nameof(CharactersInvolvedJson), nameof(PlotThreadsJson),

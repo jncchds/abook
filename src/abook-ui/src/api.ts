@@ -149,8 +149,8 @@ export interface Book {
 
 /**
  * A part of the plan spanning one or more chapters (by default one). Same plan fields as a chapter, no prose. A
- * section with a single active chapter has that chapter's plan unless it was given one of its own; with several, its
- * plan is the overall one.
+ * section starts with its chapter's plan; editing it changes its single chapter's plan too while the two match, and a
+ * chapter's edits never change its section. With several chapters, its plan is the overall one.
  */
 export interface Section {
   id: number
@@ -448,7 +448,7 @@ export const getSections = (bookId: number) =>
 /** The most chapters a section is recommended to have; more is allowed. */
 export const RECOMMENDED_MAX_SECTION_CHAPTERS = 10
 /**
- * Lists are comma-separated names. A section with one chapter sharing its plan saves that chapter's outline. Fields left out keep their
+ * Lists are comma-separated names. A section with one chapter sharing its plan saves that chapter's outline too. Fields left out keep their
  * values; `plannedChapters` alone changes only how many chapters the section is planned for.
  */
 export const updateSection = (bookId: number, sectionId: number, data: Partial<{

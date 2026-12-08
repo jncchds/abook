@@ -769,8 +769,8 @@ public class GermanPrompts : PromptTemplates
         BookChatActions.AddSection => "\"changes\" mit denselben Feldern wie add_chapter (der Plan des Teils) plus chapters (wie viele Kapitel " +
                                       $"er brauchen wird, 1 oder mehr, möglichst höchstens {BookChatActions.RecommendedSectionChapters}; 1, falls weggelassen). Fügt einen Teil mit einem Kapitel an, das seinen Plan enthält, " +
                                       "nach dem letzten; mit \"section\" = N stattdessen nach Teil N eingefügt (0 = an den Anfang).",
-        BookChatActions.UpdateSectionPlan => "\"section\"; \"changes\" mit denselben Feldern wie add_section. Bei einem Teil mit einem Kapitel ist sein " +
-                                             "Plan das Exposé dieses Kapitels; bei einem Teil mit mehreren ist es der Plan des ganzen Teils.",
+        BookChatActions.UpdateSectionPlan => "\"section\"; \"changes\" mit denselben Feldern wie add_section. Bei einem Teil mit einem Kapitel mit demselben " +
+                                             "Plan ändert es auch das Exposé dieses Kapitels (ein geändertes Kapitel-Exposé ändert den Teil nie); bei einem Teil mit mehreren ist es der Plan des ganzen Teils.",
         BookChatActions.MoveSection => "\"section\" (nichts darin geschrieben); \"changes\" = [{\"field\":\"after\",\"value\":\"N\"}] — verschiebt ihn mit seinen " +
                                        "Kapiteln hinter Teil N (0 = an den Anfang).",
         BookChatActions.ArchiveSection => "\"section\" (nichts darin geschrieben) — entfernt den Teil mit seinen Kapiteln (bleibt im Archiv).",

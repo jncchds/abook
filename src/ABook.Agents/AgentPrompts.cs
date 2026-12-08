@@ -1457,8 +1457,9 @@ public class PromptTemplates
         BookChatActions.AddSection => "\"changes\" with the same fields as add_chapter (the section's plan) plus chapters (how many chapters " +
                                       $"it will need, 1 or more, ideally at most {BookChatActions.RecommendedSectionChapters}; 1 if left out). Adds a section with one chapter holding its plan, " +
                                       "after the last one; with \"section\" = N it is inserted after Section N instead (0 = at the start).",
-        BookChatActions.UpdateSectionPlan => "\"section\"; \"changes\" with the same fields as add_section. For a section of one chapter, its " +
-                                             "plan is that chapter's outline; for a section of several, it is the plan of the whole section.",
+        BookChatActions.UpdateSectionPlan => "\"section\"; \"changes\" with the same fields as add_section. For a section of one chapter with the same " +
+                                             "plan, it changes that chapter's outline too (changing a chapter's outline never changes its section); " +
+                                             "for a section of several, it is the plan of the whole section.",
         BookChatActions.MoveSection => "\"section\" (nothing in it written); \"changes\" = [{\"field\":\"after\",\"value\":\"N\"}] — moves it with its " +
                                        "chapters after Section N (0 = to the start).",
         BookChatActions.ArchiveSection => "\"section\" (nothing in it written) — removes the section with its chapters (kept in the archive).",
@@ -1881,7 +1882,7 @@ public class PromptTemplates
     public BookChatPart BookChatSectionPlanPart(Section s, IReadOnlyList<Chapter> chapters)
     {
         var body = new StringBuilder(FieldLines(BookContentRender.PlanFields(s).Where(kv => kv.Key != "number")));
-        if (chapters.Count == 1) body.Append($"\n{OneChapterSectionNote}");
+        if (chapters.Count == 1 && s.HasPlanOf(chapters[0])) body.Append($"\n{OneChapterSectionNote}");
         body.Append($"\n{ChaptersListLabel}:");
         foreach (var c in chapters)
             body.Append($"\n- {Chapter(c.Number)}: {c.Title} [{(c.Content.Trim().Length > 0 ? WrittenTag : OutlineOnlyTag)}] — {Gist(c)}");

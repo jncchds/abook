@@ -769,8 +769,8 @@ public class PolishPrompts : PromptTemplates
         BookChatActions.AddSection => "\"changes\" z tymi samymi polami co add_chapter (plan części) oraz chapters (ilu rozdziałów " +
                                       $"będzie potrzebować, 1 lub więcej, najlepiej nie więcej niż {BookChatActions.RecommendedSectionChapters}; 1, jeśli pominięto). Dodaje część z jednym rozdziałem zawierającym jej plan, " +
                                       "po ostatniej; z \"section\" = N zamiast tego wstawiana po części N (0 = na początek).",
-        BookChatActions.UpdateSectionPlan => "\"section\"; \"changes\" z tymi samymi polami co add_section. Dla części z jednego rozdziału jej " +
-                                             "plan to plan tego rozdziału; dla części z kilku — plan całej części.",
+        BookChatActions.UpdateSectionPlan => "\"section\"; \"changes\" z tymi samymi polami co add_section. Dla części z jednego rozdziału z tym samym " +
+                                             "planem zmienia też plan tego rozdziału (zmiana planu rozdziału nigdy nie zmienia części); dla części z kilku — plan całej części.",
         BookChatActions.MoveSection => "\"section\" (nic w niej nie jest napisane); \"changes\" = [{\"field\":\"after\",\"value\":\"N\"}] — przenosi ją wraz z " +
                                        "rozdziałami po części N (0 = na początek).",
         BookChatActions.ArchiveSection => "\"section\" (nic w niej nie jest napisane) — usuwa część wraz z rozdziałami (zostaje w archiwum).",

@@ -1,5 +1,9 @@
 # Release Notes
 
+## v0.7.8 — 2026-12-09
+
+- fix(sections): **the section leads, never its chapter** — a chapter's title and outline no longer change its section, even when it is the section's only chapter (renaming or re-outlining a chapter used to carry over to its section). Editing a section's plan still changes its only chapter's too while the two are the same, so books planned one chapter per section keep working as before. The section no longer briefly takes the first chapter's plan when the book chat adds a section with its chapter
+
 ## v0.7.7 — 2026-12-09
 
 - fix(sections): **a section and its first chapter can have different plans** — when the book chat adds a section with its own title and outline together with its chapter, the section now keeps its title and outline instead of taking the chapter's. A section of one chapter follows its chapter's plan only while the two agree; once set apart, each is edited on its own (editing such a section's plan edits the section, not its chapter), and the Chapters page shows it as a section box so its plan can be seen and edited

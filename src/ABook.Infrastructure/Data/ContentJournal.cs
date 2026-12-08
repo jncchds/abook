@@ -172,55 +172,6 @@ public partial class AppDbContext
 
     private sealed record PendingRevision(EntityEntry Entry, ContentRevisionOp Op, string? DeletedJson, int BookId);
 
-    /// <summary>
-    /// A section with a single active chapter follows that chapter's plan while the two agree: whatever saves a
-    /// chapter's plan (an edit, a version, the planner, a rewind) saves it on the section too. A section whose plan was
-    /// set apart from its chapter's (a new section given its own title and outline next to its first chapter's) keeps
-    /// its own. A chapter that has just become the section's only one (added, moved in, restored) gives it its plan.
-    /// True when a section was changed.
-    /// </summary>
-    private async Task<bool> MirrorSingleChapterPlansAsync(CancellationToken ct)
-    {
-        var changed = false;
-        var chapters = ChangeTracker.Entries<Chapter>()
-            .Where(e => e.State is EntityState.Added or EntityState.Modified && !e.Entity.IsArchived
-                && (e.Entity.Section is not null || e.Entity.SectionId is not null)
-                && (e.State == EntityState.Added || e.Property(nameof(Chapter.SectionId)).IsModified
-                    || e.Property(nameof(Chapter.IsArchived)).IsModified
-                    || Section.PlanFields.Any(f => e.Property(f).IsModified)))
-            .Select(e => e.Entity).ToList();
-        foreach (var chapter in chapters)
-        {
-            var section = chapter.Section ?? await Sections.FindAsync([chapter.SectionId!.Value], ct);
-            if (section is null) continue;
-            // The other chapters of the section that are active, as they will be after this save.
-            var tracked = ChangeTracker.Entries<Chapter>()
-                .Where(e => e.State != EntityState.Deleted && !ReferenceEquals(e.Entity, chapter)
-                    && (ReferenceEquals(e.Entity.Section, section) || (section.Id != 0 && e.Entity.SectionId == section.Id)))
-                .Select(e => e.Entity).ToList();
-            var trackedIds = tracked.Where(c => c.Id != 0).Select(c => c.Id).ToList();
-            var othersActive = tracked.Any(c => !c.IsArchived)
-                || (section.Id != 0 && await Chapters.AnyAsync(c => c.SectionId == section.Id && !c.IsArchived
-                    && c.Id != chapter.Id && !trackedIds.Contains(c.Id), ct));
-            if (othersActive) continue;
-            if (section.Id != 0 && chapter.Id != 0)
-            {
-                // A saved chapter still in the same section: only its plan changed (Update() marks every property
-                // modified, so the stored row tells). The section follows only if it had the chapter's plan before.
-                var stored = await Chapters.AsNoTracking().FirstOrDefaultAsync(c => c.Id == chapter.Id, ct);
-                if (stored is not null && stored.SectionId == section.Id && stored.IsArchived == chapter.IsArchived
-                    && !section.HasPlanOf(stored))
-                    continue;
-            }
-            if (section.CopyPlanFrom(chapter))
-            {
-                section.UpdatedAt = DateTime.UtcNow;
-                changed = true;
-            }
-        }
-        return changed;
-    }
-
     /// <summary>Saves without adding change-log entries (the log's own writes, the baseline).</summary>
     public async Task<int> SaveChangesWithoutLogAsync(CancellationToken ct = default)
     {
@@ -241,7 +192,6 @@ public partial class AppDbContext
         if (_savingLog) return await base.SaveChangesAsync(acceptAllChangesOnSuccess, ct);
 
         ChangeTracker.DetectChanges();
-        if (await MirrorSingleChapterPlansAsync(ct)) ChangeTracker.DetectChanges();
         var deletedBooks = ChangeTracker.Entries<Book>().Where(e => e.State == EntityState.Deleted)
             .Select(e => e.Entity.Id).ToHashSet();
         var pending = new List<PendingRevision>();

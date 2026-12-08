@@ -14,8 +14,8 @@ public class BookChatSectionApplyTests
 {
     /// <summary>
     /// An in-memory repository with just enough of the structure rules: chapters sit with their section, numbers are
-    /// counts of active rows, a section is archived when none of its chapters is active, and a section with one active
-    /// chapter mirrors that chapter's plan.
+    /// counts of active rows, a section is archived when none of its chapters is active, and a new section takes its
+    /// chapter's plan (later chapter edits never change it).
     /// </summary>
     public class Store : DispatchProxy
     {
@@ -40,6 +40,8 @@ public class BookChatSectionApplyTests
             foreach (var (t, content) in chapters)
                 Chapters.Add(new Chapter { Id = _nextId++, BookId = 1, SectionId = section.Id, Title = t, Outline = $"{t} outline.", Content = content,
                                            SortOrder = Chapters.Count + 1, Status = content.Length > 0 ? ChapterStatus.Done : ChapterStatus.Outlined });
+            // As the planner makes them: a section of one chapter starts with that chapter's plan.
+            if (chapters.Length == 1) section.CopyPlanFrom(Chapters[^1]);
             Renumber();
             return section;
         }
@@ -64,18 +66,8 @@ public class BookChatSectionApplyTests
                 var active = Chapters.Where(c => c.SectionId == s.Id && !c.IsArchived).ToList();
                 s.IsArchived = active.Count == 0;
                 if (!s.IsArchived) s.Number = ++m;
-                // As AppDbContext does: the section follows its only chapter while it had that chapter's plan.
-                if (active.Count == 1 && (!_saved.TryGetValue(active[0].Id, out var was) || was.SectionId != s.Id || s.HasPlanOf(was.Plan)))
-                    s.CopyPlanFrom(active[0]);
             }
-            foreach (var c in Chapters)
-                _saved[c.Id] = (c.SectionId, new Chapter { Title = c.Title, Outline = c.Outline, PovCharacter = c.PovCharacter,
-                    CharactersInvolvedJson = c.CharactersInvolvedJson, PlotThreadsJson = c.PlotThreadsJson,
-                    ForeshadowingNotes = c.ForeshadowingNotes, PayoffNotes = c.PayoffNotes });
         }
-
-        /// <summary>Each chapter's section and plan as last saved.</summary>
-        private readonly Dictionary<int, (int? SectionId, Chapter Plan)> _saved = [];
 
         private Section NewSection(Chapter chapter, int sortOrder)
         {
@@ -306,6 +298,22 @@ public class BookChatSectionApplyTests
 
         Assert.Equal("New plan.", h.Store.Chapters[0].Outline);
         Assert.Equal("New plan.", h.Store.Sections[0].Outline);
+    }
+
+    [Fact]
+    public async Task UpdateChapterOutline_OfASectionsOnlyChapter_LeavesTheSection()
+    {
+        var h = Create();
+        h.Store.AddSection("One", ("One", ""));
+        var chapter = h.Store.Chapters[0];
+
+        // The section leads, never the chapter.
+        await h.Content.UpdateChapterOutlineAsync(1, chapter.Id, new Dictionary<string, string> { ["title"] = "Gate", ["outline"] = "Out the gate." });
+        Assert.Equal(("One", "One outline."), (h.Store.Sections[0].Title, h.Store.Sections[0].Outline));
+
+        // Apart now: the section's plan no longer reaches the chapter.
+        await h.Content.UpdateSectionPlanAsync(1, h.Store.Sections[0].Id, new Dictionary<string, string> { ["outline"] = "They flee." });
+        Assert.Equal(("They flee.", "Out the gate."), (h.Store.Sections[0].Outline, chapter.Outline));
     }
 
     [Fact]

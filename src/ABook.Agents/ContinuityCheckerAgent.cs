@@ -34,8 +34,18 @@ public class ContinuityCheckerAgent : AgentBase
         var chapter = await Repo.GetChapterAsync(bookId, chapterId)
             ?? throw new InvalidOperationException($"Chapter {chapterId} not found.");
         var originalOutline = chapter.Outline;
+        // A section of one chapter sharing its plan takes the fix too (else the writer would get the old outline as
+        // the section's plan).
+        var section = chapter.SectionId is int sid ? await Repo.GetSectionAsync(bookId, sid) : null;
+        var sectionFollows = section is not null && section.HasPlanOf(chapter)
+            && (await Repo.GetChaptersAsync(bookId)).Count(c => c.SectionId == section.Id) == 1;
         chapter.Outline = fixedOutline;
         await Repo.UpdateChapterAsync(chapter);
+        if (sectionFollows)
+        {
+            section!.Outline = fixedOutline;
+            await Repo.UpdateSectionAsync(section);
+        }
         await Notifier.NotifyChapterUpdatedAsync(bookId, chapterId, ct);
 
         // Persist a SystemNote so the correction is visible in the chat panel

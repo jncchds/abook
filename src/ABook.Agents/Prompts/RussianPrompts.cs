@@ -768,8 +768,8 @@ public class RussianPrompts : PromptTemplates
         BookChatActions.AddSection => "\"changes\" с теми же полями, что и add_chapter (план части), плюс chapters (сколько глав " +
                                       $"ей понадобится, 1 или больше, желательно не больше {BookChatActions.RecommendedSectionChapters}; 1, если не указано). Добавляет часть с одной главой, содержащей её план, " +
                                       "после последней; с \"section\" = N вместо этого вставляется после части N (0 = в начало).",
-        BookChatActions.UpdateSectionPlan => "\"section\"; \"changes\" с теми же полями, что и add_section. Для части из одной главы её " +
-                                             "план — это план этой главы; для части из нескольких — план всей части.",
+        BookChatActions.UpdateSectionPlan => "\"section\"; \"changes\" с теми же полями, что и add_section. Для части из одной главы с тем же " +
+                                             "планом меняется и план этой главы (изменение плана главы часть не меняет); для части из нескольких — план всей части.",
         BookChatActions.MoveSection => "\"section\" (в ней ничего не написано); \"changes\" = [{\"field\":\"after\",\"value\":\"N\"}] — перемещает её вместе с " +
                                        "главами после части N (0 = в начало).",
         BookChatActions.ArchiveSection => "\"section\" (в ней ничего не написано) — удаляет часть вместе с главами (сохраняется в архиве).",

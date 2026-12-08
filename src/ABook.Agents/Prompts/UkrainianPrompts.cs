@@ -767,8 +767,8 @@ public class UkrainianPrompts : PromptTemplates
         BookChatActions.AddSection => "\"changes\" з тими самими полями, що й add_chapter (план частини), плюс chapters (скільки розділів " +
                                       $"їй знадобиться, 1 або більше, бажано не більше {BookChatActions.RecommendedSectionChapters}; 1, якщо не вказано). Додає частину з одним розділом, що містить її план, " +
                                       "після останньої; з \"section\" = N натомість вставляється після частини N (0 = на початок).",
-        BookChatActions.UpdateSectionPlan => "\"section\"; \"changes\" з тими самими полями, що й add_section. Для частини з одного розділу її " +
-                                             "план — це план цього розділу; для частини з кількох — план усієї частини.",
+        BookChatActions.UpdateSectionPlan => "\"section\"; \"changes\" з тими самими полями, що й add_section. Для частини з одного розділу з тим самим " +
+                                             "планом змінюється й план цього розділу (зміна плану розділу частину не змінює); для частини з кількох — план усієї частини.",
         BookChatActions.MoveSection => "\"section\" (у ній нічого не написано); \"changes\" = [{\"field\":\"after\",\"value\":\"N\"}] — переміщує її разом із " +
                                        "розділами після частини N (0 = на початок).",
         BookChatActions.ArchiveSection => "\"section\" (у ній нічого не написано) — видаляє частину разом із розділами (зберігається в архіві).",

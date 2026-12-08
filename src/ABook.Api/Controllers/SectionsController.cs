@@ -21,8 +21,8 @@ public class SectionsController(IBookRepository repo, BookContentService content
         Ok(await repo.GetSectionsAsync(bookId, includeArchived));
 
     /// <summary>
-    /// Sets the section's plan and/or how many chapters it is planned for. A section with a single chapter has that
-    /// chapter's plan: the chapter's outline is saved (as a chapter version) and the section follows it. Fields left
+    /// Sets the section's plan and/or how many chapters it is planned for. A section with a single chapter whose plan
+    /// matches the section's passes the change to that chapter too (saved as a chapter version). Fields left
     /// out (null) keep their values; with only <see cref="UpdateSectionRequest.PlannedChapters"/> given, the plan is kept.
     /// </summary>
     [HttpPut("{sectionId:int}")]
