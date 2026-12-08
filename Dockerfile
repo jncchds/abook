@@ -26,17 +26,16 @@ COPY src/ABook.Core/ABook.Core.csproj src/ABook.Core/
 COPY src/ABook.Infrastructure/ABook.Infrastructure.csproj src/ABook.Infrastructure/
 COPY src/ABook.Agents/ABook.Agents.csproj src/ABook.Agents/
 COPY src/ABook.Api/ABook.Api.csproj src/ABook.Api/
-# The amd64 and arm64 builds run in parallel and share these caches: `sharing=locked` makes them take turns, or
-# NuGet's temp files collide ("Could not find file …/microsoft.extensions.ai.abstractions/…").
-RUN --mount=type=cache,target=/root/.nuget/packages,sharing=locked \
-    dotnet restore src/ABook.Api/ABook.Api.csproj -a $TARGETARCH
+# The packages stay in this layer, not in a cache mount: CI restores layers from the GitHub Actions cache but
+# starts every cache mount empty, so a cached restore layer would leave `publish --no-restore` without packages
+# (NETSDK1064).
+RUN dotnet restore src/ABook.Api/ABook.Api.csproj -a $TARGETARCH
 
 COPY src/ABook.Core/ src/ABook.Core/
 COPY src/ABook.Infrastructure/ src/ABook.Infrastructure/
 COPY src/ABook.Agents/ src/ABook.Agents/
 COPY src/ABook.Api/ src/ABook.Api/
-RUN --mount=type=cache,target=/root/.nuget/packages,sharing=locked \
-    dotnet publish src/ABook.Api/ABook.Api.csproj -c Release -a $TARGETARCH --no-self-contained --no-restore \
+RUN dotnet publish src/ABook.Api/ABook.Api.csproj -c Release -a $TARGETARCH --no-self-contained --no-restore \
         -p:UseAppHost=false -o /app/publish
 
 # ── Stage 3: Runtime ──────────────────────────────────────────────────────────
