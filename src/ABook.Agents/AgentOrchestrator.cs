@@ -603,34 +603,39 @@ public class AgentOrchestrator : IAgentOrchestrator
         {
             await _state.ReportStepAsync(_notifier, bookId, AgentRole.ChapterSummarizer, chapterId);
             if (await _summarizer.SummarizeAsync(bookId, chapterId, ct) is not { } summary) return;
-            var number = (await _repo.GetChapterAsync(bookId, chapterId))?.Number ?? 0;
+            var chapter = await _repo.GetChapterAsync(bookId, chapterId);
+            // Characters' and threads' chapter-number fields count sections.
+            var section = chapter?.SectionId is int sid ? await _repo.GetSectionAsync(bookId, sid) : null;
+            var sectionNumber = (section?.Number ?? chapter?.Number ?? 0).ToString();
 
             foreach (var c in summary.NewCharacters)
                 await _content.UpsertCharacterAsync(bookId, c.Name, new Dictionary<string, string>
                 {
-                    ["role"] = c.Role.ToString(), ["notes"] = c.Description, ["firstAppearanceChapterNumber"] = number.ToString(),
+                    ["role"] = c.Role.ToString(), ["notes"] = c.Description, ["firstAppearanceChapterNumber"] = sectionNumber,
                 }, AgentCreatedBy.Summarizer);
 
             var statuses = (await _repo.GetPlotThreadsAsync(bookId)).ToDictionary(t => t.Name, t => t.Status, StringComparer.OrdinalIgnoreCase);
             foreach (var t in summary.ThreadChanges.Where(t => statuses.GetValueOrDefault(t.Name) != t.Status))
             {
                 var changes = new Dictionary<string, string> { ["status"] = t.Status.ToString() };
-                if (t.Status == PlotThreadStatus.Resolved) changes["resolvedChapterNumber"] = number.ToString();
+                if (t.Status == PlotThreadStatus.Resolved) changes["resolvedChapterNumber"] = sectionNumber;
                 await _content.UpsertPlotThreadAsync(bookId, t.Name, changes, AgentCreatedBy.Summarizer);
             }
+
+            // Changes an earlier version of this chapter recorded that its prose no longer shows.
+            foreach (var d in summary.DroppedChanges)
+                await _content.ArchiveStoryChangeAsync(bookId, d.Id);
 
             var characters = (await _repo.GetCharacterCardsAsync(bookId)).Select(c => c.Name).ToHashSet(StringComparer.OrdinalIgnoreCase);
             foreach (var c in summary.StateChanges)
                 await _content.AddStoryChangeAsync(bookId, isLocation: !characters.Contains(c.Name), c.Name, chapterId, c.Change);
 
             // Details planted for later become Foreshadowing threads, introduced in this chapter's section.
-            var chapter = await _repo.GetChapterAsync(bookId, chapterId);
-            var section = chapter?.SectionId is int sid ? await _repo.GetSectionAsync(bookId, sid) : null;
             foreach (var s in summary.Setups)
                 await _content.UpsertPlotThreadAsync(bookId, s.Name, new Dictionary<string, string>
                 {
                     ["type"] = PlotThreadType.Foreshadowing.ToString(), ["description"] = s.Description,
-                    ["introducedChapterNumber"] = (section?.Number ?? number).ToString(),
+                    ["introducedChapterNumber"] = sectionNumber,
                 }, AgentCreatedBy.Summarizer);
         }
         catch (OperationCanceledException) when (ct.IsCancellationRequested) { throw; }

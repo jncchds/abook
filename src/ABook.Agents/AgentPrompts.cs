@@ -1943,17 +1943,22 @@ public class PromptTemplates
           "facts": up to 8 short, concrete facts this chapter establishes that later chapters must respect —
              names, appearances, relationships, places, objects, injuries or deaths, secrets revealed, dates and times.
           "newCharacters": named characters who appear in the chapter but are not in the known list — each with
-             "name", "role" (Protagonist, Antagonist, Supporting or Minor) and "description" (one sentence).
-          "threadChanges": known plot threads whose state the chapter changes — each with "name" (exactly as
-             listed), "status" (Active, Resolved or Dormant) and "note" (one sentence on what changed).
+             "name", "role" (Protagonist, Antagonist, Supporting or Minor) and "description" (one sentence). A listed
+             character (suggested ones too) who appears here under another form of the name — first name, surname,
+             title or nickname — is known: do not list them.
+          "threadChanges": known plot threads whose status the chapter changes from the one listed — each with "name"
+             (exactly as listed), "status" (Active, Resolved or Dormant) and "note" (one sentence on what changed).
           "threadsAdvanced": the names of known plot threads this chapter moves forward — a real step toward their end,
              not a mention (exactly as listed).
-          "setups": details the chapter plants for later that no known plot thread covers — an unexplained scar, a promise,
-             an object that will matter — each with "name" (a short name for it) and "description" (what was planted and
-             what it could lead to). Only deliberate plants, at most 3.
+          "setups": details the chapter plants for later that no listed plot thread covers (suggested ones included, under
+             any name) — an unexplained scar, a promise, an object that will matter — each with "name" (a short name for
+             it) and "description" (what was planted and what it could lead to). Only deliberate plants, at most 3.
           "stateChanges": lasting changes this chapter makes to a known character or location — an injury, a loss, a new
              allegiance or belief, a place destroyed or taken — each with "name" (exactly as listed) and "change" (one
-             sentence: what is true of it from now on). Not passing moods, and nothing already true before the chapter.
+             sentence: what is true of it from now on). Not passing moods, nothing already true before the chapter, and
+             nothing the recorded changes already say (in other words too).
+          "dropChanges": the numbers ("T3") of recorded changes from this chapter that the chapter, as written now, no
+             longer shows or contradicts — they come from an earlier version of it. Usually empty.
           "state": where things stand at the end of the chapter — at most 12 short lines, each starting with "- ": where
              each main character is and with whom, injuries and conditions, important possessions, who knows which
              secret, how key relationships stand, open threats and deadlines. Start from the state before the chapter
@@ -1974,17 +1979,26 @@ public class PromptTemplates
     public string StoryStateBlock(int afterChapterNumber, string state) =>
         state.Trim().Length == 0 ? "" : $"\n{StoryStateHeading(afterChapterNumber)}\n{state.Trim()}\n";
 
-    public string ChapterSummaryUser(Chapter chapter, IEnumerable<string> characterNames, IEnumerable<string> threadNames,
-        IEnumerable<string>? locationNames = null, string? stateBefore = null)
+    public virtual string RecordedChangesLabel => "Recorded changes";
+    public virtual string SuggestedMark => "(suggested, not applied yet — counts as known)";
+
+    public string ChapterSummaryUser(Chapter chapter, ChapterSummaryKnown known, string? stateBefore = null)
     {
-        var cast = string.Join(", ", characterNames);
-        var threads = string.Join(", ", threadNames);
-        var places = string.Join(", ", locationNames ?? []);
+        var places = string.Join(", ", known.Locations);
         var before = string.IsNullOrWhiteSpace(stateBefore) ? NoneYet : stateBefore.Trim();
+        var changes = known.Changes
+            .Select(l => $"- T{l.Number}. {l.Subject} — {ChangeFromChapter(l.FromChapterNumber)}: {l.Description}")
+            .Concat(known.SuggestedChanges.Select(c =>
+                $"- {c.Name}{(int.TryParse(c.Tag, out var n) ? $" — {ChangeFromChapter(n)}" : "")}: {c.Note} {SuggestedMark}"))
+            .ToList();
         return $"""
-            {KnownCharactersLabel}: {(cast.Length > 0 ? cast : NoneYet)}
-            {KnownThreadsLabel}: {(threads.Length > 0 ? threads : NoneYet)}
+            {KnownCharactersLabel}:
+            {Items(known.Characters)}
+            {KnownThreadsLabel}:
+            {Items(known.Threads)}
             {KnownLocationsLabel}: {(places.Length > 0 ? places : NoneYet)}
+            {RecordedChangesLabel}:
+            {(changes.Count > 0 ? string.Join("\n", changes) : NoneYet)}
 
             {StateBeforeLabel}:
             {before}
@@ -1992,6 +2006,11 @@ public class PromptTemplates
             {Chapter(chapter.Number)}: {chapter.Title}
             {chapter.Content}
             """;
+
+        string Items(IReadOnlyList<SummaryKnownItem> items) => items.Count == 0
+            ? NoneYet
+            : string.Join("\n", items.Select(i =>
+                $"- {i.Name}{(i.Tag.Length > 0 ? $" ({i.Tag})" : "")}{(i.Note.Length > 0 ? $" — {i.Note}" : "")}{(i.Suggested ? $" {SuggestedMark}" : "")}"));
     }
 
     public virtual string EstablishedFactsLabel => "Established facts:";

@@ -248,9 +248,10 @@ internal static class JsonSchemas
                 "required": ["name", "change"],
                 "additionalProperties": false
               }
-            }
+            },
+            "dropChanges": { "type": "array", "items": { "type": "string" } }
           },
-          "required": ["summary", "facts", "newCharacters", "threadChanges", "stateChanges", "state", "threadsAdvanced", "setups"],
+          "required": ["summary", "facts", "newCharacters", "threadChanges", "stateChanges", "state", "threadsAdvanced", "setups", "dropChanges"],
           "additionalProperties": false
         }
         """;

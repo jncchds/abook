@@ -838,30 +838,36 @@ public class ProposalExecutor(
     {
         await state.ReportStepAsync(notifier, bookId, AgentRole.ChapterSummarizer, chapter.Id);
         if (await summarizer.SummarizeAsync(bookId, chapter.Id, ct) is not { } summary) return;
+        // Characters' and threads' chapter-number fields count sections.
+        var section = chapter.SectionId is int sid ? await repo.GetSectionAsync(bookId, sid) : null;
+        var sectionNumber = (section?.Number ?? chapter.Number).ToString();
         foreach (var c in summary.NewCharacters)
             actions.Add(Raw(BookChatActions.UpsertCharacter, Texts.T("chat.addCharacter", new { name = c.Name, n = chapter.Number }), name: c.Name,
-                changes: [new("role", c.Role.ToString()), new("notes", c.Description), new("firstAppearanceChapterNumber", chapter.Number.ToString())]));
+                changes: [new("role", c.Role.ToString()), new("notes", c.Description), new("firstAppearanceChapterNumber", sectionNumber)]));
         var statuses = (await repo.GetPlotThreadsAsync(bookId))
             .ToDictionary(t => t.Name, t => t.Status, StringComparer.OrdinalIgnoreCase);
         // A "change" to the status the thread already has is no change.
         foreach (var t in summary.ThreadChanges.Where(t => statuses.GetValueOrDefault(t.Name) != t.Status))
         {
             List<KeyValuePair<string, string>> changes = [new("status", t.Status.ToString())];
-            if (t.Status == PlotThreadStatus.Resolved) changes.Add(new("resolvedChapterNumber", chapter.Number.ToString()));
+            if (t.Status == PlotThreadStatus.Resolved) changes.Add(new("resolvedChapterNumber", sectionNumber));
             actions.Add(Raw(BookChatActions.UpsertPlotThread, $"Mark {t.Name} {t.Status.ToString().ToLowerInvariant()}: {t.Note}",
                 name: t.Name, changes: changes));
         }
+        // Changes an earlier version of this chapter recorded that the prose no longer shows: offered for removal,
+        // before the new ones, so a rewrite does not leave the book holding both.
+        foreach (var d in summary.DroppedChanges)
+            actions.Add(Raw(BookChatActions.ArchiveChange, Texts.T("actions.archiveChange", new { n = d.Number, name = d.Subject }),
+                name: $"T{d.Number}"));
         // Lasting changes to characters and places: from this chapter on, the card is no longer the whole story.
         foreach (var c in summary.StateChanges)
             actions.Add(Raw(BookChatActions.AddChange, Texts.T("actions.addChange", new { name = c.Name, n = chapter.Number }),
                 chapter: chapter.Number, name: c.Name, instructions: c.Change));
         // Details planted for later that no thread covers: offered as Foreshadowing threads, introduced in this section.
-        if (summary.Setups.Count == 0) return;
-        var section = chapter.SectionId is int sid ? await repo.GetSectionAsync(bookId, sid) : null;
         foreach (var s in summary.Setups)
             actions.Add(Raw(BookChatActions.UpsertPlotThread, Texts.T("chat.addSetup", new { name = s.Name, n = chapter.Number }), name: s.Name,
                 changes: [new("type", PlotThreadType.Foreshadowing.ToString()), new("description", s.Description),
-                          new("introducedChapterNumber", (section?.Number ?? chapter.Number).ToString())]));
+                          new("introducedChapterNumber", sectionNumber)]));
     }
 
     /// <summary>

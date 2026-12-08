@@ -148,7 +148,8 @@ public class RollingStateTests
         Assert.Contains("after Chapter 2", block);
         Assert.Contains("- Mara is wounded.", block);
 
-        var user = Prompts.Current.ChapterSummaryUser(new Chapter { Number = 3, Title = "T", Content = "Prose." }, ["Mara"], [], [], "- Mara is wounded.");
+        var known = ChapterSummaryKnown.None with { Characters = [new("Mara", "Protagonist", "")] };
+        var user = Prompts.Current.ChapterSummaryUser(new Chapter { Number = 3, Title = "T", Content = "Prose." }, known, "- Mara is wounded.");
         Assert.Contains("State before this chapter:", user);
         Assert.Contains("- Mara is wounded.", user);
     }

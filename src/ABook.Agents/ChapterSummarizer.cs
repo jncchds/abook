@@ -21,12 +21,32 @@ public sealed record SummarySetup(string Name, string Description);
 public sealed record ChapterSummaryResult(
     string Summary, IReadOnlyList<SummaryCharacter> NewCharacters, IReadOnlyList<SummaryThreadChange> ThreadChanges,
     IReadOnlyList<SummaryStateChange>? StateChanges = null, string State = "",
-    IReadOnlyList<string>? ThreadsAdvanced = null, IReadOnlyList<SummarySetup>? Setups = null)
+    IReadOnlyList<string>? ThreadsAdvanced = null, IReadOnlyList<SummarySetup>? Setups = null,
+    IReadOnlyList<StoryChangeLine>? DroppedChanges = null)
 {
     public IReadOnlyList<SummaryStateChange> StateChanges { get; init; } = StateChanges ?? [];
     /// <summary>Known threads the chapter moved forward (exact names).</summary>
     public IReadOnlyList<string> ThreadsAdvanced { get; init; } = ThreadsAdvanced ?? [];
     public IReadOnlyList<SummarySetup> Setups { get; init; } = Setups ?? [];
+    /// <summary>Changes recorded from this chapter (by an earlier version of it) that its prose no longer shows.</summary>
+    public IReadOnlyList<StoryChangeLine> DroppedChanges { get; init; } = DroppedChanges ?? [];
+}
+
+/// <summary>A character, thread or change the book records, or one suggested and not applied yet, as the summarizer sees it.</summary>
+/// <param name="Tag">A character's role, a thread's status.</param>
+public sealed record SummaryKnownItem(string Name, string Tag, string Note, bool Suggested = false);
+
+/// <summary>
+/// What the book already records, for the summarizer — so a rewritten chapter is compared with what its earlier
+/// version (and the rest of the book) left behind rather than reported as new again.
+/// </summary>
+/// <param name="Changes">The recorded changes in effect at the chapter, numbered T1, T2 … as the book chat numbers them.</param>
+/// <param name="SuggestedChanges">Changes suggested and not applied yet (Name = subject, Note = the change).</param>
+public sealed record ChapterSummaryKnown(
+    IReadOnlyList<SummaryKnownItem> Characters, IReadOnlyList<SummaryKnownItem> Threads, IReadOnlyList<string> Locations,
+    IReadOnlyList<StoryChangeLine> Changes, IReadOnlyList<SummaryKnownItem> SuggestedChanges)
+{
+    public static readonly ChapterSummaryKnown None = new([], [], [], [], []);
 }
 
 /// <summary>
@@ -54,10 +74,11 @@ public class ChapterSummarizer : AgentBase
         if (string.IsNullOrWhiteSpace(chapter.Content)) return null;
 
         var versionId = (await Repo.GetActiveChapterVersionIdsAsync(bookId)).GetValueOrDefault(chapterId);
-        var characters = (await Repo.GetCharacterCardsAsync(bookId)).Select(c => c.Name).ToList();
         var threadRows = (await Repo.GetPlotThreadsAsync(bookId)).ToList();
+        var known = await KnownAsync(bookId, chapter, threadRows);
+        // Suggested characters and threads count as known: a rewrite must not offer them a second time.
+        var characters = known.Characters.Select(c => c.Name).ToList();
         var threads = threadRows.Select(t => t.Name).ToList();
-        var locations = (await Repo.GetLocationsAsync(bookId)).Select(l => l.Name).ToList();
         // The state is rolled forward: the one after the previous written chapter, updated with this one.
         var before = await StoryStateBeforeAsync(bookId, chapter);
 
@@ -66,12 +87,18 @@ public class ChapterSummarizer : AgentBase
         var messages = new List<LlmChatMessage>
         {
             new(LlmChatRole.System, Prompts.Current.ChapterSummarySystem(book)),
-            new(LlmChatRole.User, Prompts.Current.ChapterSummaryUser(chapter, characters, threads, locations, before?.State)),
+            new(LlmChatRole.User, Prompts.Current.ChapterSummaryUser(chapter, known, before?.State)),
         };
         var raw = await StreamResponseAsync(client, config, messages, bookId, chapterId, AgentRole.ChapterSummarizer, ct,
             suspiciousThreshold: 0, jsonSchema: JsonSchemas.ChapterSummary, forwardToUi: false);
 
-        var result = Parse(raw, characters, threads, locations);
+        var result = Parse(raw, characters, threads, known.Locations,
+            known.Threads.Where(t => t.Suggested).Select(t => t.Name).ToList(),
+            known.Changes.Where(c => c.FromChapterNumber == chapter.Number).ToList());
+        // A change needs a card to hang on: not one of a character only suggested so far.
+        var suggestedCast = known.Characters.Where(c => c.Suggested).Select(c => c.Name).ToHashSet(StringComparer.OrdinalIgnoreCase);
+        if (result.StateChanges.Any(c => suggestedCast.Contains(c.Name)))
+            result = result with { StateChanges = result.StateChanges.Where(c => !suggestedCast.Contains(c.Name)).ToList() };
         // Re-read: the chapter row may have been saved by someone else while the model was writing.
         var fresh = await Repo.GetChapterAsync(bookId, chapterId) ?? chapter;
         fresh.Summary = result.Summary;
@@ -86,6 +113,71 @@ public class ChapterSummarizer : AgentBase
             await MarkAdvancedAsync(bookId, thread.Id, chapterId);
         return result;
     }
+
+    /// <summary>
+    /// The characters, threads, locations and changes the book records, plus the ones the book chat suggested and the
+    /// author has not applied yet (a rewrite's summary comes while the first version's suggestions may still be open).
+    /// </summary>
+    private async Task<ChapterSummaryKnown> KnownAsync(int bookId, Chapter chapter, IReadOnlyList<PlotThread> threadRows)
+    {
+        var cards = (await Repo.GetCharacterCardsAsync(bookId)).ToList();
+        var characters = cards.Select(c => new SummaryKnownItem(c.Name, c.Role.ToString(),
+            Brief(FirstNonBlank(c.Notes, c.Personality, c.Backstory)))).ToList();
+        var threads = threadRows.Select(t => new SummaryKnownItem(t.Name, t.Status.ToString(), Brief(t.Description))).ToList();
+        var locations = (await Repo.GetLocationsAsync(bookId)).Select(l => l.Name).ToList();
+        var changes = StoryChanges.InEffectAt(await ChangeLinesAsync(bookId), chapter.Number);
+
+        var suggestedChanges = new List<SummaryKnownItem>();
+        foreach (var p in await Repo.GetProposalsByStatusAsync(bookId, ChatProposalStatus.Pending))
+        {
+            if (p.Type is not (BookChatActions.UpsertCharacter or BookChatActions.UpsertPlotThread or BookChatActions.AddChange)) continue;
+            var a = ChatActionPayload.FromJson(p.PayloadJson);
+            if (string.IsNullOrWhiteSpace(a.Name)) continue;
+            switch (p.Type)
+            {
+                case BookChatActions.UpsertCharacter when !characters.Any(c => SameName(c.Name, a.Name)):
+                    characters.Add(new(a.Name, a.Changes.GetValueOrDefault("role") ?? "",
+                        Brief(FirstNonBlank(a.Changes.GetValueOrDefault("notes"), a.Changes.GetValueOrDefault("personality"))), Suggested: true));
+                    break;
+                case BookChatActions.UpsertPlotThread when !threads.Any(t => string.Equals(t.Name, a.Name, StringComparison.OrdinalIgnoreCase)):
+                    threads.Add(new(a.Name, a.Changes.GetValueOrDefault("status") ?? "", Brief(a.Changes.GetValueOrDefault("description")), Suggested: true));
+                    break;
+                case BookChatActions.AddChange when (a.ChapterNumber ?? 0) <= chapter.Number && !string.IsNullOrWhiteSpace(a.Text):
+                    suggestedChanges.Add(new(a.Name, a.ChapterNumber?.ToString() ?? "", Brief(a.Text), Suggested: true));
+                    break;
+            }
+        }
+        return new ChapterSummaryKnown(characters, threads, locations, changes, suggestedChanges);
+    }
+
+    private static string FirstNonBlank(params string?[] texts) => texts.FirstOrDefault(t => !string.IsNullOrWhiteSpace(t)) ?? "";
+
+    /// <summary>The start of a card's text on one line — enough to tell who or what it is.</summary>
+    internal static string Brief(string? text, int max = 160)
+    {
+        var line = string.Join(' ', (text ?? "").Split((char[]?)null, StringSplitOptions.RemoveEmptyEntries));
+        if (line.Length <= max) return line;
+        var cut = line.LastIndexOf(' ', max);
+        return line[..(cut > max / 2 ? cut : max)] + "…";
+    }
+
+    /// <summary>
+    /// True when two character names are the same person as far as names go: equal, or one is part of the other
+    /// ("Mara" and "Mara Voss", "Captain Voss" and "Captain Ilya Voss") — every word of the shorter name is in the longer.
+    /// </summary>
+    internal static bool SameName(string a, string b)
+    {
+        var wa = NameWords(a);
+        var wb = NameWords(b);
+        if (wa.Count == 0 || wb.Count == 0) return false;
+        return wa.Count <= wb.Count ? wa.IsSubsetOf(wb) : wb.IsSubsetOf(wa);
+    }
+
+    private static HashSet<string> NameWords(string name) =>
+        name.Split([' ', '\t', '.', ',', '"', '\'', '«', '»', '(', ')', '-'], StringSplitOptions.RemoveEmptyEntries)
+            .Where(w => w.Length > 1)
+            .Select(w => w.ToLowerInvariant())
+            .ToHashSet();
 
     /// <summary>
     /// Records that a chapter moved a thread — unless the thread already moved in a later chapter (re-summarizing
@@ -138,8 +230,11 @@ public class ChapterSummarizer : AgentBase
     /// Reads the summarizer's JSON. Characters already known and threads that are not are dropped — the model
     /// is only asked about the others, but small models do not always listen.
     /// </summary>
+    /// <param name="suggestedThreads">Threads suggested and not applied yet: a setup with one of their names is that thread.</param>
+    /// <param name="changesHere">The recorded changes from this chapter: the only ones "dropChanges" may name.</param>
     internal static ChapterSummaryResult Parse(string raw, IReadOnlyCollection<string> knownCharacters, IReadOnlyCollection<string> knownThreads,
-        IReadOnlyCollection<string>? knownLocations = null)
+        IReadOnlyCollection<string>? knownLocations = null, IReadOnlyCollection<string>? suggestedThreads = null,
+        IReadOnlyList<StoryChangeLine>? changesHere = null)
     {
         using var doc = PlanningParse.OpenObject(raw, "Chapter summary");
         var root = doc.RootElement;
@@ -149,13 +244,13 @@ public class ChapterSummarizer : AgentBase
 
         var facts = Items(root, "facts").Select(LenientJson.Text).Where(f => f.Trim().Length > 0).ToList();
 
-        var cast = knownCharacters.ToHashSet(StringComparer.OrdinalIgnoreCase);
         var newCharacters = Items(root, "newCharacters")
             .Select(e => new SummaryCharacter(
                 LenientJson.Text(e, "name").Trim(),
                 Enum.TryParse<CharacterRole>(LenientJson.Text(e, "role"), true, out var r) ? r : CharacterRole.Minor,
                 LenientJson.Text(e, "description").Trim()))
-            .Where(c => c.Name.Length > 0 && !cast.Contains(c.Name))
+            // Known under another form of the name ("Mara" for "Mara Voss") is known.
+            .Where(c => c.Name.Length > 0 && !knownCharacters.Any(k => SameName(k, c.Name)))
             .DistinctBy(c => c.Name, StringComparer.OrdinalIgnoreCase)
             .ToList();
 
@@ -187,12 +282,21 @@ public class ChapterSummarizer : AgentBase
         // Setups that name a known thread are that thread, not a new one.
         var setups = Items(root, "setups")
             .Select(e => new SummarySetup(LenientJson.Text(e, "name").Trim(), LenientJson.Text(e, "description").Trim()))
-            .Where(s => s.Name.Length > 0 && s.Description.Length > 0 && !threads.ContainsKey(s.Name))
+            .Where(s => s.Name.Length > 0 && s.Description.Length > 0 && !threads.ContainsKey(s.Name)
+                        && !(suggestedThreads ?? []).Contains(s.Name, StringComparer.OrdinalIgnoreCase))
             .DistinctBy(s => s.Name, StringComparer.OrdinalIgnoreCase)
             .Take(3)
             .ToList();
+        // Changes an earlier version of this chapter recorded that it no longer shows: "T3", "3" or 3.
+        var here = (changesHere ?? []).ToDictionary(c => c.Number);
+        var dropped = Items(root, "dropChanges")
+            .Select(e => int.TryParse(LenientJson.Text(e).Trim().TrimStart('T', 't').Trim(), out var n) ? n : 0)
+            .Where(here.ContainsKey)
+            .Distinct()
+            .Select(n => here[n])
+            .ToList();
         return new ChapterSummaryResult(Prompts.Current.ChapterSummaryText(summary, facts), newCharacters, threadChanges, stateChanges, state,
-            advanced, setups);
+            advanced, setups, dropped);
     }
 
     private static IEnumerable<JsonElement> Items(JsonElement root, string key) =>

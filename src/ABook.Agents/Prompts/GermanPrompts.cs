@@ -1011,18 +1011,24 @@ public class GermanPrompts : PromptTemplates
           "facts": bis zu 8 kurze, konkrete Fakten, die dieses Kapitel festlegt und die spätere Kapitel respektieren müssen —
              Namen, Aussehen, Beziehungen, Orte, Gegenstände, Verletzungen oder Tode, enthüllte Geheimnisse, Daten und Zeiten.
           "newCharacters": benannte Figuren, die im Kapitel auftreten, aber nicht in der bekannten Liste stehen — jede mit
-             "name", "role" (Protagonist, Antagonist, Supporting oder Minor) und "description" (ein Satz).
-          "threadChanges": bekannte Handlungsstränge, deren Stand das Kapitel ändert — jeder mit "name" (genau wie
-             aufgeführt), "status" (Active, Resolved oder Dormant) und "note" (ein Satz dazu, was sich geändert hat).
+             "name", "role" (Protagonist, Antagonist, Supporting oder Minor) und "description" (ein Satz). Eine aufgeführte
+             Figur (auch eine vorgeschlagene), die hier unter einer anderen Form des Namens auftritt — Vorname, Nachname,
+             Titel oder Spitzname —, ist bekannt: führe sie nicht auf.
+          "threadChanges": bekannte Handlungsstränge, deren Status das Kapitel gegenüber dem aufgeführten ändert — jeder mit
+             "name" (genau wie aufgeführt), "status" (Active, Resolved oder Dormant) und "note" (ein Satz dazu, was sich
+             geändert hat).
           "threadsAdvanced": die Namen bekannter Handlungsstränge, die dieses Kapitel voranbringt — ein echter Schritt auf ihr
              Ende zu, keine bloße Erwähnung (genau wie aufgeführt).
-          "setups": Details, die das Kapitel für später anlegt und die kein bekannter Handlungsstrang abdeckt — eine
+          "setups": Details, die das Kapitel für später anlegt und die kein aufgeführter Handlungsstrang abdeckt (auch kein
+             vorgeschlagener, unter welchem Namen auch immer) — eine
              unerklärte Narbe, ein Versprechen, ein Gegenstand, der wichtig wird — jedes mit "name" (ein kurzer Name) und
              "description" (was angelegt wurde und wozu es führen könnte). Nur bewusst Angelegtes, höchstens 3.
           "stateChanges": dauerhafte Veränderungen, die das Kapitel an einer bekannten Figur oder einem bekannten Ort bewirkt —
              eine Verletzung, ein Verlust, eine neue Loyalität oder Überzeugung, ein zerstörter oder eingenommener Ort — jede mit
              "name" (genau wie aufgeführt) und "change" (ein Satz: was ab jetzt für sie gilt). Keine flüchtigen Stimmungen und
-             nichts, was schon vor dem Kapitel galt.
+             nichts, was schon vor dem Kapitel galt oder die erfassten Veränderungen schon sagen (auch mit anderen Worten).
+          "dropChanges": die Nummern ("T3") erfasster Veränderungen aus diesem Kapitel, die das Kapitel, wie es jetzt
+             geschrieben ist, nicht mehr zeigt oder denen es widerspricht — sie stammen aus einer früheren Fassung. Meist leer.
           "state": wo die Dinge am Ende des Kapitels stehen — höchstens 12 kurze Zeilen, jede beginnt mit "- ": wo jede
              Hauptfigur ist und mit wem, Verletzungen und Zustände, wichtige Besitztümer, wer welches Geheimnis kennt, wie
              wichtige Beziehungen stehen, offene Bedrohungen und Fristen. Geh vom Stand vor dem Kapitel aus (gegeben),
@@ -1032,6 +1038,8 @@ public class GermanPrompts : PromptTemplates
 
     public override string KnownCharactersLabel => "Bekannte Figuren";
     public override string KnownThreadsLabel => "Bekannte Handlungsstränge";
+    public override string RecordedChangesLabel => "Erfasste Veränderungen";
+    public override string SuggestedMark => "(vorgeschlagen, noch nicht übernommen — gilt als bekannt)";
     public override string StateBeforeLabel => "Stand vor diesem Kapitel";
     public override string StoryStateHeading(int n) =>
         $"## Wo die Dinge zu Beginn dieses Kapitels stehen (nach Kapitel {n} — setze hier fort; widersprich dem nicht)";

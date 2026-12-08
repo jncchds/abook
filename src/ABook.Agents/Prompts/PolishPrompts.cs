@@ -1011,17 +1011,23 @@ public class PolishPrompts : PromptTemplates
           "facts": do 8 krótkich, konkretnych faktów ustalonych w tym rozdziale, które muszą szanować kolejne rozdziały —
              imiona, wygląd, relacje, miejsca, przedmioty, rany lub śmierci, ujawnione sekrety, daty i godziny.
           "newCharacters": nazwane postacie, które pojawiają się w rozdziale, ale nie ma ich na znanej liście — każda z
-             "name", "role" (Protagonist, Antagonist, Supporting lub Minor) i "description" (jedno zdanie).
-          "threadChanges": znane wątki, których stan rozdział zmienia — każdy z "name" (dokładnie jak na
-             liście), "status" (Active, Resolved lub Dormant) i "note" (jedno zdanie o tym, co się zmieniło).
+             "name", "role" (Protagonist, Antagonist, Supporting lub Minor) i "description" (jedno zdanie). Postać z listy
+             (także zaproponowana), która pojawia się tu pod inną formą imienia — samym imieniem, nazwiskiem, tytułem lub
+             przezwiskiem — jest znana: nie wymieniaj jej.
+          "threadChanges": znane wątki, których status rozdział zmienia względem podanego na liście — każdy z "name"
+             (dokładnie jak na liście), "status" (Active, Resolved lub Dormant) i "note" (jedno zdanie o tym, co się zmieniło).
           "threadsAdvanced": nazwy znanych wątków, które ten rozdział posuwa naprzód — prawdziwy krok ku ich końcowi,
              nie wzmianka (dokładnie jak na liście).
-          "setups": szczegóły, które rozdział zasiewa na później i których nie obejmuje żaden znany wątek — niewyjaśniona
+          "setups": szczegóły, które rozdział zasiewa na później i których nie obejmuje żaden wątek z listy (także zaproponowany,
+             pod jakąkolwiek nazwą) — niewyjaśniona
              blizna, obietnica, przedmiot, który będzie ważny — każdy z "name" (krótka nazwa) i "description" (co zasiano
              i do czego może prowadzić). Tylko celowo zasiane, najwyżej 3.
           "stateChanges": trwałe zmiany, które rozdział wprowadza w znanej postaci lub znanym miejscu — rana, strata, nowa
              lojalność lub przekonanie, miejsce zniszczone lub zajęte — każda z "name" (dokładnie jak na liście) i "change"
-             (jedno zdanie: co jest prawdą od teraz). Nie przelotne nastroje i nic, co było prawdą już przed rozdziałem.
+             (jedno zdanie: co jest prawdą od teraz). Nie przelotne nastroje, nic, co było prawdą już przed rozdziałem,
+             i nic, co mówią już zapisane zmiany (także innymi słowami).
+          "dropChanges": numery ("T3") zapisanych zmian z tego rozdziału, których rozdział w obecnej postaci już nie pokazuje
+             albo którym przeczy — pochodzą z jego wcześniejszej wersji. Zwykle pusta tablica.
           "state": jak wyglądają sprawy na końcu rozdziału — najwyżej 12 krótkich linii, każda zaczyna się od "- ": gdzie
              jest każda główna postać i z kim, rany i stany, ważne przedmioty, kto zna który sekret, jak stoją kluczowe
              relacje, otwarte zagrożenia i terminy. Zacznij od stanu sprzed rozdziału (podanego), zachowaj to, co wciąż
@@ -1031,6 +1037,8 @@ public class PolishPrompts : PromptTemplates
 
     public override string KnownCharactersLabel => "Znane postacie";
     public override string KnownThreadsLabel => "Znane wątki fabularne";
+    public override string RecordedChangesLabel => "Zapisane zmiany";
+    public override string SuggestedMark => "(zaproponowane, jeszcze nie zastosowane — liczy się jako znane)";
     public override string StateBeforeLabel => "Stan przed tym rozdziałem";
     public override string StoryStateHeading(int n) =>
         $"## Jak wyglądają sprawy na początku tego rozdziału (po rozdziale {n} — kontynuuj od tego miejsca; nie przecz temu)";
