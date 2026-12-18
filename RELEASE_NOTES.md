@@ -1,6 +1,6 @@
 # Release Notes
 
-## v0.7.9 — 2026-12-18
+## v0.8.0 — 2026-12-18
 
 - refactor(llm): **all model and image-server calls now go through [Allm](https://github.com/jncchds/ALLM)**, the library extracted from abook and its sibling projects; abook's own provider clients are gone. Settings and stored embeddings keep working as they are. What changes in use:
   - a busy, rate-limited or briefly failing provider is retried up to 3 times before a call fails (a timeout is not: a slow local model would only start over)
