@@ -21,7 +21,7 @@ WORKDIR /src
 
 # Project files first (layer caching), then only the projects the API is made of — a UI or test change
 # does not invalidate the publish layer.
-COPY ABook.slnx ./
+COPY ABook.slnx nuget.config ./
 COPY src/ABook.Core/ABook.Core.csproj src/ABook.Core/
 COPY src/ABook.Infrastructure/ABook.Infrastructure.csproj src/ABook.Infrastructure/
 COPY src/ABook.Agents/ABook.Agents.csproj src/ABook.Agents/
@@ -29,7 +29,11 @@ COPY src/ABook.Api/ABook.Api.csproj src/ABook.Api/
 # The packages stay in this layer, not in a cache mount: CI restores layers from the GitHub Actions cache but
 # starts every cache mount empty, so a cached restore layer would leave `publish --no-restore` without packages
 # (NETSDK1064).
-RUN dotnet restore src/ABook.Api/ABook.Api.csproj -a $TARGETARCH
+# Allm comes from GitHub Packages, which needs a token with read:packages. It is mounted as a build secret for this
+# command only and is never stored in a layer: docker build --secret id=github_token,env=GITHUB_TOKEN .
+RUN --mount=type=secret,id=github_token,required=true \
+    NuGetPackageSourceCredentials_allm="Username=token;Password=$(cat /run/secrets/github_token)" \
+    dotnet restore src/ABook.Api/ABook.Api.csproj -a $TARGETARCH
 
 COPY src/ABook.Core/ src/ABook.Core/
 COPY src/ABook.Infrastructure/ src/ABook.Infrastructure/

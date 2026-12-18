@@ -1,7 +1,9 @@
+using ABook.Core.Interfaces;
+using ABook.Core.Models;
 using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
+using Microsoft.AspNetCore.WebUtilities;
 using Microsoft.Extensions.Logging;
-using System.Text;
 using System.Text.Json;
 
 namespace ABook.Api.Controllers;
@@ -15,13 +17,13 @@ namespace ABook.Api.Controllers;
 [Authorize]
 public class ModelsController : ControllerBase
 {
-    private readonly IHttpClientFactory _httpClientFactory;
+    private readonly ILlmProviderFactory _llmFactory;
     private readonly IConfiguration _config;
     private readonly ILogger<ModelsController> _logger;
 
-    public ModelsController(IHttpClientFactory httpClientFactory, IConfiguration config, ILogger<ModelsController> logger)
+    public ModelsController(ILlmProviderFactory llmFactory, IConfiguration config, ILogger<ModelsController> logger)
     {
-        _httpClientFactory = httpClientFactory;
+        _llmFactory = llmFactory;
         _config = config;
         _logger = logger;
     }
@@ -41,109 +43,30 @@ public class ModelsController : ControllerBase
         [FromQuery(Name = "apiKey")] string? apiKeyQuery)
     {
         var apiKey = string.IsNullOrWhiteSpace(apiKeyHeader) ? apiKeyQuery : apiKeyHeader;
-        var baseUrl = (endpoint ?? OllamaEndpoint).TrimEnd('/');
+        if (!Enum.TryParse<LlmProvider>(provider, ignoreCase: true, out var kind)) kind = LlmProvider.Ollama;
+        var google = kind == LlmProvider.GoogleAIStudio;
+        if (google && string.IsNullOrWhiteSpace(apiKey))
+            return BadRequest(new { message = Texts.T("api.models.googleKey") });
+
+        // Google and OpenAI have a public address; Google's is the only one, so a typed endpoint is ignored there.
+        var url = google ? null
+            : string.IsNullOrWhiteSpace(endpoint) ? (kind == LlmProvider.OpenAI ? null : OllamaEndpoint)
+            : endpoint;
         try
         {
-            var client = _httpClientFactory.CreateClient("ollama");
-
-            if (string.Equals(provider, "GoogleAIStudio", StringComparison.OrdinalIgnoreCase))
-            {
-                if (string.IsNullOrWhiteSpace(apiKey))
-                    return BadRequest(new { message = Texts.T("api.models.googleKey") });
-                // The key goes in a header, not the URL, so it stays out of logs.
-                var googleRequest = new HttpRequestMessage(HttpMethod.Get,
-                    "https://generativelanguage.googleapis.com/v1beta/models?pageSize=1000");
-                googleRequest.Headers.Add("x-goog-api-key", apiKey);
-                var resp = await client.SendAsync(googleRequest);
-                if (!resp.IsSuccessStatusCode)
-                    return UpstreamError(resp, "Google AI Studio");
-                var json = await resp.Content.ReadAsStringAsync();
-                using var doc = JsonDocument.Parse(json);
-                var models = doc.RootElement.GetProperty("models")
-                    .EnumerateArray()
-                    .Select(m => m.GetProperty("name").GetString() ?? "")
-                    // Strip "models/" prefix and keep only Gemini generative models
-                    .Select(n => n.StartsWith("models/") ? n["models/".Length..] : n)
-                    .Where(n => n.StartsWith("gemini"))
-                    .OrderBy(n => n)
-                    .Select(n => new { name = n, size = 0L })
-                    .ToList();
-                return Ok(models);
-            }
-
-            if (string.Equals(provider, "OpenAI", StringComparison.OrdinalIgnoreCase))
-            {
-                var modelsUrl = string.IsNullOrWhiteSpace(endpoint)
-                    ? "https://api.openai.com/v1/models"
-                    : baseUrl + "/models";
-                var request = new HttpRequestMessage(HttpMethod.Get, modelsUrl);
-                if (!string.IsNullOrWhiteSpace(apiKey))
-                    request.Headers.Add("Authorization", $"Bearer {apiKey}");
-                var resp = await client.SendAsync(request);
-                if (!resp.IsSuccessStatusCode)
-                    return UpstreamError(resp, "OpenAI");
-                var json = await resp.Content.ReadAsStringAsync();
-                using var doc = JsonDocument.Parse(json);
-                var models = doc.RootElement.GetProperty("data")
-                    .EnumerateArray()
-                    .Select(m => new { name = m.GetProperty("id").GetString(), size = 0L })
-                    .OrderBy(m => m.name)
-                    .ToList();
-                return Ok(models);
-            }
-
-            if (string.Equals(provider, "OpenAICompatible", StringComparison.OrdinalIgnoreCase))
-            {
-                var modelsUrl = baseUrl + "/models";
-                var request = new HttpRequestMessage(HttpMethod.Get, modelsUrl);
-                if (!string.IsNullOrWhiteSpace(apiKey))
-                    request.Headers.Add("Authorization", $"Bearer {apiKey}");
-                var resp = await client.SendAsync(request);
-                if (!resp.IsSuccessStatusCode)
-                    return UpstreamError(resp, Texts.T("api.models.openAiCompatible"));
-                var json = await resp.Content.ReadAsStringAsync();
-                using var doc = JsonDocument.Parse(json);
-                var models = doc.RootElement.GetProperty("data")
-                    .EnumerateArray()
-                    .Select(m => new { name = m.GetProperty("id").GetString(), size = 0L })
-                    .OrderBy(m => m.name)
-                    .ToList();
-                return Ok(models);
-            }
-
-            // Ollama (default) — no apiKey needed
-            var ollamaResp = await client.GetAsync($"{baseUrl}/api/tags");
-            if (!ollamaResp.IsSuccessStatusCode)
-                return UpstreamError(ollamaResp, "Ollama");
-            var ollamaJson = await ollamaResp.Content.ReadAsStringAsync();
-            using var ollamaDoc = JsonDocument.Parse(ollamaJson);
-            var ollamaModels = ollamaDoc.RootElement.GetProperty("models")
-                .EnumerateArray()
-                .Select(m => new
-                {
-                    name = m.GetProperty("name").GetString(),
-                    size = m.TryGetProperty("size", out var s) ? s.GetInt64() : 0L
-                })
-                .OrderBy(m => m.name)
-                .ToList();
-            return Ok(ollamaModels);
+            var models = await _llmFactory.CreateModelLister(kind, url, apiKey).ListModelsAsync(HttpContext.RequestAborted);
+            return Ok(models
+                .Where(m => !google || m.Id.StartsWith("gemini", StringComparison.Ordinal))
+                .OrderBy(m => m.Id)
+                .Select(m => new { name = m.Id, size = m.SizeBytes ?? 0L }));
         }
-        catch (HttpRequestException)
+        catch (LlmException ex)
         {
-            return StatusCode(503, new { message = Texts.T("api.models.unreachable") });
+            return ModelListError(ex, kind, url);
         }
-        catch (TaskCanceledException)
+        catch (Exception ex) when (ex is UriFormatException or ArgumentException)
         {
-            return StatusCode(504, new { message = Texts.T("api.models.timeout") });
-        }
-        catch (Exception ex) when (ex is UriFormatException or InvalidOperationException && !Uri.IsWellFormedUriString(baseUrl, UriKind.Absolute))
-        {
-            return BadRequest(new { message = Texts.T("api.models.badUrl", new { url = baseUrl }) });
-        }
-        catch (Exception ex) when (ex is JsonException or KeyNotFoundException or InvalidOperationException)
-        {
-            _logger.LogWarning(ex, "Unexpected model list response from {Provider} at {Endpoint}", provider, baseUrl);
-            return StatusCode(502, new { message = Texts.T("api.models.unexpected") });
+            return BadRequest(new { message = Texts.T("api.models.badUrl", new { url }) });
         }
     }
 
@@ -151,44 +74,74 @@ public class ModelsController : ControllerBase
     /// Reports a failed provider call as 502. The provider's own status must not be passed through: its 401
     /// (a missing or wrong API key) would look like our session expiring and sign the user out.
     /// </summary>
-    private ObjectResult UpstreamError(HttpResponseMessage resp, string providerName)
+    private ObjectResult ModelListError(LlmException ex, LlmProvider kind, string? url)
     {
-        var status = (int)resp.StatusCode;
-        var key = status is 401 or 403 ? "api.models.upstreamKey" : status == 404 ? "api.models.upstreamUrl" : "api.models.upstream";
-        return StatusCode(502, new { message = Texts.T(key, new { provider = providerName, status, reason = resp.ReasonPhrase }) });
+        switch (ex.Kind)
+        {
+            case LlmErrorKind.Unreachable: return StatusCode(503, new { message = Texts.T("api.models.unreachable") });
+            case LlmErrorKind.Timeout: return StatusCode(504, new { message = Texts.T("api.models.timeout") });
+            case LlmErrorKind.Configuration: return BadRequest(new { message = Texts.T("api.models.badUrl", new { url }) });
+        }
+        if (ex.HttpStatus is not (>= 400 and var status))
+        {
+            _logger.LogWarning(ex, "Unexpected model list response from {Provider} at {Endpoint}", kind, url);
+            return StatusCode(502, new { message = Texts.T("api.models.unexpected") });
+        }
+        var key = ex.Kind switch
+        {
+            LlmErrorKind.Auth => "api.models.upstreamKey",
+            LlmErrorKind.NotFound => "api.models.upstreamUrl",
+            _ => "api.models.upstream",
+        };
+        var name = kind switch
+        {
+            LlmProvider.GoogleAIStudio => "Google AI Studio",
+            LlmProvider.OpenAICompatible => Texts.T("api.models.openAiCompatible"),
+            _ => kind.ToString(),
+        };
+        return StatusCode(502, new { message = Texts.T(key, new { provider = name, status, reason = ReasonPhrases.GetReasonPhrase(status) }) });
     }
 
+    /// <summary>
+    /// Downloads a model on the configured Ollama server: server-sent events with <c>status</c>, <c>total</c> and
+    /// <c>completed</c>, the last one "success" — or <c>error</c>, as the status line is long gone when a download fails.
+    /// Closing the request stops the download.
+    /// </summary>
     [HttpPost("ollama/pull")]
     public async Task PullModel([FromBody] PullModelRequest req)
     {
         Response.ContentType = "text/event-stream";
         Response.Headers["Cache-Control"] = "no-cache";
         Response.Headers["X-Accel-Buffering"] = "no";
+        var ct = HttpContext.RequestAborted;
 
-        var client = _httpClientFactory.CreateClient("ollama");
-        var body = JsonSerializer.Serialize(new { name = req.Model, stream = true });
-        using var content = new StringContent(body, Encoding.UTF8, "application/json");
+        async Task SendAsync(object data)
+        {
+            await Response.WriteAsync($"data: {JsonSerializer.Serialize(data)}\n\n", ct);
+            await Response.Body.FlushAsync(ct);
+        }
 
         try
         {
-            using var resp = await client.PostAsync(
-                $"{OllamaEndpoint}/api/pull", content, HttpContext.RequestAborted);
-
-            await using var stream = await resp.Content.ReadAsStreamAsync(HttpContext.RequestAborted);
-            using var reader = new StreamReader(stream);
-
-            string? line;
-            while ((line = await reader.ReadLineAsync(HttpContext.RequestAborted)) is not null
-                   && !HttpContext.RequestAborted.IsCancellationRequested)
-            {
-                if (string.IsNullOrEmpty(line)) continue;
-                await Response.WriteAsync($"data: {line}\n\n", HttpContext.RequestAborted);
-                await Response.Body.FlushAsync(HttpContext.RequestAborted);
-            }
+            await foreach (var step in _llmFactory.CreateModelPuller(OllamaEndpoint).PullAsync(req.Model, ct))
+                await SendAsync(new { status = step.Status, total = step.Total, completed = step.Completed });
         }
-        catch (OperationCanceledException)
+        catch (OperationCanceledException) when (ct.IsCancellationRequested)
         {
             _logger.LogDebug("Ollama pull cancelled by client.");
+        }
+        catch (LlmException ex)
+        {
+            _logger.LogWarning(ex, "Ollama could not pull {Model}", req.Model);
+            await SendAsync(new
+            {
+                error = ex.Kind switch
+                {
+                    LlmErrorKind.Unreachable => Texts.T("api.models.unreachable"),
+                    LlmErrorKind.Timeout => Texts.T("api.models.timeout"),
+                    _ => ex.ProviderMessage ?? ex.Message,
+                },
+            });
         }
     }
 }

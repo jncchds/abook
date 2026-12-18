@@ -31,7 +31,7 @@ public class CharactersAgent : AgentBase
         await ReportRunningAsync(bookId, AgentRole.CharactersAgent, null, ct);
 
         var (client, config) = await GetChatClientAsync(bookId);
-        var messages = new List<LlmChatMessage>();
+        var messages = new List<LlmMessage>();
         var ancestorReference = await BuildAncestorReferenceAsync(bookId, ct);
 
         // Archived cards are excluded — they must never reach the model or be overwritten.
@@ -41,8 +41,8 @@ public class CharactersAgent : AgentBase
             ? InterpolateSystemPrompt(book.CharactersSystemPrompt, book, bible)
             : InterpolateSystemPrompt(DefaultPrompts.Characters, book, bible);
 
-        messages.Add(new LlmChatMessage(LlmChatRole.System, systemPrompt));
-        messages.Add(new LlmChatMessage(LlmChatRole.User,
+        messages.Add(LlmMessage.System(systemPrompt));
+        messages.Add(LlmMessage.User(
             Prompts.Current.CharactersUser(book, bible, ancestorReference, BuildExistingBlock(existing))));
 
         var (raw, failure) = await StreamJsonResponseAsync(
@@ -59,7 +59,7 @@ public class CharactersAgent : AgentBase
         }
 
         // A stream can also end cleanly on a truncated array — typically the model hitting MaxTokens.
-        if (failure is null && parseError is null && !PartialJson.IsComplete(raw))
+        if (failure is null && parseError is null && !PartialJson.SalvageArrayJson(raw).Complete)
         {
             parseError = new FormatException(
                 Texts.T("agents.charactersCutOff"));

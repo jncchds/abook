@@ -45,7 +45,6 @@ builder.Services.AddScoped<IUserRepository, UserRepository>();
 builder.Services.AddScoped<ITelegramRepository, TelegramRepository>();
 builder.Services.AddSingleton<ILlmProviderFactory, LlmProviderFactory>();
 builder.Services.AddScoped<IPasswordHasher<AppUser>, PasswordHasher<AppUser>>();
-builder.Services.AddHttpClient("ollama");
 builder.Services.AddHttpContextAccessor();
 
 // ── Auth (JWT access tokens for the SPA + ApiToken for MCP) ───────────────────
@@ -115,8 +114,7 @@ builder.Services.AddScoped<ABook.Agents.BookChatAgent>();
 builder.Services.AddScoped<ABook.Agents.ProposalExecutor>();
 builder.Services.AddSingleton<ABook.Api.Services.BookChatService>();
 builder.Services.AddSingleton<ABook.Api.Services.ChapterRunService>();
-builder.Services.AddSingleton<IImageGeneratorFactory, ABook.Infrastructure.Imaging.ImageGeneratorFactory>();
-builder.Services.AddSingleton<ILlmModelUnloader, ABook.Infrastructure.Imaging.LlmModelUnloader>();
+builder.Services.AddSingleton<IImageGeneratorFactory, ImageGeneratorFactory>();
 builder.Services.AddScoped<IAgentOrchestrator, ABook.Agents.AgentOrchestrator>();
 builder.Services.AddHostedService<ABook.Api.HostedServices.RunRecoveryService>();
 

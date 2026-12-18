@@ -97,8 +97,10 @@ React is built at image-build time and served from `wwwroot/` — there is no se
 
 ### Run with Docker Compose
 
+This builds ABook from source, which needs a GitHub token for one package — see [Build Docker Image](#build-docker-image). To skip the build, use the ready image from Docker Hub below.
+
 ```bash
-docker-compose up -d
+GITHUB_TOKEN=<token> docker compose up -d --build
 
 # App is available at
 open http://localhost:5000
@@ -474,9 +476,15 @@ Always use the `dotnet ef` CLI — never create migration files by hand.
 
 ### Build Docker Image
 
+ABook's LLM library, [Allm](https://github.com/jncchds/ALLM), is on GitHub Packages, which asks for a login even for public packages. Any GitHub account works: create a [classic token](https://github.com/settings/tokens) with only the `read:packages` scope, or add the scope to the GitHub CLI once with `gh auth refresh -s read:packages`.
+
 ```bash
-docker build -t abook .
+export GITHUB_TOKEN=$(gh auth token)     # or the token itself
+docker build --secret id=github_token,env=GITHUB_TOKEN -t abook .
+docker compose up -d --build             # the same, with compose
 ```
+
+The token is used only while packages are downloaded and is not stored in the image. For `dotnet build` outside Docker, set `NuGetPackageSourceCredentials_allm="Username=token;Password=$GITHUB_TOKEN"`; it is needed only until the packages are in your local NuGet cache.
 
 The multi-stage Dockerfile builds the React app (Node 24), compiles the .NET API (.NET 10 SDK), and produces a minimal runtime image (ASP.NET 10, chiseled: no shell, runs as a non-root user). Both architectures build natively, without emulation, and a type error in the UI fails the build.
 
@@ -492,7 +500,7 @@ Set `LLM_DEBUG_LOGGING=true` to print the full chat history and LLM responses to
 |---|---|
 | Frontend | React 19, TypeScript, Vite, Zustand, react-markdown |
 | Backend | ASP.NET Core 10, C# |
-| LLM | Ollama, OpenAI SDK, Google AI SDK (per-provider direct calls) |
+| LLM | [Allm](https://github.com/jncchds/ALLM): Ollama, OpenAI and compatible servers, Google Gemini, image servers |
 | Database | PostgreSQL 16 via EF Core 10 + Npgsql |
 | Vector store | pgvector (in-DB, `Pgvector.EntityFrameworkCore`) |
 | Real-time | SignalR |

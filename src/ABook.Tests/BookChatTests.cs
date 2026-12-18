@@ -214,15 +214,15 @@ public class BookChatTests
             Proposals = [new ChatProposal { Label = "Add Mara", Status = ChatProposalStatus.Applied, PreviewAfter = new string('x', 5000) }],
         };
         var (role, content) = BookChatAgent.Turn(reply);
-        Assert.Equal(LlmChatRole.Assistant, role);
+        Assert.Equal(LlmRole.Assistant, role);
         Assert.Equal("Added her.\n[Proposed: Add Mara (applied)]", content);
 
         var longAuthor = BookChatAgent.Turn(new BookChatMessage { Role = BookChatRole.Author, Content = new string('a', 5000) });
         Assert.True(longAuthor.Content.Length <= PromptTemplates.BookChatHistoryMessageChars + 2);
 
-        var messages = BookChatAgent.BuildMessages("sys", [(LlmChatRole.Assistant, "orphan"), (LlmChatRole.User, "hi")], "now");
-        Assert.Equal([LlmChatRole.System, LlmChatRole.User], messages.Select(m => m.Role));
-        Assert.Equal("hi\n\nnow", messages[1].Content);
+        var messages = BookChatAgent.BuildMessages("sys", [(LlmRole.Assistant, "orphan"), (LlmRole.User, "hi")], "now");
+        Assert.Equal([LlmRole.System, LlmRole.User], messages.Select(m => m.Role));
+        Assert.Equal("hi\n\nnow", messages[1].Text);
     }
 
     [Fact]

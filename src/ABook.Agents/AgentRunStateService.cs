@@ -373,7 +373,7 @@ public sealed class StreamBuffer
     /// <summary>The part of the content the UI has been sent.</summary>
     public string VisibleText()
     {
-        lock (_lock) return _visibleLength < 0 ? _sb.ToString() : _sb.ToString(0, _visibleLength);
+        lock (_lock) return _visibleLength < 0 ? _sb.ToString() : _sb.ToString(0, Math.Min(_visibleLength, _sb.Length));
     }
 
     public void Append(string text) { lock (_lock) _sb.Append(text); }

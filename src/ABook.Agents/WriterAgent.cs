@@ -48,11 +48,11 @@ public class WriterAgent : AgentBase
         var (phrases, edges) = await RepetitionAsync(bookId, chapter, includeChapter: false);
         user = user.TrimEnd() + "\n" + Prompts.Current.RepetitionBlock(phrases, edges);
         if (notes.Rules.Count > 0) user = user.TrimEnd() + "\n" + Prompts.Current.KeepRulesReminder;
-        var messages = new List<LlmChatMessage>
+        var messages = new List<LlmMessage>
         {
-            new(LlmChatRole.System, Prompts.Current.WriterSystem(basePrompt, book, chapter,
+            LlmMessage.System(Prompts.Current.WriterSystem(basePrompt, book, chapter,
                 contextBlock + Prompts.Current.StyleBlock(notes) + Prompts.Current.RulesBlock(notes), prevEnding)),
-            new(LlmChatRole.User, user),
+            LlmMessage.User(user),
         };
 
         var content = await StreamResponseAsync(client, config, messages, bookId, chapterId, AgentRole.Writer, ct);

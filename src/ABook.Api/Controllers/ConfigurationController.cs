@@ -59,19 +59,17 @@ public class ConfigurationController : ControllerBase
             return BadRequest(new { message = Texts.T("api.endpointHttp") });
         try
         {
-            var health = await factory.Create(req.Provider).CheckHealthAsync(
-                new LlmConfiguration
-                {
-                    ImageProvider = req.Provider,
-                    ImageEndpoint = req.Endpoint,
-                    ImageApiKey = req.ApiKey,
-                    ImageModel = req.Model,
-                }, ct);
-            return Ok(health);
+            return Ok(await factory.Create(new LlmConfiguration
+            {
+                ImageProvider = req.Provider,
+                ImageEndpoint = req.Endpoint,
+                ImageApiKey = req.ApiKey,
+                ImageModel = req.Model,
+            }).CheckHealthAsync(ct));
         }
-        catch (Exception ex) when (ex is HttpRequestException or TaskCanceledException or InvalidOperationException)
+        catch (Exception ex) when (ex is HttpRequestException or IOException or InvalidOperationException)
         {
-            return Ok(new ImageGenHealth(false, "unreachable", ex.Message));
+            return Ok(new ImageHealth(false, "unreachable", ex.Message));
         }
     }
 }

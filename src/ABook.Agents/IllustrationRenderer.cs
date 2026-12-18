@@ -18,7 +18,7 @@ public class IllustrationRenderer
 {
     private readonly IBookRepository _repo;
     private readonly IImageGeneratorFactory _imageFactory;
-    private readonly ILlmModelUnloader _unloader;
+    private readonly ILlmProviderFactory _llmFactory;
     private readonly IBookNotifier _notifier;
     private readonly AgentRunStateService _state;
     private readonly ILogger<IllustrationRenderer> _logger;
@@ -26,14 +26,14 @@ public class IllustrationRenderer
     public IllustrationRenderer(
         IBookRepository repo,
         IImageGeneratorFactory imageFactory,
-        ILlmModelUnloader unloader,
+        ILlmProviderFactory llmFactory,
         IBookNotifier notifier,
         AgentRunStateService state,
         ILogger<IllustrationRenderer> logger)
     {
         _repo = repo;
         _imageFactory = imageFactory;
-        _unloader = unloader;
+        _llmFactory = llmFactory;
         _notifier = notifier;
         _state = state;
         _logger = logger;
@@ -59,8 +59,8 @@ public class IllustrationRenderer
         if (config.UnloadLlmBeforeRender)
             await UnloadLlmAsync(bookId, config, ct);
 
-        var generator = _imageFactory.Create(config.ImageProvider);
-        var health = await generator.CheckHealthAsync(config, ct);
+        var generator = _imageFactory.Create(config);
+        var health = await generator.CheckHealthAsync(ct);
         if (!health.Ready)
             throw new InvalidOperationException(
                 Texts.T("agents.imageServerNotReady", new { endpoint = config.ImageEndpoint, status = health.Status, detail = health.Detail is null ? "" : $", {health.Detail}" }));
@@ -83,14 +83,21 @@ public class IllustrationRenderer
             try
             {
                 var image = await generator.GenerateAsync(
-                    new ImageGenRequest(ComposePrompt(book, ill), ComposeNegative(book, ill), seed, width, height), config, ct);
+                    new ImageRequest
+                    {
+                        Prompt = ComposePrompt(book, ill),
+                        NegativePrompt = ComposeNegative(book, ill),
+                        Seed = seed,
+                        Width = width,
+                        Height = height,
+                    }, ct);
                 await _repo.SaveRenderedImageAsync(bookId, ill.Id, new BookImage
                 {
                     Data = image.Data,
-                    ContentType = image.ContentType,
+                    ContentType = image.MediaType,
                     Width = width,
                     Height = height,
-                    Seed = image.Seed,
+                    Seed = image.Seed ?? seed,
                 });
                 if (reroll) await KeepRerolledSeedAsync(bookId, ill, seed, cards);
             }
@@ -197,7 +204,7 @@ public class IllustrationRenderer
     {
         try
         {
-            if (await _unloader.UnloadAsync(config, ct))
+            if (await _llmFactory.CreateModelUnloader(config).UnloadAsync(cancellationToken: ct))
                 await _notifier.NotifyWorkflowProgressAsync(bookId, Texts.T("agents.unloaded", new { model = config.ModelName }), false, ct);
         }
         catch (OperationCanceledException) when (ct.IsCancellationRequested) { throw; }

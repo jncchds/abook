@@ -206,7 +206,7 @@ public class BookChatAgent : AgentBase
                 authorText);
         var messages = BuildMessages(system, history, turn);
 
-        async Task<(string Raw, ParsedChatReply? Parsed)> CallAsync(List<LlmChatMessage> request, bool partRequests)
+        async Task<(string Raw, ParsedChatReply? Parsed)> CallAsync(List<LlmMessage> request, bool partRequests)
         {
             var schema = BookChatActions.ReplySchema(locked, partRequests);
             var raw = await StreamResponseAsync(client, config, request, bookId, null, AgentRole.BookChat, ct,
@@ -214,10 +214,10 @@ public class BookChatAgent : AgentBase
             var parsed = BookChatActions.Parse(raw);
             if (parsed is not null) return (raw, parsed);
             // One repair attempt, not streamed: small models sometimes wrap the JSON in prose or break it.
-            var repair = new List<LlmChatMessage>(request)
+            var repair = new List<LlmMessage>(request)
             {
-                new(LlmChatRole.Assistant, raw),
-                new(LlmChatRole.User, Prompts.Current.BookChatRepairRequest(partRequests)),
+                LlmMessage.Assistant(raw),
+                LlmMessage.User(Prompts.Current.BookChatRepairRequest(partRequests)),
             };
             var repaired = await StreamResponseAsync(client, config, repair, bookId, null, AgentRole.BookChat, ct,
                 suspiciousThreshold: 0, jsonSchema: schema, forwardToUi: false);
@@ -235,10 +235,10 @@ public class BookChatAgent : AgentBase
             await AddEventAsync(bookId, resolved.Labels.Count > 0
                 ? $"{ReadingPrefix} {Texts.T("chat.reading", new { parts = string.Join(", ", resolved.Labels) })}"
                 : $"{ReadingPrefix} {Texts.T("chat.partsMissing")}");
-            var second = new List<LlmChatMessage>(messages)
+            var second = new List<LlmMessage>(messages)
             {
-                new(LlmChatRole.Assistant, raw),
-                new(LlmChatRole.User, Prompts.Current.BookChatPartsTurn(resolved.Parts, resolved.Missing)),
+                LlmMessage.Assistant(raw),
+                LlmMessage.User(Prompts.Current.BookChatPartsTurn(resolved.Parts, resolved.Missing)),
             };
             (raw, parsed) = await CallAsync(second, false);
             request = second;
@@ -259,10 +259,10 @@ public class BookChatAgent : AgentBase
         {
             // One fix-up round, not streamed: most left-out actions are format slips (an empty "changes", a count out
             // of range) the model corrects when told. Its answer is kept only when it leaves out fewer and loses none.
-            var fix = new List<LlmChatMessage>(request)
+            var fix = new List<LlmMessage>(request)
             {
-                new(LlmChatRole.Assistant, raw),
-                new(LlmChatRole.User, Prompts.Current.BookChatFixActionsRequest(dropped)),
+                LlmMessage.Assistant(raw),
+                LlmMessage.User(Prompts.Current.BookChatFixActionsRequest(dropped)),
             };
             var fixedRaw = await StreamResponseAsync(client, config, fix, bookId, null, AgentRole.BookChat, ct,
                 suspiciousThreshold: 0, jsonSchema: BookChatActions.ReplySchema(locked), forwardToUi: false);
@@ -402,7 +402,7 @@ public class BookChatAgent : AgentBase
     // ── Context ─────────────────────────────────────────────────────────────────
 
     /// <summary>The last few messages before <paramref name="beforeId"/>, as resent turns.</summary>
-    private async Task<IReadOnlyList<(LlmChatRole Role, string Content)>> HistoryAsync(int bookId, int beforeId)
+    private async Task<IReadOnlyList<(LlmRole Role, string Content)>> HistoryAsync(int bookId, int beforeId)
     {
         var recent = await Repo.GetChatMessagesAsync(bookId, beforeId, PromptTemplates.BookChatHistoryMessages);
         return recent.Where(InConversation).Select(Turn).ToList();
@@ -521,7 +521,7 @@ public class BookChatAgent : AgentBase
         return (parts, missing, labels);
     }
 
-    internal static (LlmChatRole Role, string Content) Turn(BookChatMessage m)
+    internal static (LlmRole Role, string Content) Turn(BookChatMessage m)
     {
         var content = m.Role switch
         {
@@ -533,7 +533,7 @@ public class BookChatAgent : AgentBase
         };
         if (content.Length > PromptTemplates.BookChatHistoryMessageChars)
             content = content[..PromptTemplates.BookChatHistoryMessageChars] + " …";
-        return (m.Role == BookChatRole.Assistant ? LlmChatRole.Assistant : LlmChatRole.User, content);
+        return (m.Role == BookChatRole.Assistant ? LlmRole.Assistant : LlmRole.User, content);
     }
 
     /// <summary>Drops the ⚠️ notes the app appended to a reply — they are for the author, not the model.</summary>
@@ -544,17 +544,17 @@ public class BookChatAgent : AgentBase
     }
 
     /// <summary>System prompt, the resent turns, then the author's turn — merging same-role neighbours, which some providers reject.</summary>
-    internal static List<LlmChatMessage> BuildMessages(string system, IReadOnlyList<(LlmChatRole Role, string Content)> history, string authorTurn)
+    internal static List<LlmMessage> BuildMessages(string system, IReadOnlyList<(LlmRole Role, string Content)> history, string authorTurn)
     {
-        var messages = new List<LlmChatMessage> { new(LlmChatRole.System, system) };
-        foreach (var (role, content) in history.Append((LlmChatRole.User, authorTurn)))
+        var messages = new List<LlmMessage> { LlmMessage.System(system) };
+        foreach (var (role, content) in history.Append((LlmRole.User, authorTurn)))
         {
             // A conversation must open with the author.
-            if (messages.Count == 1 && role == LlmChatRole.Assistant) continue;
+            if (messages.Count == 1 && role == LlmRole.Assistant) continue;
             if (messages[^1].Role == role)
-                messages[^1] = messages[^1] with { Content = messages[^1].Content + "\n\n" + content };
+                messages[^1] = messages[^1] with { Text = messages[^1].Text + "\n\n" + content };
             else
-                messages.Add(new LlmChatMessage(role, content));
+                messages.Add(new LlmMessage { Role = role, Text = content });
         }
         return messages;
     }
@@ -578,13 +578,13 @@ public class BookChatAgent : AgentBase
         var transcript = outside.Select(m =>
         {
             var (role, content) = Turn(m);
-            return $"{(m.Role == BookChatRole.Event ? "Event" : role == LlmChatRole.User ? "Author" : "Co-author")}: {content}";
+            return $"{(m.Role == BookChatRole.Event ? "Event" : role == LlmRole.User ? "Author" : "Co-author")}: {content}";
         });
         var (client, config) = await GetChatClientAsync(bookId);
         var memory = await StreamResponseAsync(client, config,
             [
-                new(LlmChatRole.System, Prompts.Current.BookChatMemorySystem),
-                new(LlmChatRole.User, Prompts.Current.BookChatMemoryUser(book.ChatMemory, transcript)),
+                LlmMessage.System(Prompts.Current.BookChatMemorySystem),
+                LlmMessage.User(Prompts.Current.BookChatMemoryUser(book.ChatMemory, transcript)),
             ],
             bookId, null, AgentRole.BookChat, ct, suspiciousThreshold: 0, forwardToUi: false);
         if (memory.Trim().Length == 0) return;

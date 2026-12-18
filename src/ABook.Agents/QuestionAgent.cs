@@ -29,9 +29,9 @@ public class QuestionAgent : AgentBase
         await Notifier.NotifyWorkflowProgressAsync(bookId, Texts.T("agents.questions.checking"), false, ct);
 
         var (client, config) = await GetChatClientAsync(bookId);
-        var messages = new List<LlmChatMessage>();
-        messages.Add(new LlmChatMessage(LlmChatRole.System, Prompts.Current.QuestionGatheringSystem(language)));
-        messages.Add(new LlmChatMessage(LlmChatRole.User, bookContext));
+        var messages = new List<LlmMessage>();
+        messages.Add(LlmMessage.System(Prompts.Current.QuestionGatheringSystem(language)));
+        messages.Add(LlmMessage.User(bookContext));
 
         string response;
         try

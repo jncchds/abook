@@ -54,7 +54,7 @@ public class IllustrationPlannerAgent : AgentBase
         var book = await Repo.GetByIdAsync(bookId) ?? throw new InvalidOperationException($"Book {bookId} not found.");
         var (client, config, messages) = await StartConversationAsync(book);
         var others = cards.Except(stale);
-        messages.Add(new LlmChatMessage(LlmChatRole.User,
+        messages.Add(LlmMessage.User(
             Prompts.Current.CharacterVisualsUser(book, stale, Prompts.Current.CharacterVisuals(others))));
 
         var (raw, failure) = await StreamJsonResponseAsync(
@@ -138,7 +138,7 @@ public class IllustrationPlannerAgent : AgentBase
         var (client, llmConfig, messages) = await StartConversationAsync(book,
             styleOverride: brief.Length > 0 ? brief : Prompts.Current.VisualStyleUnset);
         var bible = await Repo.GetStoryBibleAsync(bookId);
-        messages.Add(new LlmChatMessage(LlmChatRole.User,
+        messages.Add(LlmMessage.User(
             Prompts.Current.StyleSheetUser(book, bible, brief.Length > 0 ? brief : Prompts.Current.VisualStyleUnset)));
 
         var (raw, failure) = await StreamJsonResponseAsync(
@@ -241,7 +241,7 @@ public class IllustrationPlannerAgent : AgentBase
         var previous = await PreviousScenesAsync(bookId, chapter.Number);
 
         var (client, config, messages) = await StartConversationAsync(book);
-        messages.Add(new LlmChatMessage(LlmChatRole.User, Prompts.Current.ChapterIllustrationsUser(
+        messages.Add(LlmMessage.User(Prompts.Current.ChapterIllustrationsUser(
             book, chapter, paragraphs, Prompts.Current.CharacterVisuals(cards, assets.All), others,
             config.ImagesPerChapterOrDefault(), Prompts.Current.VisualAssets(assets.All), previous)));
 
@@ -313,7 +313,7 @@ public class IllustrationPlannerAgent : AgentBase
         var synopses = await BuildChapterSynopsesAsync(bookId, ct: ct);
 
         var (client, config, messages) = await StartConversationAsync(book);
-        messages.Add(new LlmChatMessage(LlmChatRole.User,
+        messages.Add(LlmMessage.User(
             Prompts.Current.CoverUser(book, bible, synopses, Prompts.Current.CharacterVisuals(cards, assets.All),
                 Prompts.Current.VisualAssets(assets.All))));
 
@@ -413,7 +413,7 @@ public class IllustrationPlannerAgent : AgentBase
         }
     }
 
-    private async Task<(ILlmChatClient Client, LlmConfiguration Config, List<LlmChatMessage> Messages)> StartConversationAsync(
+    private async Task<(ILlmChatClient Client, LlmConfiguration Config, List<LlmMessage> Messages)> StartConversationAsync(
         Book book, string? styleOverride = null)
     {
         var (client, config) = await GetChatClientAsync(book.Id);
@@ -429,7 +429,7 @@ public class IllustrationPlannerAgent : AgentBase
         var cfg = config.ImageCfg is > 0 ? config.ImageCfg.Value : ImageGenDefaults.Cfg;
         var system = InterpolateSystemPrompt(template, book, bible, visualStyle: style,
             negativePrompts: Prompts.Current.NegativePromptSupport(cfg));
-        return (client, config, [new LlmChatMessage(LlmChatRole.System, system)]);
+        return (client, config, [LlmMessage.System(system)]);
     }
 
     private async Task<string> OtherScenesAsync(int bookId, int chapterId)
@@ -612,7 +612,7 @@ public class IllustrationPlannerAgent : AgentBase
         string raw, IReadOnlyList<string> paragraphs, IReadOnlyList<CharacterCard> cards)
     {
         var result = new List<PlannedImage>();
-        var json = PartialJson.SalvageArray(raw);
+        var json = PartialJson.SalvageArrayJson(raw).Json;
         if (json.Length == 0) return result;
         using var doc = JsonDocument.Parse(json);
         var items = doc.RootElement;

@@ -42,12 +42,12 @@ public class PlannerAgent : AgentBase
         var existingChapters = (await Repo.GetChaptersAsync(bookId)).ToList();
 
 
-        var messages = new List<LlmChatMessage>();
+        var messages = new List<LlmMessage>();
         var systemPrompt = !string.IsNullOrWhiteSpace(book.ChapterOutlinesSystemPrompt)
             ? InterpolateSystemPrompt(book.ChapterOutlinesSystemPrompt, book, bible)
             : InterpolateSystemPrompt(DefaultPrompts.ChapterOutlines, book, bible);
-        messages.Add(new LlmChatMessage(LlmChatRole.System, systemPrompt));
-        messages.Add(new LlmChatMessage(LlmChatRole.User,
+        messages.Add(LlmMessage.System(systemPrompt));
+        messages.Add(LlmMessage.User(
             Prompts.Current.ChapterOutlinesUser(book, bible, characters, threads, ancestorReference, BuildExistingBlock(existing, existingChapters))));
 
         var (chapterRaw, failure) = await StreamJsonResponseAsync(
@@ -64,7 +64,7 @@ public class PlannerAgent : AgentBase
         }
 
         // A stream can also end cleanly on a truncated array — typically the model hitting MaxTokens.
-        if (failure is null && parseError is null && !PartialJson.IsComplete(chapterRaw))
+        if (failure is null && parseError is null && !PartialJson.SalvageArrayJson(chapterRaw).Complete)
         {
             parseError = new FormatException(
                 Texts.T("agents.outlinesCutOff"));
@@ -173,10 +173,10 @@ public class PlannerAgent : AgentBase
         // The open threads, with where each is heading and how long it has been quiet: the section is where to move them.
         var threads = (await Repo.GetPlotThreadsAsync(bookId)).ToList();
         var openThreads = Prompts.Current.OpenThreadsBlock(threads, PlotThreadPace.Of(threads, active, sections));
-        var messages = new List<LlmChatMessage>
+        var messages = new List<LlmMessage>
         {
-            new(LlmChatRole.System, Prompts.Current.SectionBreakdownSystem),
-            new(LlmChatRole.User, Prompts.Current.SectionBreakdownUser(book, bible, characters, sections, section,
+            LlmMessage.System(Prompts.Current.SectionBreakdownSystem),
+            LlmMessage.User(Prompts.Current.SectionBreakdownUser(book, bible, characters, sections, section,
                 chapterCount, await BuildAncestorReferenceAsync(bookId, ct)).TrimEnd() + "\n" + openThreads),
         };
         var (raw, failure) = await StreamJsonResponseAsync(

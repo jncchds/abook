@@ -234,10 +234,10 @@ public class EditorAgent : AgentBase
         var rag = await GetChapterRagAsync(bookId, chapter, config, includeRepeatedPhrases: true, ct);
 
         var (system, hasRules) = await EditorSystemPromptAsync(book, bible, chapter);
-        var messages = new List<LlmChatMessage>
+        var messages = new List<LlmMessage>
         {
-            new(LlmChatRole.System, system),
-            new(LlmChatRole.User, WithRulesReminder(Prompts.Current.EditorPolishUser(chapter, synopsesBlock, rag, humanAttentionPoints), hasRules)),
+            LlmMessage.System(system),
+            LlmMessage.User(WithRulesReminder(Prompts.Current.EditorPolishUser(chapter, synopsesBlock, rag, humanAttentionPoints), hasRules)),
         };
 
         var edited = await StreamResponseAsync(client, config, messages, bookId, chapterId, AgentRole.Editor, ct,
@@ -297,10 +297,10 @@ public class EditorAgent : AgentBase
         var rag = await GetChapterRagAsync(bookId, chapter, config, includeRepeatedPhrases: true, ct);
 
         var (system, hasRules) = await EditorSystemPromptAsync(book, bible, chapter);
-        var messages = new List<LlmChatMessage>
+        var messages = new List<LlmMessage>
         {
-            new(LlmChatRole.System, system),
-            new(LlmChatRole.User, WithRulesReminder(Prompts.Current.EditorRewriteUser(chapter, synopsesBlock, rag, rewrites, authorNotes), hasRules)),
+            LlmMessage.System(system),
+            LlmMessage.User(WithRulesReminder(Prompts.Current.EditorRewriteUser(chapter, synopsesBlock, rag, rewrites, authorNotes), hasRules)),
         };
 
         var edited = await StreamResponseAsync(client, config, messages, bookId, chapterId, AgentRole.Editor, ct,

@@ -80,10 +80,10 @@ public class ContinuityCheckerAgent : AgentBase
                                + Prompts.Current.ChapterNotesBlock(await ChapterNotesAsync(book, chapter));
 
         // ── Step 1: Detect ────────────────────────────────────────────────────
-        var detectHistory = new List<LlmChatMessage>
+        var detectHistory = new List<LlmMessage>
         {
-            new(LlmChatRole.System, Prompts.Current.PreWriteDetectSystem(book)),
-            new(LlmChatRole.User, Prompts.Current.PreWriteDetectUser(establishedFacts, chapter)),
+            LlmMessage.System(Prompts.Current.PreWriteDetectSystem(book)),
+            LlmMessage.User(Prompts.Current.PreWriteDetectUser(establishedFacts, chapter)),
         };
 
         var detectResponse = (await StreamResponseAsync(client, config, detectHistory, bookId, chapterId, AgentRole.ContinuityChecker, ct,
@@ -97,10 +97,10 @@ public class ContinuityCheckerAgent : AgentBase
         }
 
         // ── Step 2: Fix ───────────────────────────────────────────────────────
-        var fixHistory = new List<LlmChatMessage>
+        var fixHistory = new List<LlmMessage>
         {
-            new(LlmChatRole.System, Prompts.Current.PreWriteFixSystem(book)),
-            new(LlmChatRole.User, Prompts.Current.PreWriteFixUser(establishedFacts, chapter, detectResponse)),
+            LlmMessage.System(Prompts.Current.PreWriteFixSystem(book)),
+            LlmMessage.User(Prompts.Current.PreWriteFixUser(establishedFacts, chapter, detectResponse)),
         };
 
         var fixedOutline = (await StreamResponseAsync(client, config, fixHistory, bookId, chapterId, AgentRole.ContinuityChecker, ct,
@@ -189,10 +189,10 @@ public class ContinuityCheckerAgent : AgentBase
             ? Prompts.Current.CheckerChapterUser(currentChapter, previousChapters, structuredContext, ragContext)
             : Prompts.Current.CheckerFullUser(chaptersToSummarise, structuredContext, ragContext);
 
-        var messages = new List<LlmChatMessage>
+        var messages = new List<LlmMessage>
         {
-            new(LlmChatRole.System, systemPrompt),
-            new(LlmChatRole.User, userMessage),
+            LlmMessage.System(systemPrompt),
+            LlmMessage.User(userMessage),
         };
 
         var responseJson = await StreamResponseAsync(client, config, messages, bookId, (int?)null, AgentRole.ContinuityChecker, ct,

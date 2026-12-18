@@ -182,13 +182,17 @@ public class AgentBaseDescribeFailureTests
     }
 
     [Fact]
-    public void Describe_HttpRequestException_IncludesStatusCode()
+    public void Describe_ProviderError_IsItsOwnMessage()
     {
-        var ex = new HttpRequestException("Bad upstream", null, System.Net.HttpStatusCode.BadGateway);
-        var result = AgentBase.DescribeFailure(ex, cancelledByUser: false);
-        Assert.Contains("502", result);
-        Assert.Contains("BadGateway", result);
-        Assert.Contains("Bad upstream", result);
+        var ex = new LlmException(LlmErrorKind.ServerError, "openai-compatible: HTTP 502 ServerError: Bad upstream") { HttpStatus = 502 };
+        Assert.Equal("openai-compatible: HTTP 502 ServerError: Bad upstream", AgentBase.DescribeFailure(ex, cancelledByUser: false));
+    }
+
+    [Fact]
+    public void Describe_ProviderTimeout_IncludesDuration()
+    {
+        var ex = new LlmException(LlmErrorKind.Timeout, "no data", new OperationCanceledException());
+        Assert.Equal("Timed out after 120000ms", AgentBase.DescribeFailure(ex, cancelledByUser: false, timeoutMs: 120_000));
     }
 
     [Fact]

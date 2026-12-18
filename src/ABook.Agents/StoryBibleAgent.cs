@@ -27,15 +27,15 @@ public class StoryBibleAgent : AgentBase
         await ReportRunningAsync(bookId, AgentRole.StoryBibleAgent, null, ct);
 
         var (client, config) = await GetChatClientAsync(bookId);
-        var messages = new List<LlmChatMessage>();
+        var messages = new List<LlmMessage>();
         var ancestorReference = await BuildAncestorReferenceAsync(bookId, ct);
 
         var systemPrompt = !string.IsNullOrWhiteSpace(book.StoryBibleSystemPrompt)
             ? InterpolateSystemPrompt(book.StoryBibleSystemPrompt, book)
             : InterpolateSystemPrompt(DefaultPrompts.StoryBible, book);
 
-        messages.Add(new LlmChatMessage(LlmChatRole.System, systemPrompt));
-        messages.Add(new LlmChatMessage(LlmChatRole.User,
+        messages.Add(LlmMessage.System(systemPrompt));
+        messages.Add(LlmMessage.User(
             Prompts.Current.StoryBibleUser(book, ancestorReference)));
 
         var raw = await StreamResponseAsync(client, config, messages, bookId, null, AgentRole.StoryBibleAgent, ct, jsonSchema: JsonSchemas.StoryBible);

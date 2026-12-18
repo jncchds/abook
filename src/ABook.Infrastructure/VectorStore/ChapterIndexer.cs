@@ -41,16 +41,16 @@ public static class ChapterIndexer
         await vectorStore.DeleteVersionChunksAsync(bookId, chapterVersionId, ct);
 
         var chunks = TextChunker.Chunk(version.Content);
-        var embedder = llmFactory.CreateEmbeddingGeneration(config);
+        var embedder = llmFactory.CreateEmbeddingClient(config);
 
         int embeddedChars = 0;
         try
         {
             for (int i = 0; i < chunks.Count; i++)
             {
-                var embeddings = await embedder.GenerateAsync([chunks[i]], cancellationToken: ct);
+                var vector = await embedder.EmbedTextAsync(chunks[i], ct);
                 await vectorStore.UpsertChunkAsync(
-                    bookId, chapterId, chapter.Number, i, chunks[i], embeddings[0].Vector, ct, chapterVersionId);
+                    bookId, chapterId, chapter.Number, i, chunks[i], vector, ct, chapterVersionId);
                 embeddedChars += chunks[i].Length;
             }
         }

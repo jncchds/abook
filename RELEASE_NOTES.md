@@ -1,5 +1,17 @@
 # Release Notes
 
+## v0.7.9 — 2026-12-18
+
+- refactor(llm): **all model and image-server calls now go through [Allm](https://github.com/jncchds/ALLM)**, the library extracted from abook and its sibling projects; abook's own provider clients are gone. Settings and stored embeddings keep working as they are. What changes in use:
+  - a busy, rate-limited or briefly failing provider is retried up to 3 times before a call fails (a timeout is not: a slow local model would only start over)
+  - a parameter or JSON schema the server refuses is dropped and the call repeated, instead of failing
+  - token stats show the provider's own counts, reasoning included, instead of an estimate
+  - Reasoning Effort "none" now really switches thinking off for Ollama and OpenAI models
+  - building from source needs a GitHub token with `read:packages`, as Allm comes from GitHub Packages (README, "Build Docker Image"); the Docker Hub image needs nothing
+  - provider errors say which provider failed and quote its own message
+- fix(deps): `Microsoft.Bcl.Cryptography`, brought in by the sign-in package, raised to 10.0.16 (CVE-2026-128145, denial of service)
+- fix(settings): a failed Ollama model download shows the error instead of "Done!"
+
 ## v0.7.8 — 2026-12-09
 
 - fix(sections): **the section leads, never its chapter** — a chapter's title and outline no longer change its section, even when it is the section's only chapter (renaming or re-outlining a chapter used to carry over to its section). Editing a section's plan still changes its only chapter's too while the two are the same, so books planned one chapter per section keep working as before. The section no longer briefly takes the first chapter's plan when the book chat adds a section with its chapter

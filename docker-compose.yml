@@ -3,6 +3,9 @@ services:
     build:
       context: .
       dockerfile: Dockerfile
+      # Only for building: a GitHub token with read:packages in $GITHUB_TOKEN (see README, "Build Docker Image").
+      secrets:
+        - github_token
     ports:
       - "5000:8080"
     environment:
@@ -54,6 +57,10 @@ services:
       timeout: 5s
       retries: 10
     restart: unless-stopped
+
+secrets:
+  github_token:
+    environment: GITHUB_TOKEN
 
 volumes:
   postgres_data:

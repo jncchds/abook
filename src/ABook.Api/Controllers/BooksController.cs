@@ -262,9 +262,7 @@ public class BooksController : ControllerBase
 
         try
         {
-            var embedder = _llmFactory.CreateEmbeddingGeneration(config);
-            var embeddings = await embedder.GenerateAsync([query]);
-            var embedding = embeddings[0].Vector;
+            var embedding = await _llmFactory.CreateEmbeddingClient(config).EmbedTextAsync(query);
             var ancestryIds = await _repo.GetAncestryBookIdsAsync(id);
             var chunks = (await _vectorStore.SearchAsync(id, embedding, topK, ancestryIds)).ToList();
 

@@ -16,7 +16,7 @@ internal static class PlanningParse
 
     /// <summary>Opens the JSON array in <paramref name="raw"/>, salvaging a truncated tail.</summary>
     public static JsonDocument OpenArray(string raw, string what) =>
-        Open(PartialJson.SalvageArray(raw), raw, what);
+        Open(PartialJson.SalvageArrayJson(raw).Json, raw, what);
 
     /// <summary>Opens the JSON object in <paramref name="raw"/>, tolerating prose and code fences.</summary>
     public static JsonDocument OpenObject(string raw, string what)

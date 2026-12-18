@@ -37,7 +37,7 @@ Always use the `dotnet ef` CLI — never create migration files by hand.
 ```bash
 docker-compose up postgres -d   # start PostgreSQL with pgvector only
 docker-compose up -d            # full stack (app + postgres)
-docker build -t abook .         # build the production Docker image
+docker build --secret id=github_token,env=GITHUB_TOKEN -t abook .   # production image; token with read:packages (README "Build Docker Image")
 ```
 
 Copy `src/ABook.Api/appsettings.Local.example.json` → `appsettings.Local.json` for local LLM overrides (not committed).
@@ -52,7 +52,7 @@ Set env var `LLM_DEBUG_LOGGING=true` to print full chat history and LLM response
 React SPA (static files in ASP.NET wwwroot — single container)
         ↕ REST API + SignalR
 ASP.NET Core 10 API
-        ↕ Direct provider clients  ↕ EF Core 10 + Npgsql
+        ↕ Allm (provider clients)  ↕ EF Core 10 + Npgsql
 LLM (Ollama / OpenAI / OpenAICompatible / GoogleAIStudio)   PostgreSQL 16 (pgvector in-DB)
 ```
 
@@ -63,14 +63,14 @@ React is built at image-build time and served from `wwwroot/` — there is no se
 | Project | Purpose |
 |---|---|
 | `src/ABook.Core` | Domain models (`Book`, `Chapter`, `AgentMessage`, …) and interfaces (`IBookRepository`, `IAgentOrchestrator`, `ILlmProviderFactory`, `IVectorStoreService`, …) |
-| `src/ABook.Infrastructure` | EF Core `AppDbContext`, repositories, LLM provider factory + strategies, pgvector service, migrations |
+| `src/ABook.Infrastructure` | EF Core `AppDbContext`, repositories, LLM and image factories (Allm), pgvector service, migrations |
 | `src/ABook.Agents` | All agent classes (`WriterAgent`, `EditorAgent`, `ContinuityCheckerAgent`, `PlannerAgent`, `StoryBibleAgent`, `CharactersAgent`, `PlotThreadsAgent`, `QuestionAgent`, `IllustrationPlannerAgent`, `ChapterSummarizer`, and the book chat in `BookChat/`: `BookChatAgent`, `ProposalExecutor`, `BookContentService`), `AgentOrchestrator`, `AgentRunStateService`, `AgentPrompts` |
 | `src/ABook.Api` | Controllers, SignalR `BookHub`, MCP tool classes, `Program.cs`, hosted services |
 | `src/abook-ui` | React 19 + TypeScript + Vite SPA |
 
 ### Key architectural patterns
 
-**LLM provider factory** — `LlmProviderFactory` dispatches to per-provider strategy classes (`src/ABook.Infrastructure/Llm/Strategies/`). Supported: `Ollama`, `OpenAI`, `OpenAICompatible` (LM Studio, OpenRouter, vLLM, …), `GoogleAIStudio`. Each book owns its LLM config, copied from the owner's default preset at creation — there is no user or global fallback.
+**LLM access** — all model and image-server calls go through [Allm](https://github.com/jncchds/ALLM) (from GitHub Packages, which needs a token with `read:packages`). `LlmProviderFactory` / `ImageGeneratorFactory` (`src/ABook.Infrastructure/Llm/`) only map a book's settings to an Allm endpoint; never add provider code to abook — a missing feature belongs in Allm. Embed only through `EmbedTextAsync` (no task prefix, like the stored vectors). Each book owns its LLM config, copied from the owner's default preset at creation — there is no user or global fallback. See AGENTS.md "LLM access (Allm)".
 
 **Agent orchestration** — `AgentOrchestrator` runs fire-and-forget via `IServiceScopeFactory`. `AgentRunStateService` (singleton) tracks in-memory state; `AgentRun` entity persists run lifecycle to the DB for restart resilience. All LLM calls use `StreamResponseAsync` — there is no non-streaming path.
 
@@ -128,7 +128,6 @@ Built-in at `/mcp` using `ModelContextProtocol.AspNetCore 2.4.0`. Tool classes i
 
 - `ABook.Agents` pins `Microsoft.EntityFrameworkCore.Relational 10.0.*` (removing it gives an MSB3277 version-conflict warning).
 - `Pgvector.EntityFrameworkCore 0.*` must be referenced directly in both `ABook.Infrastructure` and `ABook.Api`; call `options.UseNpgsql(cs, o => o.UseVector())`.
-- Ollama embeddings go through an `OpenAIClient` pointed at Ollama's `/v1` endpoint (`OllamaProviderStrategy`).
 - Enum JSON serialization: `JsonStringEnumConverter` is registered in both `AddJsonOptions` (controllers) and SignalR's `AddJsonProtocol`.
 - All hub events go out as one `BookEvent { seq, name, args }` message, numbered per book by `BookEventLog` — send only through `IBookNotifier`, never `IHubContext<BookHub>` directly, or the sequence breaks. `AgentStreaming`'s args are `(bookId, chapterId, agentRole, token)`.
 - `LlmProvider.LMStudio` and `LlmProvider.Anthropic` have been removed from the enum; old DB rows with those values will cause EF errors.

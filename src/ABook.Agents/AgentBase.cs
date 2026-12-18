@@ -16,9 +16,6 @@ public abstract class AgentBase
     protected readonly AgentRunStateService StateService;
     protected readonly ILogger Logger;
 
-    /// <summary>Longest silence tolerated between streamed chunks when the config sets no TimeoutMs.</summary>
-    private const int DefaultStreamIdleTimeoutMs = 300_000;
-
     /// <summary>Characters at the end of the buffer searched for a <c>stopStreamingAt</c> heading.</summary>
     private const int StopPatternWindow = 512;
 
@@ -57,90 +54,69 @@ public abstract class AgentBase
     /// can persist each element the moment it finishes — work that survives an interrupted call.
     /// </param>
     /// <remarks>
-    /// Reasoning — whether delivered on the provider's reasoning channel or inline as &lt;think&gt; tags —
-    /// is never streamed; it is saved as a single "Thinking" chat message when the call ends, successfully or not.
+    /// Reasoning — Allm splits it off, whether it came on the provider's reasoning channel or inline as
+    /// &lt;think&gt; tags — is never streamed; it is saved as a single "Thinking" chat message when the call ends, successfully or not.
     /// </remarks>
     protected async Task<string> StreamResponseAsync(
-        ILlmChatClient client, LlmConfiguration config, IReadOnlyList<LlmChatMessage> messages,
+        ILlmChatClient client, LlmConfiguration config, IReadOnlyList<LlmMessage> messages,
         int bookId, int? chapterId, AgentRole role, CancellationToken ct,
         int suspiciousThreshold = 50,
         System.Text.RegularExpressions.Regex? stopStreamingAt = null, string? jsonSchema = null,
         bool forwardToUi = true, Func<string, Task>? onElementClosed = null)
     {
-        var options = new LlmChatOptions
-        {
-            Temperature = config.Temperature > 0 ? config.Temperature : null,
-            MaxTokens = config.MaxTokens is > 0 ? config.MaxTokens : null,
-            ReasoningEffort = config.ReasoningEffort,
-            TimeoutMs = config.TimeoutMs,
-            JsonSchema = jsonSchema,
-        };
+        var request = BuildRequest(config, messages, jsonSchema, role);
 
         var sb = StateService.GetOrCreateStreamBuffer(bookId, chapterId, role.ToString());
         sb.Begin(live: forwardToUi);
-        int promptTokens = messages.Sum(m => m.Content.Length) / 4;
+        int promptTokens = messages.Sum(m => m.Text?.Length ?? 0) / 4;
 
         if (DebugLoggingEnabled)
         {
             var req = new System.Text.StringBuilder();
             req.AppendLine($"=== LLM Request [{role}] Book={bookId} Chapter={chapterId} ===");
             foreach (var msg in messages)
-                req.AppendLine($"[{msg.Role}] {msg.Content}");
+                req.AppendLine($"[{msg.Role}] {msg.Text}");
             req.AppendLine("=== End Request ===");
             Logger.LogInformation("{LlmRequest}", req.ToString());
         }
 
-        // sb only ever holds content: inline <think> sections are split off as they arrive, so the
-        // UI stream, the refresh-restore buffer and partial-JSON salvage never see reasoning text.
+        // sb only ever holds content, so the UI stream, the refresh-restore buffer and partial-JSON
+        // salvage never see reasoning text.
         var thinkingSb = new System.Text.StringBuilder();
-        var splitter = new InlineThinkSplitter();
+        LlmResponse? done = null;
         bool stopStreaming = !forwardToUi;
 
-        async Task AppendAsync((string Content, string Thinking) part, bool forward)
+        async Task AppendAsync(string content)
         {
-            thinkingSb.Append(part.Thinking);
-            if (part.Content.Length == 0) return;
-            sb.Append(part.Content);
-            if (forward && onElementClosed is not null && part.Content.AsSpan().IndexOfAny('}', ']') >= 0)
+            sb.Append(content);
+            if (onElementClosed is not null && content.AsSpan().IndexOfAny('}', ']') >= 0)
                 await onElementClosed(sb.ToString());
-            if (!forward) sb.HideFrom(sb.Length - part.Content.Length);
-            if (!forward || stopStreaming) return;
+            if (stopStreaming) return;
             // The stop patterns are line-anchored headings, so the last few lines are enough —
             // matching the whole buffer on every chunk would be quadratic in the chapter length.
             if (stopStreamingAt is not null && stopStreamingAt.IsMatch(sb.TailFromLineStart(StopPatternWindow)))
             {
                 stopStreaming = true;
-                sb.HideFrom(sb.Length - part.Content.Length);
+                sb.HideFrom(sb.Length - content.Length);
             }
             else
-                await Notifier.StreamTokenAsync(bookId, chapterId, role, part.Content, ct);
+                await Notifier.StreamTokenAsync(bookId, chapterId, role, content, ct);
         }
-
-        // Fail-safe for a stream that stalls: HttpClient timeouts only cover the wait for the response
-        // headers (and some providers ignore TimeoutMs), so a connection that goes silent mid-response
-        // would otherwise hang the run — and its concurrency slot — forever.
-        var idleTimeoutMs = config.TimeoutMs is > 0 ? config.TimeoutMs.Value : DefaultStreamIdleTimeoutMs;
-        using var idleCts = CancellationTokenSource.CreateLinkedTokenSource(ct);
-        idleCts.CancelAfter(idleTimeoutMs);
 
         try
         {
-            await foreach (var chunk in client.StreamAsync(messages, options, idleCts.Token))
+            // A stream that stalls fails with LlmErrorKind.Timeout: Allm watches the gap between chunks.
+            await foreach (var chunk in client.StreamAsync(request, ct))
             {
-                idleCts.CancelAfter(idleTimeoutMs);
-
-                if (chunk.Reasoning?.Length > 0)
-                    thinkingSb.Append(chunk.Reasoning);
-
-                if (chunk.Content?.Length > 0)
-                    await AppendAsync(splitter.Feed(chunk.Content), forward: true);
+                if (chunk.ReasoningDelta is { Length: > 0 } reasoning) thinkingSb.Append(reasoning);
+                if (chunk.TextDelta is { Length: > 0 } text) await AppendAsync(text);
+                done = chunk.Completed ?? done;
             }
-            await AppendAsync(splitter.Flush(), forward: true);
+            ThrowIfStopped(config.Provider, done);
         }
         catch (OperationCanceledException ex)
         {
-            await AppendAsync(splitter.Flush(), forward: false);
-            var reason = DescribeFailure(ex, ct.IsCancellationRequested, idleTimeoutMs);
+            var reason = DescribeFailure(ex, ct.IsCancellationRequested, config.TimeoutMs);
             Logger.LogWarning("[Book {BookId}] [{Role}] LLM streaming call ended after receiving {Chars} chars: {Reason}",
                 bookId, role, sb.Length, reason);
             await RecordUsageAsync(bookId, chapterId, role, promptTokens, sb.Length / 4,
@@ -150,7 +126,6 @@ public abstract class AgentBase
         }
         catch (Exception ex)
         {
-            await AppendAsync(splitter.Flush(), forward: false);
             Logger.LogError(ex, "[Book {BookId}] [{Role}] LLM streaming call failed after receiving {Chars} chars. Partial response:\n{Partial}",
                 bookId, role, sb.Length, sb.Length > 0 ? sb.ToString() : "(empty)");
             await RecordUsageAsync(bookId, chapterId, role, promptTokens, sb.Length / 4,
@@ -163,16 +138,11 @@ public abstract class AgentBase
             sb.End();
         }
 
-        var result = sb.ToString();
-
-        var fullThinking = thinkingSb.ToString();
-        if (splitter.SawThinking || !string.IsNullOrWhiteSpace(fullThinking))
-        {
-            // Content after a </think> tag usually starts with blank lines.
-            result = result.Trim();
-            sb.Set(result);
-            await SaveThinkingAsync(bookId, chapterId, role, fullThinking);
-        }
+        // The whole answer is right even where the deltas could not be: a lone </think> turns what was already
+        // streamed into reasoning.
+        var result = done!.Text;
+        sb.Set(result);
+        await SaveThinkingAsync(bookId, chapterId, role, done.Reasoning ?? "");
 
         if (DebugLoggingEnabled)
             Logger.LogInformation("=== LLM Response [{Role}] Book={BookId} Chapter={ChapterId} ===\n{Response}\n=== End Response ===",
@@ -184,10 +154,47 @@ public abstract class AgentBase
             Logger.LogWarning("[Book {BookId}] [{Role}] LLM returned a suspiciously short response ({Chars} chars): {Response}",
                 bookId, role, result.Length, result.Trim());
 
-        await RecordUsageAsync(bookId, chapterId, role, promptTokens, result.Length / 4,
+        // The provider's own counts (reasoning included); Allm estimates them when it sends none.
+        await RecordUsageAsync(bookId, chapterId, role,
+            done.Usage?.InputTokens ?? promptTokens, done.Usage?.OutputTokens ?? result.Length / 4,
             config.Endpoint, config.ModelName, failureReason: null, ct);
 
         return result;
+    }
+
+    internal static LlmRequest BuildRequest(
+        LlmConfiguration config, IReadOnlyList<LlmMessage> messages, string? jsonSchema, AgentRole role) => new()
+    {
+        Messages = messages,
+        Temperature = config.Temperature > 0 ? config.Temperature : null,
+        MaxTokens = config.MaxTokens is > 0 ? config.MaxTokens : null,
+        // The UI offers no reasoning effort for OpenAI-compatible servers; a value left from another provider is ignored.
+        ReasoningEffort = config.Provider == LlmProvider.OpenAICompatible ? null : config.ReasoningEffort?.Trim().ToLowerInvariant() switch
+        {
+            null or "" => null,
+            "none" => ReasoningEffort.None,
+            "low" => ReasoningEffort.Low,
+            "medium" => ReasoningEffort.Medium,
+            _ => ReasoningEffort.High,
+        },
+        // OpenAI itself refuses a strict schema that leaves anything optional, as abook's do.
+        Output = string.IsNullOrWhiteSpace(jsonSchema)
+            ? LlmOutputFormat.Text
+            : LlmOutputFormat.JsonSchema("structured_output", jsonSchema, strict: config.Provider != LlmProvider.OpenAI),
+        Purpose = role.ToString(),
+    };
+
+    /// <summary>
+    /// A reply the provider cut off (a safety filter, say) is a failure, not a short chapter. Gemini has many such
+    /// reasons; all but STOP and MAX_TOKENS count.
+    /// </summary>
+    internal static void ThrowIfStopped(LlmProvider provider, LlmResponse? done)
+    {
+        if (done is null) throw new LlmException(LlmErrorKind.BadResponse, "The reply ended without a final chunk.");
+        if (done.FinishReason is LlmFinishReason.ContentFilter or LlmFinishReason.Refusal
+            || (done.FinishReason == LlmFinishReason.Unknown && provider == LlmProvider.GoogleAIStudio))
+            throw new LlmException(LlmErrorKind.Filtered,
+                $"The provider stopped the reply ({done.RawFinishReason ?? done.FinishReason.ToString()}).");
     }
 
     /// <summary>
@@ -197,7 +204,7 @@ public abstract class AgentBase
     /// with the exception, so the caller can salvage complete elements before rethrowing.
     /// </summary>
     protected async Task<(string Raw, Exception? Failure)> StreamJsonResponseAsync(
-        ILlmChatClient client, LlmConfiguration config, IReadOnlyList<LlmChatMessage> messages,
+        ILlmChatClient client, LlmConfiguration config, IReadOnlyList<LlmMessage> messages,
         int bookId, int? chapterId, AgentRole role, string jsonSchema, CancellationToken ct, bool forwardToUi = true,
         Func<string, Task>? onElementClosed = null)
     {
@@ -275,18 +282,18 @@ public abstract class AgentBase
 
         var inner = Unwrap(ex);
 
-        if (inner is OperationCanceledException)
+        if (inner is OperationCanceledException or LlmException { Kind: LlmErrorKind.Timeout })
             return timeoutMs is > 0 ? $"Timed out after {timeoutMs}ms" : "Timed out";
 
-        string text = inner is HttpRequestException { StatusCode: { } status }
-            ? $"HttpRequestException (HTTP {(int)status} {status}): {inner.Message}"
-            : $"{inner.GetType().Name}: {inner.Message}";
+        // An LlmException's message already says who failed, with the HTTP status and the provider's own words.
+        string text = inner is LlmException ? inner.Message : $"{inner.GetType().Name}: {inner.Message}";
 
         return text.Length > MaxFailureReasonLength ? text[..(MaxFailureReasonLength - 1)] + "…" : text;
     }
 
     private static Exception Unwrap(Exception ex) => ex switch
     {
+        LlmException => ex,
         AggregateException agg when agg.InnerExceptions.Count == 1 => Unwrap(agg.InnerExceptions[0]),
         { InnerException: OperationCanceledException inner } => inner,
         _ => ex,
@@ -421,9 +428,7 @@ public abstract class AgentBase
 
         try
         {
-            var embedder = factory.CreateEmbeddingGeneration(config);
-            var embeddings = await embedder.GenerateAsync([query], cancellationToken: ct);
-            var embedding = embeddings[0].Vector;
+            var embedding = await factory.CreateEmbeddingClient(config).EmbedTextAsync(query, ct);
 
             await RecordUsageAsync(bookId, chapterId, AgentRole.Embedder, promptTokens, 0,
                 config.Endpoint, config.EmbeddingModelName, failureReason: null, ct);

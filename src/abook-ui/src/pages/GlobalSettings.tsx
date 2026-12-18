@@ -80,10 +80,12 @@ export default function GlobalSettings() {
         body: JSON.stringify({ model: pullModel.trim() }),
         signal: abortRef.current.signal,
       })
+      if (!resp.ok) throw new Error(`HTTP `)
       if (!resp.body) { setPullStatus(t('settings.pullNoStream')); return }
       const reader = resp.body.getReader()
       const dec = new TextDecoder()
       let buf = ''
+      let error = ''
       while (true) {
         const { done, value } = await reader.read()
         if (done) break
@@ -94,13 +96,14 @@ export default function GlobalSettings() {
           if (!line.startsWith('data: ')) continue
           try {
             const obj = JSON.parse(line.slice(6))
+            if (obj.error) { error = obj.error; continue }
             const status = obj.status ?? ''
-            const total = obj.total ? ` (${Math.round(obj.completed / obj.total * 100)}%)` : ''
+            const total = obj.total ? ` (${Math.round((obj.completed ?? 0) / obj.total * 100)}%)` : ''
             setPullStatus(status + total)
           } catch { /* skip malformed */ }
         }
       }
-      setPullStatus(t('settings.pullDone'))
+      setPullStatus(error ? t('settings.pullError', { message: error }) : t('settings.pullDone'))
     } catch (err) {
       if ((err as Error).name !== 'AbortError') setPullStatus(t('settings.pullError', { message: (err as Error).message }))
     }

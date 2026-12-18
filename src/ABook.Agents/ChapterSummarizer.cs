@@ -84,10 +84,10 @@ public class ChapterSummarizer : AgentBase
 
         await StateService.ReportStepAsync(Notifier, bookId, AgentRole.ChapterSummarizer, chapterId, ct);
         var (client, config) = await GetChatClientAsync(bookId);
-        var messages = new List<LlmChatMessage>
+        var messages = new List<LlmMessage>
         {
-            new(LlmChatRole.System, Prompts.Current.ChapterSummarySystem(book)),
-            new(LlmChatRole.User, Prompts.Current.ChapterSummaryUser(chapter, known, before?.State)),
+            LlmMessage.System(Prompts.Current.ChapterSummarySystem(book)),
+            LlmMessage.User(Prompts.Current.ChapterSummaryUser(chapter, known, before?.State)),
         };
         var raw = await StreamResponseAsync(client, config, messages, bookId, chapterId, AgentRole.ChapterSummarizer, ct,
             suspiciousThreshold: 0, jsonSchema: JsonSchemas.ChapterSummary, forwardToUi: false);

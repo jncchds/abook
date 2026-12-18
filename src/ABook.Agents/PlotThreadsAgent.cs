@@ -34,7 +34,7 @@ public class PlotThreadsAgent : AgentBase
         await ReportRunningAsync(bookId, AgentRole.PlotThreadsAgent, null, ct);
 
         var (client, config) = await GetChatClientAsync(bookId);
-        var messages = new List<LlmChatMessage>();
+        var messages = new List<LlmMessage>();
         var ancestorReference = await BuildAncestorReferenceAsync(bookId, ct);
 
         // Archived threads are excluded — they must never reach the model or be overwritten.
@@ -44,8 +44,8 @@ public class PlotThreadsAgent : AgentBase
             ? InterpolateSystemPrompt(book.PlotThreadsSystemPrompt, book, bible)
             : InterpolateSystemPrompt(DefaultPrompts.PlotThreads, book, bible);
 
-        messages.Add(new LlmChatMessage(LlmChatRole.System, systemPrompt));
-        messages.Add(new LlmChatMessage(LlmChatRole.User,
+        messages.Add(LlmMessage.System(systemPrompt));
+        messages.Add(LlmMessage.User(
             Prompts.Current.PlotThreadsUser(book, bible, characters, ancestorReference, BuildExistingBlock(existing))));
 
         var (raw, failure) = await StreamJsonResponseAsync(
@@ -62,7 +62,7 @@ public class PlotThreadsAgent : AgentBase
         }
 
         // A stream can also end cleanly on a truncated array — typically the model hitting MaxTokens.
-        if (failure is null && parseError is null && !PartialJson.IsComplete(raw))
+        if (failure is null && parseError is null && !PartialJson.SalvageArrayJson(raw).Complete)
         {
             parseError = new FormatException(
                 Texts.T("agents.threadsCutOff"));
