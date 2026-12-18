@@ -80,7 +80,7 @@ export default function GlobalSettings() {
         body: JSON.stringify({ model: pullModel.trim() }),
         signal: abortRef.current.signal,
       })
-      if (!resp.ok) throw new Error(`HTTP `)
+      if (!resp.ok) throw new Error(`HTTP ${resp.status}`)
       if (!resp.body) { setPullStatus(t('settings.pullNoStream')); return }
       const reader = resp.body.getReader()
       const dec = new TextDecoder()
