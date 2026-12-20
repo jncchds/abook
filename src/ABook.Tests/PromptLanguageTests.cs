@@ -33,6 +33,34 @@ public class PromptLanguageTests
         Assert.IsType<GermanPrompts>(Prompts.For("Deutsch"));
     }
 
+    /// <summary>
+    /// Local servers enforce a schema's fields in its order. A field the prompt asks for later than the schema has it can no
+    /// longer be written when the model gets there, and it breaks the field before it instead.
+    /// </summary>
+    [Theory]
+    [InlineData("English")]
+    [InlineData("Ukrainian")]
+    [InlineData("Russian")]
+    [InlineData("Polish")]
+    [InlineData("German")]
+    public void PlanningPrompts_AskForTheFieldsInTheSchemasOrder(string language)
+    {
+        var p = Prompts.For(language);
+        foreach (var (prompt, schema) in new[]
+                 {
+                     (p.StoryBibleSystem, JsonSchemas.StoryBible), (p.CharactersSystem, JsonSchemas.Characters),
+                     (p.PlotThreadsSystem, JsonSchemas.PlotThreads), (p.ChapterOutlinesSystem, JsonSchemas.ChapterOutlines),
+                     (p.SectionBreakdownSystem, JsonSchemas.SectionBreakdown),
+                 })
+        {
+            var root = System.Text.Json.JsonDocument.Parse(schema).RootElement;
+            var fields = (root.TryGetProperty("items", out var items) ? items : root).GetProperty("properties")
+                .EnumerateObject().Select(f => f.Name).ToList();
+            Assert.All(fields, f => Assert.Contains($"\"{f}\" (", prompt));
+            Assert.Equal(fields.OrderBy(f => prompt.IndexOf($"\"{f}\" (", StringComparison.Ordinal)), fields);
+        }
+    }
+
     [Fact]
     public void Use_ScopesTheCurrentSet()
     {

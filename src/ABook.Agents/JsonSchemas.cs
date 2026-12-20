@@ -3,6 +3,7 @@ namespace ABook.Agents;
 /// <summary>
 /// JSON schemas for structured output from planning agents. Used with CreateJsonSchemaFormat
 /// to constrain the LLM response shape and prevent type mismatches (e.g., object vs array).
+/// Local servers enforce the properties in this order: keep it the order in which the prompt asks for them.
 /// </summary>
 internal static class JsonSchemas
 {
@@ -30,12 +31,12 @@ internal static class JsonSchemas
             "properties": {
               "name": { "type": "string" },
               "role": { "type": "string" },
-              "birthDate": { "type": ["string", "null"] },
               "physicalDescription": { "type": "string" },
               "personality": { "type": "string" },
               "backstory": { "type": "string" },
               "goalMotivation": { "type": "string" },
               "arc": { "type": "string" },
+              "birthDate": { "type": ["string", "null"] },
               "firstAppearanceChapterNumber": { "type": ["integer", "null"] },
               "notes": { "type": "string" }
             },
@@ -52,11 +53,11 @@ internal static class JsonSchemas
             "type": "object",
             "properties": {
               "name": { "type": "string" },
-              "type": { "type": "string" },
-              "status": { "type": "string" },
               "description": { "type": "string" },
+              "type": { "type": "string" },
               "introducedChapterNumber": { "type": ["integer", "null"] },
-              "resolvedChapterNumber": { "type": ["integer", "null"] }
+              "resolvedChapterNumber": { "type": ["integer", "null"] },
+              "status": { "type": "string" }
             },
             "required": ["name", "type"],
             "additionalProperties": false
@@ -78,11 +79,11 @@ internal static class JsonSchemas
               "plotThreads": { "type": "array", "items": { "type": "string" } },
               "foreshadowingNotes": { "type": ["string", "null"] },
               "payoffNotes": { "type": ["string", "null"] },
-              "chapters": { "type": ["integer", "null"] },
               "mustInclude": { "type": "array", "items": { "type": "string" } },
               "innerLine": { "type": ["string", "null"] },
               "keepOut": { "type": ["string", "null"] },
-              "storyDate": { "type": ["string", "null"] }
+              "storyDate": { "type": ["string", "null"] },
+              "chapters": { "type": ["integer", "null"] }
             },
             "required": ["number", "title", "outline"],
             "additionalProperties": false
