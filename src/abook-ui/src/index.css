@@ -1136,6 +1136,8 @@ button:disabled:hover { background: var(--accent); }
 .item-more { margin-top: 0.35rem; font-size: 0.8rem; color: var(--text-muted); }
 .item-more summary { cursor: pointer; }
 .item-more p { margin-top: 0.25rem; }
+.item-more ul { margin: 0.15rem 0 0.25rem 1.1rem; }
+.pre-line { white-space: pre-line; }
 .add-form { max-width: 560px; margin: 0.5rem 0 1rem; }
 .action-menu-trigger { min-width: 2.1rem; font-weight: 700; letter-spacing: 0.05em; }
 

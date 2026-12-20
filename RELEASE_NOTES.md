@@ -1,5 +1,17 @@
 # Release Notes
 
+## v0.8.1 — 2026-12-20
+
+- feat(plan): **chapter briefs** — chapters and sections have a list of details the text must include, the character's inner line, what to keep out, and a date in the story. The writer gets them as binding; the checker reports each detail as present, only touched on or missing, and missing ones are rewritten in (Autonomous) or proposed as a revision (book chat). Edit them on the web, in Telegram, over REST and MCP
+- feat(plan): **outlines have no length limit** and are planned scene by scene; a plan cut off by the model's token limit is continued instead of lost. Breaking a section down keeps every agreed detail and says which ones it could not place
+- feat(chat): the book chat writes the details you discuss into the chapter's brief (**Chapter brief** cards) instead of leaving them in the conversation
+- fix(chat): long messages of yours are no longer cut to 1,500 characters when resent, and messages not yet in the running summary are no longer left out
+- feat(continuity): after each chapter abook notes what the main characters carry inside and how their relationships stand, and the next chapter starts from it. See it on the chapter page, the Telegram chapter card, and per character on the Characters page
+- feat(continuity): **birth dates and story dates** — ages are worked out and given to the writer and the checker
+- feat(notes): **voice samples** — a new note kind for how the narration should sound in a range of chapters
+- feat(series): a book based on another brings its characters, locations and open plot threads along (can be turned off), the writer knows how the previous book ended, and passages from earlier books are labelled with their title
+- feat(writer): the default prompts ask for motives and feelings to lead the action, and the checker flags changes of heart nothing explains
+
 ## v0.8.0 — 2026-12-18
 
 - refactor(llm): **all model and image-server calls now go through [Allm](https://github.com/jncchds/ALLM)**, the library extracted from abook and its sibling projects; abook's own provider clients are gone. Settings and stored embeddings keep working as they are. What changes in use:

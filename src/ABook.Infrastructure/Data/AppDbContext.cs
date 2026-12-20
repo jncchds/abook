@@ -115,6 +115,12 @@ public partial class AppDbContext : DbContext
             c.Property(x => x.PlotThreadsJson).HasDefaultValue("[]");
             c.Property(x => x.ForeshadowingNotes).HasDefaultValue(string.Empty);
             c.Property(x => x.PayoffNotes).HasDefaultValue(string.Empty);
+            c.Property(x => x.MustInclude).HasDefaultValue(string.Empty);
+            c.Property(x => x.InnerLine).HasDefaultValue(string.Empty);
+            c.Property(x => x.KeepOut).HasDefaultValue(string.Empty);
+            c.Property(x => x.StoryDate).HasDefaultValue(string.Empty);
+            c.Property(x => x.InnerAfter).HasDefaultValue(string.Empty);
+            c.Property(x => x.RelationshipsAfter).HasDefaultValue(string.Empty);
             c.Property(x => x.IsArchived).HasDefaultValue(false);
             c.HasIndex(x => new { x.BookId, x.SortOrder });
             c.HasOne(x => x.Book)
@@ -134,6 +140,10 @@ public partial class AppDbContext : DbContext
             s.Property(x => x.Title).HasMaxLength(500);
             s.Property(x => x.CharactersInvolvedJson).HasDefaultValue("[]");
             s.Property(x => x.PlotThreadsJson).HasDefaultValue("[]");
+            s.Property(x => x.MustInclude).HasDefaultValue(string.Empty);
+            s.Property(x => x.InnerLine).HasDefaultValue(string.Empty);
+            s.Property(x => x.KeepOut).HasDefaultValue(string.Empty);
+            s.Property(x => x.StoryDate).HasDefaultValue(string.Empty);
             s.Property(x => x.PlannedChapters).HasDefaultValue(1);
             s.HasIndex(x => new { x.BookId, x.SortOrder });
             s.HasOne(x => x.Book)
@@ -212,6 +222,7 @@ public partial class AppDbContext : DbContext
             c.Property(x => x.Role).HasConversion<string>();
             c.Property(x => x.IsArchived).HasDefaultValue(false);
             c.Property(x => x.VisualPrompt).HasDefaultValue(string.Empty);
+            c.Property(x => x.BirthDate).HasDefaultValue(string.Empty);
             c.Property(x => x.VisualPromptSourceHash).HasMaxLength(64);
             c.HasOne(x => x.Book)
              .WithMany(x => x.CharacterCards)
@@ -270,6 +281,7 @@ public partial class AppDbContext : DbContext
             v.Property(x => x.Name).IsRequired().HasMaxLength(200);
             v.Property(x => x.Role).HasConversion<string>();
             v.Property(x => x.CreatedBy).HasMaxLength(100);
+            v.Property(x => x.BirthDate).HasDefaultValue(string.Empty);
             v.HasOne(x => x.CharacterCard)
              .WithMany()
              .HasForeignKey(x => x.CharacterCardId)
@@ -407,6 +419,10 @@ public partial class AppDbContext : DbContext
             v.Property(x => x.PlotThreadsJson).HasDefaultValue("[]");
             v.Property(x => x.ForeshadowingNotes).HasDefaultValue(string.Empty);
             v.Property(x => x.PayoffNotes).HasDefaultValue(string.Empty);
+            v.Property(x => x.MustInclude).HasDefaultValue(string.Empty);
+            v.Property(x => x.InnerLine).HasDefaultValue(string.Empty);
+            v.Property(x => x.KeepOut).HasDefaultValue(string.Empty);
+            v.Property(x => x.StoryDate).HasDefaultValue(string.Empty);
             v.Property(x => x.IsActive).HasDefaultValue(false);
             v.Property(x => x.HasEmbeddings).HasDefaultValue(false);
             v.HasOne(x => x.Chapter)

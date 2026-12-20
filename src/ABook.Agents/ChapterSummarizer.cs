@@ -22,7 +22,7 @@ public sealed record ChapterSummaryResult(
     string Summary, IReadOnlyList<SummaryCharacter> NewCharacters, IReadOnlyList<SummaryThreadChange> ThreadChanges,
     IReadOnlyList<SummaryStateChange>? StateChanges = null, string State = "",
     IReadOnlyList<string>? ThreadsAdvanced = null, IReadOnlyList<SummarySetup>? Setups = null,
-    IReadOnlyList<StoryChangeLine>? DroppedChanges = null)
+    IReadOnlyList<StoryChangeLine>? DroppedChanges = null, string Inner = "", string Relationships = "")
 {
     public IReadOnlyList<SummaryStateChange> StateChanges { get; init; } = StateChanges ?? [];
     /// <summary>Known threads the chapter moved forward (exact names).</summary>
@@ -103,6 +103,8 @@ public class ChapterSummarizer : AgentBase
         var fresh = await Repo.GetChapterAsync(bookId, chapterId) ?? chapter;
         fresh.Summary = result.Summary;
         fresh.StateAfter = result.State;
+        fresh.InnerAfter = result.Inner;
+        fresh.RelationshipsAfter = result.Relationships;
         fresh.SummaryVersionId = versionId == 0 ? null : versionId;
         await Repo.UpdateChapterAsync(fresh);
         await Notifier.NotifyChapterUpdatedAsync(bookId, chapterId, ct);
@@ -296,7 +298,14 @@ public class ChapterSummarizer : AgentBase
             .Select(n => here[n])
             .ToList();
         return new ChapterSummaryResult(Prompts.Current.ChapterSummaryText(summary, facts), newCharacters, threadChanges, stateChanges, state,
-            advanced, setups, dropped);
+            advanced, setups, dropped, Lines("inner"), Lines("relationships"));
+
+        // Asked for as text with one line per entry; some models send a list.
+        string Lines(string key) =>
+            root.TryGetProperty(key, out var v) && v.ValueKind == JsonValueKind.Array
+                ? string.Join("\n", v.EnumerateArray().Select(e => LenientJson.Text(e).Trim()).Where(l => l.Length > 0)
+                    .Select(l => l.StartsWith('-') ? l : $"- {l}"))
+                : LenientJson.Text(root, key).Trim();
     }
 
     private static IEnumerable<JsonElement> Items(JsonElement root, string key) =>

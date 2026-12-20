@@ -37,6 +37,8 @@ public class BookContentService : AgentBase
     public const string PremiseTarget = "premise";
     public const string BibleTarget = "bible";
     public const string NoteTarget = "note";
+    /// <summary>Details for a brief (add_detail): they add to the plan, so they never replace each other.</summary>
+    public const string DetailTarget = "detail";
     /// <summary>The book's two-step replies setting (<see cref="Book.ChatPartRequestsEnabled"/>), rendered "on" / "off".</summary>
     public const string PartRequestsTarget = "setting:partRequests";
     public static string CharacterTarget(string name) => $"character:{name}";
@@ -296,6 +298,7 @@ public class BookContentService : AgentBase
 
         var fields = BookContentRender.Merge(BookContentRender.Fields(card), changes);
         if (Enum.TryParse<CharacterRole>(fields["role"], true, out var role)) card.Role = role;
+        card.BirthDate = fields["birthDate"].Trim();
         card.PhysicalDescription = fields["physicalDescription"];
         card.Personality = fields["personality"];
         card.Backstory = fields["backstory"];
@@ -454,6 +457,7 @@ public class BookContentService : AgentBase
             Content = chapter.Content, Status = chapter.Status, PovCharacter = chapter.PovCharacter,
             CharactersInvolvedJson = chapter.CharactersInvolvedJson, PlotThreadsJson = chapter.PlotThreadsJson,
             ForeshadowingNotes = chapter.ForeshadowingNotes, PayoffNotes = chapter.PayoffNotes,
+            MustInclude = chapter.MustInclude, InnerLine = chapter.InnerLine, KeepOut = chapter.KeepOut, StoryDate = chapter.StoryDate,
             CreatedBy = createdBy,   // the prose is unchanged: the repository moves its embeddings over
         });
         await Notifier.NotifyChapterUpdatedAsync(bookId, chapterId);
@@ -470,7 +474,105 @@ public class BookContentService : AgentBase
         chapter.PlotThreadsJson = BookContentRender.NameListJson(Get("plotThreads"));
         chapter.ForeshadowingNotes = Get("foreshadowingNotes");
         chapter.PayoffNotes = Get("payoffNotes");
+        chapter.MustInclude = ChapterBrief.Text(ChapterBrief.Items(Get(BookContentRender.MustIncludeField)));
+        chapter.InnerLine = Get("innerLine");
+        chapter.KeepOut = Get("keepOut");
+        chapter.StoryDate = Get("storyDate");
     }
+
+    // ── Continuing a book ───────────────────────────────────────────────────────
+
+    /// <summary>
+    /// Starts a continuation with the people and places of <paramref name="from"/> as they stand at its end: each card and
+    /// location keeps what it was and gets what changed during that book added; plot threads that are still open come along.
+    /// Section numbers belong to the old book and are left empty.
+    /// </summary>
+    public async Task CarryOverAsync(Book from, int toBookId)
+    {
+        var cards = (await Repo.GetCharacterCardsAsync(from.Id)).ToList();
+        var locations = (await Repo.GetLocationsAsync(from.Id)).ToList();
+        var changes = StoryChanges.Lines(await Repo.GetStoryChangesAsync(from.Id), await Repo.GetChaptersAsync(from.Id), cards, locations)
+            .ToLookup(c => (c.IsLocation, c.Subject), c => c.Description.Trim());
+        using var _ = Texts.Use(SupportedLanguages.Find(from.Language));
+        string With(string text, bool isLocation, string name) =>
+            changes[(isLocation, name)].ToList() is not { Count: > 0 } list ? text
+                : (text.Trim() + "\n\n" + Texts.T("content.changedInBook", new { title = from.Title }) + "\n" +
+                   string.Join("\n", list.Select(c => $"- {c}"))).Trim();
+
+        foreach (var c in cards)
+        {
+            var card = await Repo.AddCharacterCardAsync(new CharacterCard
+            {
+                BookId = toBookId, Name = c.Name, Role = c.Role, PhysicalDescription = c.PhysicalDescription, Personality = c.Personality,
+                Backstory = With(c.Backstory, false, c.Name), BirthDate = c.BirthDate, GoalMotivation = c.GoalMotivation, Arc = c.Arc, Notes = c.Notes,
+            });
+            await Repo.AddCharacterVersionAsync(new CharacterCardVersion
+            {
+                CharacterCardId = card.Id, BookId = toBookId, Name = card.Name, Role = card.Role, PhysicalDescription = card.PhysicalDescription,
+                Personality = card.Personality, Backstory = card.Backstory, BirthDate = card.BirthDate, GoalMotivation = card.GoalMotivation,
+                Arc = card.Arc, Notes = card.Notes, CreatedBy = EditSources.User,
+            });
+        }
+        foreach (var l in locations)
+            await Repo.AddLocationAsync(new LocationCard
+                { BookId = toBookId, Name = l.Name, Description = With(l.Description, true, l.Name), Rules = l.Rules, Notes = l.Notes });
+        foreach (var t in (await Repo.GetPlotThreadsAsync(from.Id)).Where(t => t.Status != PlotThreadStatus.Resolved))
+        {
+            var thread = await Repo.AddPlotThreadAsync(new PlotThread
+                { BookId = toBookId, Name = t.Name, Description = t.Description, Type = t.Type, Status = t.Status, Payoff = t.Payoff });
+            await Repo.AddPlotThreadVersionAsync(new PlotThreadVersion
+            {
+                PlotThreadId = thread.Id, BookId = toBookId, Name = thread.Name, Description = thread.Description,
+                Type = thread.Type, Status = thread.Status, CreatedBy = EditSources.User,
+            });
+        }
+    }
+
+    // ── Details of the brief ────────────────────────────────────────────────────
+
+    /// <summary>
+    /// Adds details to the chapter's brief, leaving the rest of its plan as it is. <see cref="ContentChange.After"/> holds
+    /// the ones that were not there yet, for the undo (<see cref="RemoveDetailAsync"/>).
+    /// </summary>
+    public async Task<ContentChange> AddDetailAsync(int bookId, int chapterId, string details)
+    {
+        var chapter = await LoadActiveChapterAsync(bookId, chapterId);
+        var added = NewDetails(chapter.MustInclude, details);
+        if (added.Length > 0)
+            await UpdateChapterOutlineAsync(bookId, chapterId, MustInclude(ChapterBrief.Append(chapter.MustInclude, added)));
+        return new ContentChange(
+            Texts.T(added.Length > 0 ? "content.detailAdded" : "content.detailKnown", new { n = chapter.Number }), "", added, chapterId);
+    }
+
+    public async Task<ContentChange> RemoveDetailAsync(int bookId, int chapterId, string details)
+    {
+        var chapter = await LoadActiveChapterAsync(bookId, chapterId);
+        await UpdateChapterOutlineAsync(bookId, chapterId, MustInclude(ChapterBrief.Without(chapter.MustInclude, details)));
+        return new ContentChange(Texts.T("content.detailRemoved", new { n = chapter.Number }), details, "", chapterId);
+    }
+
+    /// <summary>Adds details to a section's brief (and its only chapter's, when they share one plan).</summary>
+    public async Task<ContentChange> AddSectionDetailAsync(int bookId, int sectionId, string details)
+    {
+        var section = await LoadActiveSectionAsync(bookId, sectionId);
+        var added = NewDetails(section.MustInclude, details);
+        if (added.Length > 0)
+            await UpdateSectionPlanAsync(bookId, sectionId, MustInclude(ChapterBrief.Append(section.MustInclude, added)));
+        return new ContentChange(
+            Texts.T(added.Length > 0 ? "content.sectionDetailAdded" : "content.sectionDetailKnown", new { n = section.Number }), "", added, SectionId: sectionId);
+    }
+
+    public async Task<ContentChange> RemoveSectionDetailAsync(int bookId, int sectionId, string details)
+    {
+        var section = await LoadActiveSectionAsync(bookId, sectionId);
+        await UpdateSectionPlanAsync(bookId, sectionId, MustInclude(ChapterBrief.Without(section.MustInclude, details)));
+        return new ContentChange(Texts.T("content.sectionDetailRemoved", new { n = section.Number }), details, "", SectionId: sectionId);
+    }
+
+    private static Dictionary<string, string> MustInclude(string text) => new() { [BookContentRender.MustIncludeField] = text };
+
+    private static string NewDetails(string current, string details) =>
+        ChapterBrief.Without(ChapterBrief.Text(ChapterBrief.Items(details)), current);
 
     /// <summary>
     /// Archives a chapter (it keeps its place; the chapters after it are renumbered): any chapter not written yet, and
@@ -598,6 +700,9 @@ public class BookContentService : AgentBase
             BookId = bookId, SectionId = chapter.SectionId, Title = secondTitle.Trim(), Outline = secondOutline.Trim(),
             PovCharacter = chapter.PovCharacter, CharactersInvolvedJson = chapter.CharactersInvolvedJson,
             PlotThreadsJson = chapter.PlotThreadsJson,
+            // What happens inside the character and what stays out hold for both halves. The agreed details stay with the
+            // first half: the author moves the ones that belong in the second.
+            InnerLine = chapter.InnerLine, KeepOut = chapter.KeepOut, StoryDate = chapter.StoryDate,
         }, chapterId, sameSection: true);
         if (second.Title.Length == 0)
         {
@@ -611,6 +716,7 @@ public class BookContentService : AgentBase
             Content = string.Empty, Status = ChapterStatus.Outlined, PovCharacter = chapter.PovCharacter,
             CharactersInvolvedJson = chapter.CharactersInvolvedJson, PlotThreadsJson = chapter.PlotThreadsJson,
             ForeshadowingNotes = chapter.ForeshadowingNotes, PayoffNotes = chapter.PayoffNotes,
+            MustInclude = chapter.MustInclude, InnerLine = chapter.InnerLine, KeepOut = chapter.KeepOut, StoryDate = chapter.StoryDate,
             CreatedBy = AgentCreatedBy.Split,   // never amends a manual version: the old prose must stay in the history
         });
         if (!string.IsNullOrEmpty(chapter.Content))
@@ -622,6 +728,8 @@ public class BookContentService : AgentBase
         first.Summary = string.Empty;
         first.SummaryVersionId = null;
         first.StateAfter = string.Empty;
+        first.InnerAfter = string.Empty;
+        first.RelationshipsAfter = string.Empty;
         await Repo.UpdateChapterAsync(first);
 
         await Notifier.NotifyChapterUpdatedAsync(bookId, first.Id, ct);
@@ -792,6 +900,8 @@ public class BookContentService : AgentBase
         chapter.Summary = string.Empty;
         chapter.SummaryVersionId = null;
         chapter.StateAfter = string.Empty;
+        chapter.InnerAfter = string.Empty;
+        chapter.RelationshipsAfter = string.Empty;
         chapter.Status = ChapterStatus.Outlined;
         await Repo.UpdateChapterAsync(chapter);
         await Notifier.NotifyChapterUpdatedAsync(bookId, chapterId, ct);
@@ -829,6 +939,8 @@ public class BookContentService : AgentBase
             chapter.Summary = string.Empty;
             chapter.SummaryVersionId = null;
             chapter.StateAfter = string.Empty;
+            chapter.InnerAfter = string.Empty;
+            chapter.RelationshipsAfter = string.Empty;
             chapter.Status = ChapterStatus.Outlined;
             await Repo.UpdateChapterAsync(chapter);
         }

@@ -211,7 +211,8 @@ public class EditorAgent : AgentBase
             !string.IsNullOrWhiteSpace(book.EditorSystemPrompt) ? book.EditorSystemPrompt : DefaultPrompts.Editor,
             book, bible, notes: notes);
         var locations = await ChapterLocationsAsync(book.Id, chapter);
-        return (system + "\n" + Prompts.Current.EditorChapterContext(book, chapter, notes, section, bible, cards, threads, locations) +
+        return (system + "\n" + Prompts.Current.EditorChapterContext(book, chapter, notes, section, bible, cards, threads, locations,
+                    await StoryTimeBlockAsync(book.Id, chapter, cards) + await StoryStateBlockAsync(book.Id, chapter)) +
                 await ChangesAtAsync(book.Id, chapter, cards.Select(c => c.Name).Concat(locations.Select(l => l.Name))),
             notes.Rules.Count > 0);
     }

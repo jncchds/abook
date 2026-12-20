@@ -4,15 +4,19 @@ import ReactMarkdown from 'react-markdown'
 import axios from 'axios'
 import { useBookContext } from '../../contexts/BookContext'
 import { updateChapter, getChapterVersions, getChapterVersion, activateChapterVersion, getChapters, splitChapter, inBookOrder } from '../../api'
-import type { ChapterVersionMeta, ChapterVersionFull } from '../../api'
+import type { ChapterVersionMeta, ChapterVersionFull, PlanBrief } from '../../api'
 import { chapterStatusColor } from '../../utils/chapterStatus'
 import ChapterContent from '../../components/ChapterContent'
 import IllustrationFigure from '../../components/IllustrationFigure'
 import ChapterActions from '../../components/ChapterActions'
+import { BriefFields, BriefView, StoryPoint, StoryTime } from '../../components/ChapterBrief'
 import PlannedChaptersField from '../../components/PlannedChaptersField'
 import { useChapterStructure } from '../../hooks/useChapterStructure'
 import { splitParagraphs } from '../../utils/paragraphs'
 import { Rich, enumLabel, formatDateTime, formatNumber, useT } from '../../i18n'
+
+const EMPTY_BRIEF: PlanBrief = { mustInclude: '', innerLine: '', keepOut: '', storyDate: '' }
+const briefOf = (c: PlanBrief): PlanBrief => ({ mustInclude: c.mustInclude, innerLine: c.innerLine, keepOut: c.keepOut, storyDate: c.storyDate })
 
 export default function ChapterView() {
   const { chapterId } = useParams<{ chapterId: string }>()
@@ -27,6 +31,7 @@ export default function ChapterView() {
   const [editingChapter, setEditingChapter] = useState(false)
   const [chapterEditTitle, setChapterEditTitle] = useState('')
   const [chapterEditOutline, setChapterEditOutline] = useState('')
+  const [chapterEditBrief, setChapterEditBrief] = useState(EMPTY_BRIEF)
   const [chapterEditContent, setChapterEditContent] = useState('')
   const [savingChapter, setSavingChapter] = useState(false)
   const [showHistory, setShowHistory] = useState(false)
@@ -65,6 +70,7 @@ export default function ChapterView() {
     else if (canEdit && !chapter.isArchived) {
       setChapterEditTitle(chapter.title)
       setChapterEditOutline(chapter.outline ?? '')
+      setChapterEditBrief(briefOf(chapter))
       setChapterEditContent(chapter.content ?? '')
       setEditingChapter(true)
     }
@@ -116,6 +122,7 @@ export default function ChapterView() {
   const startEditingChapter = () => {
     setChapterEditTitle(chapter.title)
     setChapterEditOutline(chapter.outline ?? '')
+    setChapterEditBrief(briefOf(chapter))
     setChapterEditContent(chapter.content ?? '')
     setEditingChapter(true)
   }
@@ -126,6 +133,7 @@ export default function ChapterView() {
       const r = await updateChapter(bookId, chapter.id, {
         title: chapterEditTitle,
         outline: chapterEditOutline,
+        ...chapterEditBrief,
         content: chapterEditContent,
         status: chapter.status as never,
       })
@@ -254,7 +262,8 @@ export default function ChapterView() {
             </p>
           )}
           <label>{t('book.title')}<input value={chapterEditTitle} onChange={e => setChapterEditTitle(e.target.value)} /></label>
-          <label>{t('chapters.outline')}<textarea rows={4} value={chapterEditOutline} onChange={e => setChapterEditOutline(e.target.value)} /></label>
+          <label>{t('chapters.outline')}<textarea rows={10} value={chapterEditOutline} onChange={e => setChapterEditOutline(e.target.value)} /></label>
+          <BriefFields value={chapterEditBrief} onChange={patch => setChapterEditBrief(b => ({ ...b, ...patch }))} />
           <label>{t('chapterView.content')}<textarea className="chapter-content-editor" rows={20} value={chapterEditContent} onChange={e => setChapterEditContent(e.target.value)} /></label>
           <div className="chapter-edit-actions">
             <button disabled={savingChapter} onClick={handleSaveChapterEdit}>{savingChapter ? t('common.saving') : t('common.save')}</button>
@@ -279,13 +288,16 @@ export default function ChapterView() {
           {chapter.outline && (
             <div className="outline"><strong>{t('chapters.outline')}:</strong> {chapter.outline}</div>
           )}
-          {(chapter.povCharacter || chapter.foreshadowingNotes || chapter.payoffNotes) && (
+          <BriefView plan={chapter} />
+          {(chapter.storyDate || chapter.povCharacter || chapter.foreshadowingNotes || chapter.payoffNotes) && (
             <div className="chapter-meta-fields">
+              <StoryTime chapter={chapter} characters={characters} />
               {chapter.povCharacter && <span className="ch-meta-item"><strong>{t('chapters.pov')}:</strong> {chapter.povCharacter}</span>}
               {chapter.foreshadowingNotes && <span className="ch-meta-item"><strong>{t('chapters.foreshadowing')}:</strong> {chapter.foreshadowingNotes}</span>}
               {chapter.payoffNotes && <span className="ch-meta-item"><strong>{t('chapters.payoff')}:</strong> {chapter.payoffNotes}</span>}
             </div>
           )}
+          <StoryPoint chapter={chapter} />
           <div className="chapter-content">
             {streamBuffer && streamingChapterId === chapter.id ? (
               <ReactMarkdown>{streamBuffer}</ReactMarkdown>

@@ -94,7 +94,7 @@ public class PgvectorVectorStoreService : IVectorStoreService
         //   - legacy (unversioned) chunks: where the chapter is not archived
         var rows = await context.Database.SqlQueryRaw<ChunkRow>(
             """
-            SELECT ce."ChapterId",
+            SELECT ce."ChapterId", ce."BookId",
                    -- the chapter's number now (chapters move; the copy stored with the chunk is only a fallback)
                    COALESCE((SELECT ch."Number" FROM "Chapters" ch WHERE ch."Id" = ce."ChapterId"), ce."ChapterNumber") AS "ChapterNumber",
                    ce."ChunkIndex", ce."Text",
@@ -124,7 +124,7 @@ public class PgvectorVectorStoreService : IVectorStoreService
             queryVector, effectiveBookIds, topK, queryVector, bookId, beforeSortOrder ?? int.MaxValue)
             .ToListAsync(ct);
 
-        return rows.Select(r => new ChunkResult(r.ChapterId, r.ChapterNumber, r.ChunkIndex, r.Text, r.Score));
+        return rows.Select(r => new ChunkResult(r.ChapterId, r.ChapterNumber, r.ChunkIndex, r.Text, r.Score, r.BookId));
     }
 
     public async Task<int> CountChunksAsync(int bookId, CancellationToken ct = default)
@@ -162,6 +162,7 @@ public class PgvectorVectorStoreService : IVectorStoreService
     private sealed class ChunkRow
     {
         public int ChapterId { get; set; }
+        public int BookId { get; set; }
         public int ChapterNumber { get; set; }
         public int ChunkIndex { get; set; }
         public string Text { get; set; } = string.Empty;

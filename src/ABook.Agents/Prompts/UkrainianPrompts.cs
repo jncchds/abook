@@ -8,7 +8,7 @@ namespace ABook.Agents;
 /// Ukrainian prompt set. JSON keys, enum values, action types and the parsed reply markers ("None",
 /// "No issues found", "## Editorial Notes") stay English; image prompts are still asked for in English.
 /// </summary>
-public class UkrainianPrompts : PromptTemplates
+public partial class UkrainianPrompts : PromptTemplates
 {
     public override string Code => "uk";
 
@@ -62,13 +62,14 @@ public class UkrainianPrompts : PromptTemplates
         """;
 
     public override string CharactersSystem =>
-        """
+        $"""
         Ти — експерт із розробки персонажів. Твоє завдання — створити профілі головних
         і важливих другорядних персонажів книги.
         Поверни JSON-масив, кожен елемент якого має рівно такі поля:
           "name" (string), "role" ("Protagonist"|"Antagonist"|"Supporting"|"Minor"),
           "physicalDescription" (string), "personality" (string), "backstory" (string),
           "goalMotivation" (string), "arc" (string - як персонаж змінюється протягом історії),
+          {BirthDateField},
           "firstAppearanceChapterNumber" (int або null - номер частини книги, за порядком,
             де персонаж з'являється вперше), "notes" (string).
         Включи всіх персонажів, потрібних, щоб розповісти історію. Будь ґрунтовним.
@@ -94,18 +95,19 @@ public class UkrainianPrompts : PromptTemplates
         """;
 
     public override string ChapterOutlinesSystem =>
-        """
+        $"""
         Ти — планувальник художнього тексту. Твоє завдання — детально розписати план книги частина за частиною.
         Частина — це одна частина історії, за порядком. Більшість частин розповідається в одному розділі; частину,
         у якій більше подій, ніж уміщає один розділ, розповідають у кількох розділах.
         Поверни JSON-масив, кожен елемент якого (одна частина) має рівно такі поля:
           "number" (int - номер частини, 1, 2, 3, …), "title" (string),
-          "outline" (string - синопсис на 3-6 речень із ключовими подіями та рішеннями),
+          "outline" (string - {OutlineSpec}),
           "povCharacter" (string - з чиєї точки зору написано цю частину),
           "charactersInvolved" (масив рядків - імена всіх персонажів, що з'являються),
           "plotThreads" (масив рядків - назви сюжетних ліній, активних у цій частині),
           "foreshadowingNotes" (string - натяки, які треба закласти і які окупляться пізніше; порожній рядок, якщо немає),
           "payoffNotes" (string - раніші натяки, що тут розв'язуються; порожній рядок, якщо немає),
+        {PlanBriefFields},
           "chapters" (int - скільки розділів потрібно цій частині: 1 для більшості, 2 або 3 лише для частини,
             подіям якої явно потрібно більше місця).
         Усі рядкові значення в JSON мають бути написані українською мовою.
@@ -149,6 +151,8 @@ public class UkrainianPrompts : PromptTemplates
         - Ніколи не переказуй зміну персонажа підсумком («Я більше не був…», «Я став…», «щось у ній змінилося»).
           Зміна видна в тому, що персонаж робить, обирає і каже. Арка персонажа — напрям його шляху крізь усю книгу,
           а не те, що треба розв'язати чи оголосити в цьому розділі.
+
+        {WriterInnerLife}
         """;
 
     public override string IllustratorSystem =>
@@ -373,6 +377,7 @@ public class UkrainianPrompts : PromptTemplates
         ClarificationKind.Rule => "правило",
         ClarificationKind.State => "стан",
         ClarificationKind.Style => "стиль",
+        ClarificationKind.Voice => "зразок голосу",
         _ => "нотатка",
     };
     public override (string Only, string Between, string From, string UpTo) RangeWords =>
@@ -475,15 +480,17 @@ public class UkrainianPrompts : PromptTemplates
     // ══ Section breakdown ══════════════════════════════════════════════════════
 
     public override string SectionBreakdownSystem =>
-        """
+        $"""
         Ти — планувальник художнього тексту. Частині книги (одній частині її історії) потрібно більше місця, ніж один
         розділ: поділи її на послідовні розділи, які разом розповідають рівно події цієї частини, за порядком,
         кожен із чіткою метою та природним завершенням. Не додавай подій, яких не передбачає план частини,
         і не бери подій із частин до чи після неї.
         Поверни JSON-масив, по одному елементу на розділ за порядком, кожен рівно з такими полями:
-          "title" (string), "outline" (string - синопсис подій і рішень цього розділу на 3-6 речень),
+          "title" (string), "outline" (string - {OutlineSpec}),
           "povCharacter" (string), "charactersInvolved" (масив рядків), "plotThreads" (масив рядків),
-          "foreshadowingNotes" (string; порожній рядок, якщо немає), "payoffNotes" (string; порожній рядок, якщо немає).
+          "foreshadowingNotes" (string; порожній рядок, якщо немає), "payoffNotes" (string; порожній рядок, якщо немає),
+        {PlanBriefFields}.
+        {BreakdownShareRule}
         Усі рядкові значення пиши українською мовою.
         ВАЖЛИВО: виведи ЛИШЕ сирий JSON-масив. Не додавай жодного тексту, пояснень чи markdown поза ним.
         """;
@@ -493,7 +500,7 @@ public class UkrainianPrompts : PromptTemplates
         Section section, int? chapterCount, string ancestorReference)
     {
         var plan = string.Join("\n", sections.Select(s =>
-            (s.Id == section.Id ? "→ " : "  ") + $"Частина {s.Number}: {s.Title} — {OneLine(s.Outline)}"));
+            (s.Id == section.Id ? "→ " : "  ") + $"Частина {s.Number}: {s.Title} — {Clip(OneLine(s.Outline), 600)}"));
         return $"""
             Назва книги: {book.Title}
             Жанр: {book.Genre}
@@ -511,6 +518,7 @@ public class UkrainianPrompts : PromptTemplates
             {(section.PovCharacter.Length > 0 ? $"Точка зору: {section.PovCharacter}" : "")}
             {(section.ForeshadowingNotes.Length > 0 ? $"Натяки, які треба закласти: {section.ForeshadowingNotes}" : "")}
             {(section.PayoffNotes.Length > 0 ? $"Розв'язки, що мають настати: {section.PayoffNotes}" : "")}
+            {SectionBrief(section)}
             Задіяні персонажі: {string.Join(", ", ParseNames(section.CharactersInvolvedJson))}
             Сюжетні лінії: {string.Join(", ", ParseNames(section.PlotThreadsJson))}
 
@@ -722,6 +730,7 @@ public class UkrainianPrompts : PromptTemplates
               їх перед очима: ніколи не дякуй авторові за них і не називай їх тим, що автор надіслав, поділився, вставив чи
               дав тобі («фрагменти, які ви надіслали», «уривки, якими ви поділилися», «з того, що ви надали»). Говори про саму
               книгу — «у розділі 3 Мара…», «Біблія історії каже…».
+            {{BookChatBriefRules}}
             {{stage}}
 
             Приклад відповіді:
@@ -760,8 +769,8 @@ public class UkrainianPrompts : PromptTemplates
                                      "правдиве про нього починаючи з цього розділу (одне-два речення). Для тривалого розвитку — поранення, нової " +
                                      "вірності, зруйнованої будівлі — замість переписування картки, яка описує початковий стан.",
         BookChatActions.ArchiveChange => "\"name\" = зміна (\"T2\") — видаляє зміну, що вже не чинна (зберігається в архіві).",
-        BookChatActions.AddChapter => "\"changes\" серед title, outline (3-6 речень: ключові події та рішення), povCharacter, " +
-                                      "charactersInvolved і plotThreads (імена через кому), foreshadowingNotes, payoffNotes. " +
+        BookChatActions.AddChapter => "\"changes\" серед title, outline (" + OutlineSpec + "), povCharacter, " +
+                                      "charactersInvolved і plotThreads (імена через кому), foreshadowingNotes, payoffNotes, " + BookChatBriefFields + " " +
                                       "Додається після останнього розділу, в окрему частину; з \"section\" = N додається в кінець " +
                                       "частини N; з \"chapter\" = N натомість вставляється після розділу N (0 = на початок).",
         BookChatActions.AddSection => "\"changes\" з тими самими полями, що й add_chapter (план частини), плюс chapters (скільки розділів " +
@@ -777,6 +786,7 @@ public class UkrainianPrompts : PromptTemplates
                                         "ніж вона має, спершу треба поділити.",
         BookChatActions.BreakDownSection => "\"section\" (у ній нічого не написано); необов'язкові \"changes\" = [{\"field\":\"chapters\",\"value\":\"N\"}]. " +
                                             "Планувальник ділить частину на розділи; розділи повертаються як нові пропозиції.",
+        BookChatActions.AddDetail => BookChatAddDetailHelp,
         BookChatActions.UpdateChapterOutline => "\"chapter\"; \"changes\" з тими самими полями, що й add_chapter.",
         BookChatActions.ArchiveChapter => "\"chapter\" — видаляє ще не написаний розділ або останній написаний.",
         BookChatActions.MoveChapter => "\"chapter\" (ще не написаний); \"changes\" = [{\"field\":\"after\",\"value\":\"N\"}] — переміщує його після розділу N (0 = на початок).",
@@ -784,9 +794,9 @@ public class UkrainianPrompts : PromptTemplates
         BookChatActions.ReviseChapter => "\"chapter\"; \"instructions\" = що змінити в написаній прозі.",
         BookChatActions.PatchChapter => "\"chapter\"; \"originalText\" = текст, точно скопійований із розділу (ціле речення чи більше); " +
                                         "\"replacementText\" = чим його замінити. Для дрібних точних виправлень.",
-        BookChatActions.AddNote => "\"text\" = рішення, яке треба запам'ятати, — лише коли жодна наявна нотатка (N1, N2 …) не охоплює ту саму тему." + " " + BookChatNoteScopeHelp,
+        BookChatActions.AddNote => "\"text\" = рішення, яке треба запам'ятати, — лише коли жодна наявна нотатка (N1, N2 …) не охоплює ту саму тему." + " " + BookChatNoteScopeHelp + " " + BookChatVoiceKindHelp,
         BookChatActions.UpdateNote => "\"name\" = нотатка (\"N2\"); \"text\" = її повний новий текст, що замінює старий. " +
-                                      "Для рішення, яке змінює, розширює чи суперечить наявній нотатці." + " " + BookChatNoteScopeHelp,
+                                      "Для рішення, яке змінює, розширює чи суперечить наявній нотатці." + " " + BookChatNoteScopeHelp + " " + BookChatVoiceKindHelp,
         BookChatActions.ArchiveNote => "\"name\" = нотатка (\"N2\") — видаляє рішення, яке вже не чинне (зберігається в архіві).",
         BookChatActions.SetPartRequests => "\"text\" = \"on\" або \"off\". Вмикає чи вимикає двокрокові відповіді для цієї книги: коли ввімкнено, " +
                                            "ти можеш спершу попросити повний текст розділів, повні плани розділів, картки персонажів " +
@@ -859,7 +869,7 @@ public class UkrainianPrompts : PromptTemplates
             return planned.Length > 0
                 ? $"Частина {s.Number} (1 розділ{planned} — її план — це план розділу):"
                 : $"Частина {s.Number}:";
-        return $"Частина {s.Number}: {s.Title} (розділів: {chapterCount}{planned})" + (brief ? ":" : $" — план: {OneLine(s.Outline)}");
+        return $"Частина {s.Number}: {s.Title} (розділів: {chapterCount}{planned})" + (brief ? ":" : $" — план: {Clip(OneLine(s.Outline), BookChatDigestShortOutline)}");
     }
 
     public override string ProposedLabel => "Запропоновано";
@@ -982,10 +992,11 @@ public class UkrainianPrompts : PromptTemplates
     public override string BookChatPartCut => "\n… [обрізано тут: решта не вмістилася]";
 
     public override string BookChatMemorySystem =>
-        """
+        $"""
         Ти ведеш пам'ять розмови між автором і його співавтором про книгу, яку вони пишуть.
         Перепиши пам'ять так, щоб вона охоплювала й нові повідомлення: рішення та вподобання автора, відкриті питання,
-        і що пропонували та що відхилили. Щонайбільше 200 слів, мовою, якою пише автор. Виводь лише пам'ять.
+        і що пропонували та що відхилили. Щонайбільше 600 слів, мовою, якою пише автор. Виводь лише пам'ять.
+        {BookChatMemoryDetails}
         """;
 
     public override string BookChatMemoryUser(string memory, IEnumerable<string> transcript) =>
@@ -1026,6 +1037,7 @@ public class UkrainianPrompts : PromptTemplates
              і нічого, що вже кажуть записані зміни (навіть іншими словами).
           "dropChanges": номери ("T3") записаних змін із цього розділу, яких розділ у нинішньому вигляді більше не показує
              або яким суперечить, — вони лишилися від його попередньої версії. Зазвичай порожній масив.
+        {SummaryInnerFields}
           "state": як стоять справи в кінці розділу — не більше 12 коротких рядків, кожен починається з "- ": де кожен
              головний персонаж і з ким, поранення й стани, важливі речі, хто знає яку таємницю, як стоять ключові
              стосунки, відкриті загрози й терміни. Почни зі стану до розділу (дано), збережи те, що ще правдиве, онови те,
@@ -1070,12 +1082,13 @@ public class UkrainianPrompts : PromptTemplates
         """;
 
     public override string PreWriteFixSystem(Book book) =>
-        """
+        $"""
         Ти — редактор історій. Твоє завдання — переписати план розділу так, щоб усунути
         всі перелічені суперечності зі встановленими фактами, зберігши
         оповідну мету розділу та його ключові події.
         Виводь ЛИШЕ виправлений текст плану — без заголовків, без пояснень.
         Пиши українською мовою.
+        {PreWriteKeepDetails}
         """;
 
     public override string PreWriteFixUser(string establishedFacts, Chapter chapter, string contradictions) =>

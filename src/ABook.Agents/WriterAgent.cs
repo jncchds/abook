@@ -41,9 +41,12 @@ public class WriterAgent : AgentBase
         var basePrompt = !string.IsNullOrWhiteSpace(book.WriterSystemPrompt)
             ? InterpolateSystemPrompt(book.WriterSystemPrompt, book, bible, notes: notes)
             : InterpolateSystemPrompt(DefaultPrompts.Writer, book, bible, notes: notes);
-        // Where the story stands as this chapter begins (rolled forward by the summarizer), then the author's state notes.
+        // Where the story stands as this chapter begins (rolled forward by the summarizer), then the author's state notes,
+        // the story's time with the characters' ages and, last before the plan, the brief agreed for the chapter.
+        var (cast, _) = await ChapterCastAsync(bookId, chapter);
         var user = Prompts.Current.WriterUser(chapter, synopsesBlock, authorInstructions,
-            sectionContext + await StoryStateBlockAsync(bookId, chapter) + Prompts.Current.StateBlock(notes));
+            sectionContext + await StoryStateBlockAsync(bookId, chapter) + Prompts.Current.StateBlock(notes) +
+            await StoryTimeBlockAsync(bookId, chapter, cast) + Prompts.Current.BriefBlock(chapter));
         // What earlier chapters already said this way: each chapter is written in a prompt of its own.
         var (phrases, edges) = await RepetitionAsync(bookId, chapter, includeChapter: false);
         user = user.TrimEnd() + "\n" + Prompts.Current.RepetitionBlock(phrases, edges);
@@ -51,7 +54,8 @@ public class WriterAgent : AgentBase
         var messages = new List<LlmMessage>
         {
             LlmMessage.System(Prompts.Current.WriterSystem(basePrompt, book, chapter,
-                contextBlock + Prompts.Current.StyleBlock(notes) + Prompts.Current.RulesBlock(notes), prevEnding)),
+                contextBlock + await SeriesBlockAsync(bookId, ct) + Prompts.Current.StyleBlock(notes) + Prompts.Current.VoiceBlock(notes) +
+                Prompts.Current.RulesBlock(notes), prevEnding)),
             LlmMessage.User(user),
         };
 

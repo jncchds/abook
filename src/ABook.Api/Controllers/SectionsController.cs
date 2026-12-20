@@ -39,6 +39,10 @@ public class SectionsController(IBookRepository repo, BookContentService content
         Set("plotThreads", req.PlotThreads);
         Set("foreshadowingNotes", req.ForeshadowingNotes);
         Set("payoffNotes", req.PayoffNotes);
+        Set(BookContentRender.MustIncludeField, req.MustInclude);
+        Set("innerLine", req.InnerLine);
+        Set("keepOut", req.KeepOut);
+        Set("storyDate", req.StoryDate);
         Set(BookContentRender.PlannedChaptersField, req.PlannedChapters?.ToString());
         return Run(bookId, sectionId, busyCheck: false, () => content.UpdateSectionPlanAsync(bookId, sectionId, changes, EditSources.User));
     }
@@ -79,11 +83,13 @@ public class SectionsController(IBookRepository repo, BookContentService content
 
 /// <param name="CharactersInvolved">Comma-separated names.</param>
 /// <param name="PlotThreads">Comma-separated plot thread names.</param>
+/// <param name="MustInclude">The agreed details, one per line (<see cref="ChapterBrief"/>).</param>
 /// <param name="PlannedChapters">
 /// How many chapters the section is planned for: 1 up (more than <see cref="Section.RecommendedMaxChapters"/> is allowed,
 /// only not recommended). Null keeps it.
 /// </param>
 public record UpdateSectionRequest(string? Title = null, string? Outline = null, string? PovCharacter = null,
     string? CharactersInvolved = null, string? PlotThreads = null, string? ForeshadowingNotes = null,
-    string? PayoffNotes = null, int? PlannedChapters = null);
+    string? PayoffNotes = null, int? PlannedChapters = null, string? MustInclude = null, string? InnerLine = null,
+    string? KeepOut = null, string? StoryDate = null);
 public record MoveSectionRequest(int? AfterSectionId, bool AtStart = false);

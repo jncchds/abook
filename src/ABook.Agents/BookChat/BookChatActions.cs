@@ -111,6 +111,8 @@ public static partial class BookChatActions
     public const string ArchiveChange = "archive_change";
     public const string AddChapter = "add_chapter";
     public const string UpdateChapterOutline = "update_chapter_outline";
+    /// <summary>Adds agreed details to a chapter's (or section's) brief, leaving the rest of the plan as it is.</summary>
+    public const string AddDetail = "add_detail";
     public const string ArchiveChapter = "archive_chapter";
     public const string MoveChapter = "move_chapter";
     public const string WriteChapter = "write_chapter";
@@ -136,7 +138,7 @@ public static partial class BookChatActions
     public static readonly string[] All =
     [
         UpdatePremise, UpdateStoryBible, UpsertCharacter, ArchiveCharacter, UpsertPlotThread, ArchivePlotThread, UpsertLocation, ArchiveLocation,
-        AddChange, ArchiveChange, AddSection, UpdateSectionPlan, MoveSection, ArchiveSection, AddChapter, UpdateChapterOutline, ArchiveChapter,
+        AddChange, ArchiveChange, AddSection, UpdateSectionPlan, MoveSection, ArchiveSection, AddChapter, AddDetail, UpdateChapterOutline, ArchiveChapter,
         MoveChapter, WriteChapter, WriteSection, ReviseChapter, PatchChapter, AddNote, UpdateNote, ArchiveNote,
         SetPartRequests, CheckOutline, CheckChapter, SummarizeChapter, BreakDownSection,
     ];
@@ -166,7 +168,7 @@ public static partial class BookChatActions
     public const int RecommendedSectionChapters = Section.RecommendedMaxChapters;
 
     /// <summary>The most actions one reply may propose; the rest are dropped.</summary>
-    public const int MaxActions = 6;
+    public const int MaxActions = 8;
 
     public static IReadOnlyList<string> Available(bool bibleLocked) =>
         bibleLocked ? All.Except(FoundationOnly).ToList() : All;
@@ -703,6 +705,29 @@ public static partial class BookChatActions
                             actions.Add(Make(SectionPayload(changes), BreakDownLabel(number, changes), null));
                             return null;
                     }
+                }
+
+                // Agreed details for a brief: they are added to it, so several replies can each add their own.
+                case AddDetail:
+                {
+                    var details = ChapterBrief.Text(ChapterBrief.Items(a.Text ?? a.Instructions));
+                    if (details.Length == 0) return Texts.T("actions.noDetailText");
+                    if (a.Chapter is int number)
+                    {
+                        var label = Texts.T("actions.addDetail", new { n = number });
+                        if (chapters.FirstOrDefault(c => c.Number == number) is { } chapter)
+                            actions.Add(Make(Payload(a.Type, chapter.Id, number, text: details), label, BookContentService.DetailTarget));
+                        else if (added.TryGetValue(number, out var addIndex))
+                            actions.Add(Make(Payload(a.Type, number: number, text: details), label, BookContentService.DetailTarget, addIndex));
+                        else return Texts.T("actions.noChapter", new { n = number });
+                        return null;
+                    }
+                    if (a.Section is not int sectionNumber) return Texts.T("actions.noChapterNumber");
+                    if (sections.FirstOrDefault(s => s.Number == sectionNumber) is not { } section)
+                        return Texts.T("actions.noSection", new { n = sectionNumber });
+                    actions.Add(Make(Payload(a.Type, text: details) with { SectionId = section.Id, SectionNumber = sectionNumber },
+                        Texts.T("actions.addSectionDetail", new { n = sectionNumber }), BookContentService.DetailTarget));
+                    return null;
                 }
 
                 case UpdateChapterOutline or ArchiveChapter or MoveChapter or WriteChapter or ReviseChapter or PatchChapter

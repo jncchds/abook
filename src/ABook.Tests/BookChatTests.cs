@@ -217,12 +217,53 @@ public class BookChatTests
         Assert.Equal(LlmRole.Assistant, role);
         Assert.Equal("Added her.\n[Proposed: Add Mara (applied)]", content);
 
-        var longAuthor = BookChatAgent.Turn(new BookChatMessage { Role = BookChatRole.Author, Content = new string('a', 5000) });
-        Assert.True(longAuthor.Content.Length <= PromptTemplates.BookChatHistoryMessageChars + 2);
+        var longAuthor = BookChatAgent.Turn(new BookChatMessage { Role = BookChatRole.Author, Content = new string('a', 50_000) });
+        Assert.Equal(PromptTemplates.BookChatHistoryAuthorChars + 2, longAuthor.Content.Length);
+        // What the author writes is the source of the details: a long message is resent whole.
+        Assert.Equal(5000, BookChatAgent.Turn(new BookChatMessage { Role = BookChatRole.Author, Content = new string('a', 5000) }).Content.Length);
 
         var messages = BookChatAgent.BuildMessages("sys", [(LlmRole.Assistant, "orphan"), (LlmRole.User, "hi")], "now");
         Assert.Equal([LlmRole.System, LlmRole.User], messages.Select(m => m.Role));
         Assert.Equal("hi\n\nnow", messages[1].Text);
+    }
+
+    [Fact]
+    public void History_AlsoResendsWhatTheMemoryDoesNotCoverYet()
+    {
+        var before = Enumerable.Range(1, 20).Select(n => new BookChatMessage { Id = n }).ToList();
+        var last = PromptTemplates.BookChatHistoryMessages;
+        Assert.Equal(Enumerable.Range(11, 10), BookChatAgent.ToResend(before, memoryThrough: 10).Select(m => m.Id));
+        Assert.Equal(Enumerable.Range(21 - last, last), BookChatAgent.ToResend(before, memoryThrough: 20).Select(m => m.Id));
+    }
+
+    [Fact]
+    public void Normalize_AddDetail_NeedsTextAndAPlace_AndDependsOnAChapterAddedInTheSameReply()
+    {
+        var (actions, dropped) = BookChatActions.Normalize(
+            [
+                A(BookChatActions.AddChapter, changes: [("title", "Ash")]),
+                A(BookChatActions.AddDetail, chapter: 2, text: "1. The dog barks\n2. She lies"),
+                A(BookChatActions.AddDetail, chapter: 1, text: " "),
+                A(BookChatActions.AddDetail, chapter: 9, text: "x"),
+            ], State(false, new BookChatChapter(10, 1, "One", "")));
+        Assert.Equal(2, dropped.Count);
+        Assert.Equal(("- The dog barks\n- She lies", 0), (actions[1].Payload.Text, actions[1].DependsOnIndex));
+    }
+
+    [Fact]
+    public void Digest_ShowsTheWholePlanOfUnwrittenChapters_AndWhereTheStoryStands()
+    {
+        var outline = string.Join(' ', Enumerable.Repeat("scene", 400)) + " END";
+        List<Chapter> chapters =
+        [
+            new() { Number = 1, SortOrder = 1, Title = "A", Content = "x", Summary = "s", InnerAfter = "- Mara: afraid of being left" },
+            new() { Number = 2, SortOrder = 2, Title = "B", Outline = outline, MustInclude = "- He laughs first", InnerLine = "wants to be seen" },
+        ];
+        var digest = Prompts.Current.BookChatDigest(new Book { Title = "B", Premise = "P" }, false, null, [], [], chapters, []);
+        Assert.Contains("END", digest);
+        Assert.Contains("He laughs first", digest);
+        Assert.Contains("wants to be seen", digest);
+        Assert.Contains("afraid of being left", digest);
     }
 
     [Fact]

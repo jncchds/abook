@@ -19,6 +19,7 @@ public class CharacterCardVersion
     public string PhysicalDescription { get; set; } = string.Empty;
     public string Personality { get; set; } = string.Empty;
     public string Backstory { get; set; } = string.Empty;
+    public string BirthDate { get; set; } = string.Empty;
     public string GoalMotivation { get; set; } = string.Empty;
     public string Arc { get; set; } = string.Empty;
     public int? FirstAppearanceChapterNumber { get; set; }

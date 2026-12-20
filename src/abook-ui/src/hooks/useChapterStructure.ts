@@ -47,6 +47,7 @@ export function useChapterStructure(showArchived = false) {
     return s.title !== c.title || s.outline !== c.outline || s.povCharacter !== c.povCharacter
       || s.charactersInvolvedJson !== c.charactersInvolvedJson || s.plotThreadsJson !== c.plotThreadsJson
       || s.foreshadowingNotes !== c.foreshadowingNotes || s.payoffNotes !== c.payoffNotes
+      || s.mustInclude !== c.mustInclude || s.innerLine !== c.innerLine || s.keepOut !== c.keepOut || s.storyDate !== c.storyDate
   }
   /** Whether a section is shown as a box around its chapters (several chapters, or a plan of its own). */
   const isBoxed = (s: Section | null) => chapterCount(s) > 1 || hasOwnPlan(s)

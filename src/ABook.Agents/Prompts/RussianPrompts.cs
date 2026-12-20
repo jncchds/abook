@@ -8,7 +8,7 @@ namespace ABook.Agents;
 /// Russian prompt set. JSON keys, enum values, action types and the parsed reply markers ("None",
 /// "No issues found", "## Editorial Notes") stay English; image prompts are still asked for in English.
 /// </summary>
-public class RussianPrompts : PromptTemplates
+public partial class RussianPrompts : PromptTemplates
 {
     public override string Code => "ru";
 
@@ -62,13 +62,14 @@ public class RussianPrompts : PromptTemplates
         """;
 
     public override string CharactersSystem =>
-        """
+        $"""
         Ты — эксперт по разработке персонажей. Твоя задача — создать профили главных
         и значимых второстепенных персонажей книги.
         Верни JSON-массив, каждый элемент которого имеет ровно такие поля:
           "name" (string), "role" ("Protagonist"|"Antagonist"|"Supporting"|"Minor"),
           "physicalDescription" (string), "personality" (string), "backstory" (string),
           "goalMotivation" (string), "arc" (string - как персонаж меняется на протяжении истории),
+          {BirthDateField},
           "firstAppearanceChapterNumber" (int или null - номер части книги, по порядку,
             где персонаж впервые появляется), "notes" (string).
         Включи всех персонажей, нужных, чтобы рассказать историю. Будь основательным.
@@ -94,18 +95,19 @@ public class RussianPrompts : PromptTemplates
         """;
 
     public override string ChapterOutlinesSystem =>
-        """
+        $"""
         Ты — планировщик художественного текста. Твоя задача — подробно расписать план книги часть за частью.
         Часть — это одна часть истории, по порядку. Большинство частей рассказывается в одной главе; часть,
         в которой больше событий, чем вмещает одна глава, рассказывают в нескольких главах.
         Верни JSON-массив, каждый элемент которого (одна часть) имеет ровно такие поля:
           "number" (int - номер части, 1, 2, 3, …), "title" (string),
-          "outline" (string - синопсис в 3-6 предложений с ключевыми событиями и решениями),
+          "outline" (string - {OutlineSpec}),
           "povCharacter" (string - с чьей точки зрения написана эта часть),
           "charactersInvolved" (массив строк - имена всех появляющихся персонажей),
           "plotThreads" (массив строк - названия сюжетных линий, активных в этой части),
           "foreshadowingNotes" (string - намёки, которые нужно заложить и которые окупятся позже; пустая строка, если нет),
           "payoffNotes" (string - более ранние намёки, которые здесь разрешаются; пустая строка, если нет),
+        {PlanBriefFields},
           "chapters" (int - сколько глав нужно этой части: 1 для большинства, 2 или 3 только для части,
             событиям которой явно нужно больше места).
         Все строковые значения в JSON должны быть написаны на русском языке.
@@ -149,6 +151,8 @@ public class RussianPrompts : PromptTemplates
         - Никогда не пересказывай перемену персонажа итогом («Я больше не был…», «Я стал…», «что-то в ней изменилось»).
           Перемена видна в том, что персонаж делает, выбирает и говорит. Арка персонажа — направление его пути через всю книгу,
           а не то, что нужно разрешить или объявить в этой главе.
+
+        {WriterInnerLife}
         """;
 
     public override string IllustratorSystem =>
@@ -374,6 +378,7 @@ public class RussianPrompts : PromptTemplates
         ClarificationKind.Rule => "правило",
         ClarificationKind.State => "состояние",
         ClarificationKind.Style => "стиль",
+        ClarificationKind.Voice => "образец голоса",
         _ => "заметка",
     };
     public override (string Only, string Between, string From, string UpTo) RangeWords =>
@@ -476,15 +481,17 @@ public class RussianPrompts : PromptTemplates
     // ══ Section breakdown ══════════════════════════════════════════════════════
 
     public override string SectionBreakdownSystem =>
-        """
+        $"""
         Ты — планировщик художественного текста. Части книги (одной части её истории) нужно больше места, чем одна
         глава: раздели её на последовательные главы, которые вместе рассказывают ровно события этой части, по порядку,
         каждая с чёткой целью и естественным завершением. Не добавляй событий, которых не предполагает план части,
         и не бери событий из частей до или после неё.
         Верни JSON-массив, по одному элементу на главу по порядку, каждый ровно с такими полями:
-          "title" (string), "outline" (string - синопсис событий и решений этой главы в 3-6 предложений),
+          "title" (string), "outline" (string - {OutlineSpec}),
           "povCharacter" (string), "charactersInvolved" (массив строк), "plotThreads" (массив строк),
-          "foreshadowingNotes" (string; пустая строка, если нет), "payoffNotes" (string; пустая строка, если нет).
+          "foreshadowingNotes" (string; пустая строка, если нет), "payoffNotes" (string; пустая строка, если нет),
+        {PlanBriefFields}.
+        {BreakdownShareRule}
         Все строковые значения пиши на русском языке.
         ВАЖНО: выведи ТОЛЬКО сырой JSON-массив. Не добавляй никакого текста, пояснений или markdown вне его.
         """;
@@ -494,7 +501,7 @@ public class RussianPrompts : PromptTemplates
         Section section, int? chapterCount, string ancestorReference)
     {
         var plan = string.Join("\n", sections.Select(s =>
-            (s.Id == section.Id ? "→ " : "  ") + $"Часть {s.Number}: {s.Title} — {OneLine(s.Outline)}"));
+            (s.Id == section.Id ? "→ " : "  ") + $"Часть {s.Number}: {s.Title} — {Clip(OneLine(s.Outline), 600)}"));
         return $"""
             Название книги: {book.Title}
             Жанр: {book.Genre}
@@ -512,6 +519,7 @@ public class RussianPrompts : PromptTemplates
             {(section.PovCharacter.Length > 0 ? $"Точка зрения: {section.PovCharacter}" : "")}
             {(section.ForeshadowingNotes.Length > 0 ? $"Намёки, которые нужно заложить: {section.ForeshadowingNotes}" : "")}
             {(section.PayoffNotes.Length > 0 ? $"Развязки, которые должны наступить: {section.PayoffNotes}" : "")}
+            {SectionBrief(section)}
             Задействованные персонажи: {string.Join(", ", ParseNames(section.CharactersInvolvedJson))}
             Сюжетные линии: {string.Join(", ", ParseNames(section.PlotThreadsJson))}
 
@@ -723,6 +731,7 @@ public class RussianPrompts : PromptTemplates
               их перед глазами: никогда не благодари автора за них и не называй их тем, что автор прислал, чем поделился, что вставил или
               дал тебе («фрагменты, которые вы прислали», «отрывки, которыми вы поделились», «из того, что вы предоставили»). Говори о самой
               книге — «в главе 3 Мара…», «Библия истории говорит…».
+            {{BookChatBriefRules}}
             {{stage}}
 
             Пример ответа:
@@ -761,8 +770,8 @@ public class RussianPrompts : PromptTemplates
                                      "верно о нём начиная с этой главы (одно-два предложения). Для долгосрочного развития — ранения, новой " +
                                      "верности, разрушенного здания — вместо переписывания карточки, которая описывает исходное состояние.",
         BookChatActions.ArchiveChange => "\"name\" = изменение (\"T2\") — удаляет изменение, которое больше не действует (сохраняется в архиве).",
-        BookChatActions.AddChapter => "\"changes\" среди title, outline (3-6 предложений: ключевые события и решения), povCharacter, " +
-                                      "charactersInvolved и plotThreads (имена через запятую), foreshadowingNotes, payoffNotes. " +
+        BookChatActions.AddChapter => "\"changes\" среди title, outline (" + OutlineSpec + "), povCharacter, " +
+                                      "charactersInvolved и plotThreads (имена через запятую), foreshadowingNotes, payoffNotes, " + BookChatBriefFields + " " +
                                       "Добавляется после последней главы, в отдельную часть; с \"section\" = N добавляется в конец " +
                                       "части N; с \"chapter\" = N вместо этого вставляется после главы N (0 = в начало).",
         BookChatActions.AddSection => "\"changes\" с теми же полями, что и add_chapter (план части), плюс chapters (сколько глав " +
@@ -778,6 +787,7 @@ public class RussianPrompts : PromptTemplates
                                         "чем у неё есть, сначала нужно разделить.",
         BookChatActions.BreakDownSection => "\"section\" (в ней ничего не написано); необязательные \"changes\" = [{\"field\":\"chapters\",\"value\":\"N\"}]. " +
                                             "Планировщик делит часть на главы; главы возвращаются как новые предложения.",
+        BookChatActions.AddDetail => BookChatAddDetailHelp,
         BookChatActions.UpdateChapterOutline => "\"chapter\"; \"changes\" с теми же полями, что и add_chapter.",
         BookChatActions.ArchiveChapter => "\"chapter\" — удаляет ещё не написанную главу или последнюю написанную.",
         BookChatActions.MoveChapter => "\"chapter\" (ещё не написанная); \"changes\" = [{\"field\":\"after\",\"value\":\"N\"}] — перемещает её после главы N (0 = в начало).",
@@ -785,9 +795,9 @@ public class RussianPrompts : PromptTemplates
         BookChatActions.ReviseChapter => "\"chapter\"; \"instructions\" = что изменить в написанной прозе.",
         BookChatActions.PatchChapter => "\"chapter\"; \"originalText\" = текст, точно скопированный из главы (целое предложение или больше); " +
                                         "\"replacementText\" = чем его заменить. Для мелких точных исправлений.",
-        BookChatActions.AddNote => "\"text\" = решение, которое нужно запомнить, — только когда ни одна существующая заметка (N1, N2 …) не охватывает ту же тему." + " " + BookChatNoteScopeHelp,
+        BookChatActions.AddNote => "\"text\" = решение, которое нужно запомнить, — только когда ни одна существующая заметка (N1, N2 …) не охватывает ту же тему." + " " + BookChatNoteScopeHelp + " " + BookChatVoiceKindHelp,
         BookChatActions.UpdateNote => "\"name\" = заметка (\"N2\"); \"text\" = её полный новый текст, заменяющий старый. " +
-                                      "Для решения, которое меняет, расширяет или противоречит существующей заметке." + " " + BookChatNoteScopeHelp,
+                                      "Для решения, которое меняет, расширяет или противоречит существующей заметке." + " " + BookChatNoteScopeHelp + " " + BookChatVoiceKindHelp,
         BookChatActions.ArchiveNote => "\"name\" = заметка (\"N2\") — удаляет решение, которое больше не действует (сохраняется в архиве).",
         BookChatActions.SetPartRequests => "\"text\" = \"on\" или \"off\". Включает или выключает двухшаговые ответы для этой книги: когда включено, " +
                                            "ты можешь сначала попросить полный текст глав, полные планы глав, карточки персонажей " +
@@ -860,7 +870,7 @@ public class RussianPrompts : PromptTemplates
             return planned.Length > 0
                 ? $"Часть {s.Number} (1 глава{planned} — её план — это план главы):"
                 : $"Часть {s.Number}:";
-        return $"Часть {s.Number}: {s.Title} (глав: {chapterCount}{planned})" + (brief ? ":" : $" — план: {OneLine(s.Outline)}");
+        return $"Часть {s.Number}: {s.Title} (глав: {chapterCount}{planned})" + (brief ? ":" : $" — план: {Clip(OneLine(s.Outline), BookChatDigestShortOutline)}");
     }
 
     public override string ProposedLabel => "Предложено";
@@ -983,10 +993,11 @@ public class RussianPrompts : PromptTemplates
     public override string BookChatPartCut => "\n… [обрезано здесь: остальное не поместилось]";
 
     public override string BookChatMemorySystem =>
-        """
+        $"""
         Ты ведёшь память разговора между автором и его соавтором о книге, которую они пишут.
         Перепиши память так, чтобы она охватывала и новые сообщения: решения и предпочтения автора, открытые вопросы,
-        и что предлагали и что отклонили. Не более 200 слов, на языке, на котором пишет автор. Выводи только память.
+        и что предлагали и что отклонили. Не более 600 слов, на языке, на котором пишет автор. Выводи только память.
+        {BookChatMemoryDetails}
         """;
 
     public override string BookChatMemoryUser(string memory, IEnumerable<string> transcript) =>
@@ -1027,6 +1038,7 @@ public class RussianPrompts : PromptTemplates
              и ничего, что уже говорят записанные изменения (даже другими словами).
           "dropChanges": номера ("T3") записанных изменений из этой главы, которых глава в нынешнем виде больше не показывает
              или которым противоречит, — они остались от её прежней версии. Обычно пустой массив.
+        {SummaryInnerFields}
           "state": как обстоят дела в конце главы — не более 12 коротких строк, каждая начинается с "- ": где каждый
              главный персонаж и с кем, ранения и состояния, важные вещи, кто знает какую тайну, как обстоят ключевые
              отношения, открытые угрозы и сроки. Начни с состояния до главы (дано), сохрани то, что ещё верно, обнови то,
@@ -1071,12 +1083,13 @@ public class RussianPrompts : PromptTemplates
         """;
 
     public override string PreWriteFixSystem(Book book) =>
-        """
+        $"""
         Ты — редактор историй. Твоя задача — переписать план главы так, чтобы устранить
         все перечисленные противоречия с установленными фактами, сохранив
         повествовательную цель главы и её ключевые события.
         Выводи ТОЛЬКО исправленный текст плана — без заголовков, без пояснений.
         Пиши на русском языке.
+        {PreWriteKeepDetails}
         """;
 
     public override string PreWriteFixUser(string establishedFacts, Chapter chapter, string contradictions) =>

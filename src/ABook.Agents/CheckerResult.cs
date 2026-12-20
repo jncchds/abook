@@ -71,4 +71,20 @@ public record CheckerIssue(
 public record CheckerResult(
     bool HasIssues,
     CheckerIssue[] Issues,
-    string Summary);
+    string Summary)
+{
+    /// <summary>How the chapter covers the agreed details of its brief; empty when it has none or the check did not say.</summary>
+    public IReadOnlyList<BriefCheck> Brief { get; init; } = [];
+}
+
+/// <summary>Whether one agreed detail of the brief is in the chapter, with the passage that shows it.</summary>
+public sealed record BriefCheck(string Item, string Status, string Evidence)
+{
+    public const string Present = "present";
+    public const string Weak = "weak";
+    public const string Missing = "missing";
+    /// <summary>Said to be present, but the quoted passage is not in the chapter: worth the author's look, not a rewrite.</summary>
+    public const string Unconfirmed = "unconfirmed";
+
+    public string Mark => Status switch { Present => "✅", Missing => "❌", Weak => "🟡", _ => "❔" };
+}

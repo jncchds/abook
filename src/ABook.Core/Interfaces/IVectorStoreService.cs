@@ -16,4 +16,5 @@ public interface IVectorStoreService
     Task DeleteCollectionAsync(int bookId, CancellationToken ct = default);
 }
 
-public record ChunkResult(int ChapterId, int ChapterNumber, int ChunkIndex, string Text, float Score);
+/// <param name="BookId">The book the passage is from: an earlier book of the series, or the one searched.</param>
+public record ChunkResult(int ChapterId, int ChapterNumber, int ChunkIndex, string Text, float Score, int BookId = 0);

@@ -121,6 +121,7 @@
       "upsert_location": "Ort",
       "archive_location": "Ort",
       "add_change": "Veränderung",
+      "add_detail": "Kapitelvorgabe",
       "archive_change": "Veränderung",
       "add_section": "Neuer Teil",
       "update_section_plan": "Plan des Teils",

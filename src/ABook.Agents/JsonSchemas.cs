@@ -30,6 +30,7 @@ internal static class JsonSchemas
             "properties": {
               "name": { "type": "string" },
               "role": { "type": "string" },
+              "birthDate": { "type": ["string", "null"] },
               "physicalDescription": { "type": "string" },
               "personality": { "type": "string" },
               "backstory": { "type": "string" },
@@ -77,7 +78,11 @@ internal static class JsonSchemas
               "plotThreads": { "type": "array", "items": { "type": "string" } },
               "foreshadowingNotes": { "type": ["string", "null"] },
               "payoffNotes": { "type": ["string", "null"] },
-              "chapters": { "type": ["integer", "null"] }
+              "chapters": { "type": ["integer", "null"] },
+              "mustInclude": { "type": "array", "items": { "type": "string" } },
+              "innerLine": { "type": ["string", "null"] },
+              "keepOut": { "type": ["string", "null"] },
+              "storyDate": { "type": ["string", "null"] }
             },
             "required": ["number", "title", "outline"],
             "additionalProperties": false
@@ -98,7 +103,11 @@ internal static class JsonSchemas
               "charactersInvolved": { "type": "array", "items": { "type": "string" } },
               "plotThreads": { "type": "array", "items": { "type": "string" } },
               "foreshadowingNotes": { "type": ["string", "null"] },
-              "payoffNotes": { "type": ["string", "null"] }
+              "payoffNotes": { "type": ["string", "null"] },
+              "mustInclude": { "type": "array", "items": { "type": "string" } },
+              "innerLine": { "type": ["string", "null"] },
+              "keepOut": { "type": ["string", "null"] },
+              "storyDate": { "type": ["string", "null"] }
             },
             "required": ["title", "outline"],
             "additionalProperties": false
@@ -197,6 +206,8 @@ internal static class JsonSchemas
           "properties": {
             "summary": { "type": "string" },
             "facts": { "type": "array", "items": { "type": "string" } },
+            "inner": { "type": "string" },
+            "relationships": { "type": "string" },
             "state": { "type": "string" },
             "threadsAdvanced": { "type": "array", "items": { "type": "string" } },
             "setups": {
@@ -251,7 +262,7 @@ internal static class JsonSchemas
             },
             "dropChanges": { "type": "array", "items": { "type": "string" } }
           },
-          "required": ["summary", "facts", "newCharacters", "threadChanges", "stateChanges", "state", "threadsAdvanced", "setups", "dropChanges"],
+          "required": ["summary", "facts", "newCharacters", "threadChanges", "stateChanges", "inner", "relationships", "state", "threadsAdvanced", "setups", "dropChanges"],
           "additionalProperties": false
         }
         """;

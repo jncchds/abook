@@ -75,9 +75,14 @@ public class ContinuityCheckerAgent : AgentBase
         await ReportRunningAsync(bookId, AgentRole.ContinuityChecker, chapterId, ct);
 
         var (client, config) = await GetChatClientAsync(bookId);
-        // The outline must keep the author's rules for this chapter and fit how things stand.
-        var establishedFacts = await BuildEstablishedFactsAsync(bookId, chapter)
-                               + Prompts.Current.ChapterNotesBlock(await ChapterNotesAsync(book, chapter));
+        // The outline must keep the author's rules for this chapter and fit how things stand. The brief comes along so
+        // that a fix keeps every detail of it.
+        var (cast, _) = await ChapterCastAsync(bookId, chapter);
+        var establishedFacts = await SeriesBlockAsync(bookId, ct)
+                               + await BuildEstablishedFactsAsync(bookId, chapter)
+                               + await StoryTimeBlockAsync(bookId, chapter, cast)
+                               + Prompts.Current.ChapterNotesBlock(await ChapterNotesAsync(book, chapter))
+                               + Prompts.Current.BriefBlock(chapter);
 
         // ── Step 1: Detect ────────────────────────────────────────────────────
         var detectHistory = new List<LlmMessage>
@@ -164,8 +169,21 @@ public class ContinuityCheckerAgent : AgentBase
         var notes = currentChapter != null ? await ChapterNotesAsync(book, currentChapter) : null;
         if (notes is not null)
         {
-            structuredContext += Prompts.Current.ChapterNotesBlock(notes);
+            structuredContext += Prompts.Current.ChapterNotesBlock(notes) + Prompts.Current.VoiceBlock(notes);
             if (notes.Rules.Count > 0) structuredContext += "\n" + Prompts.Current.CheckerRulesInstruction + "\n";
+        }
+        structuredContext += await SeriesBlockAsync(bookId, ct);
+        // A chapter is also checked against the state it starts from, the story's time and its own brief. These go with the
+        // request, not the system prompt, so a book with its own checker prompt gets them too.
+        var briefItems = currentChapter is null ? [] : ChapterBrief.Items(currentChapter.MustInclude);
+        if (currentChapter != null)
+        {
+            structuredContext += await StoryStateBlockAsync(bookId, currentChapter)
+                                 + await StoryTimeBlockAsync(bookId, currentChapter, await Repo.GetCharacterCardsAsync(bookId))
+                                 + "\n" + Prompts.Current.CheckerCharacterRule + "\n"
+                                 + Prompts.Current.BriefBlock(currentChapter);
+            if (currentChapter.MustInclude.Trim().Length + currentChapter.KeepOut.Trim().Length > 0)
+                structuredContext += "\n" + Prompts.Current.CheckerBriefRule + "\n";
         }
 
         // The wordings this chapter shares with the rest of the book, counted: repetitions to vary.
@@ -216,7 +234,9 @@ public class ContinuityCheckerAgent : AgentBase
                 i.CanonicalFact,
                 i.SuggestedRewrite,
                 CheckerIssue.SeverityOf(i.Severity))).ToArray() ?? [];
-            result = new CheckerResult(dto?.HasIssues ?? false, issues, dto?.Summary ?? string.Empty);
+            result = WithBrief(new CheckerResult(dto?.HasIssues ?? false, issues, dto?.Summary ?? string.Empty), briefItems,
+                dto?.Brief?.Select(b => new BriefCheck(b.Item ?? "", b.Status ?? "", b.Evidence ?? "")).ToList() ?? [],
+                currentChapter?.Content ?? "");
         }
         catch
         {
@@ -239,6 +259,35 @@ public class ContinuityCheckerAgent : AgentBase
         return result;
     }
 
+    /// <summary>
+    /// Adds how the chapter covers its brief: one entry per agreed detail (matched by its text, else by its place in the
+    /// answer), and a blocking rewrite issue for each detail that is missing or only touched on. A detail the model calls
+    /// present counts only as touched on when its quote is not in the chapter; one it did not answer for is left unchecked.
+    /// </summary>
+    internal static CheckerResult WithBrief(CheckerResult result, IReadOnlyList<string> items, IReadOnlyList<BriefCheck> answers, string content)
+    {
+        if (items.Count == 0 || answers.Count == 0) return result;
+        static string Key(string s) => new(s.ToLowerInvariant().Where(char.IsLetterOrDigit).ToArray());
+        var text = Key(content);
+        var checks = new List<BriefCheck>();
+        for (var i = 0; i < items.Count; i++)
+        {
+            var answer = answers.FirstOrDefault(a => Key(a.Item).Length > 0 && Key(a.Item) == Key(items[i]))
+                         ?? (answers.Count == items.Count ? answers[i] : null);
+            var status = answer?.Status.Trim().ToLowerInvariant();
+            if (status is not (BriefCheck.Present or BriefCheck.Weak or BriefCheck.Missing)) continue;
+            if (status == BriefCheck.Present && (Key(answer!.Evidence).Length == 0 || !text.Contains(Key(answer.Evidence))))
+                status = BriefCheck.Unconfirmed;
+            checks.Add(new BriefCheck(items[i], status, answer!.Evidence));
+        }
+        var gaps = checks.Where(c => c.Status is BriefCheck.Missing or BriefCheck.Weak).Select(c =>
+        {
+            var problem = c.Status == BriefCheck.Missing ? Prompts.Current.BriefMissing(c.Item) : Prompts.Current.BriefWeak(c.Item);
+            return new CheckerIssue("rewrite", problem, "", "", "", SuggestedRewrite: Prompts.Current.BriefFixHint);
+        }).ToArray();
+        return result with { HasIssues = result.HasIssues || gaps.Length > 0, Issues = [.. result.Issues, .. gaps], Brief = checks };
+    }
+
     internal static string FormatCheckerReport(CheckerResult result)
     {
         var sb = new System.Text.StringBuilder();
@@ -248,6 +297,14 @@ public class ContinuityCheckerAgent : AgentBase
         sb.AppendLine(result.HasIssues ? Texts.T("agents.checker.issuesFound", new { count = result.Issues.Length }) : Texts.T("agents.checker.noIssues"));
         if (!string.IsNullOrWhiteSpace(result.Summary))
             sb.AppendLine($"\n{result.Summary}");
+        if (result.Brief.Count > 0)
+        {
+            sb.AppendLine("\n### " + Texts.T("agents.checker.brief",
+                new { done = result.Brief.Count(b => b.Status is BriefCheck.Present or BriefCheck.Unconfirmed), count = result.Brief.Count }));
+            foreach (var b in result.Brief)
+                sb.AppendLine($"- {b.Mark} {b.Item}" +
+                              (b.Status == BriefCheck.Present ? "" : $" — {Texts.T($"agents.checker.briefStatus.{b.Status}")}"));
+        }
 
         foreach (var (typeName, items) in grouped)
         {
@@ -304,9 +361,17 @@ public class ContinuityCheckerAgent : AgentBase
         public string? Severity { get; set; }
     }
 
+    private sealed class BriefCheckDto
+    {
+        public string? Item { get; set; }
+        public string? Status { get; set; }
+        public string? Evidence { get; set; }
+    }
+
     /// <summary>DTO for deserializing the ContinuityChecker JSON response.</summary>
     private sealed class CheckerResultDto
     {
+        public BriefCheckDto[]? Brief { get; set; }
         public bool HasIssues { get; set; }
         public CheckerIssueDto[] Issues { get; set; } = [];
         public string Summary { get; set; } = string.Empty;
@@ -337,9 +402,22 @@ public class ContinuityCheckerAgent : AgentBase
                     "additionalProperties": false
                   }
                 },
+                "brief": {
+                  "type": "array",
+                  "items": {
+                    "type": "object",
+                    "properties": {
+                      "item": { "type": "string" },
+                      "status": { "type": "string", "enum": ["present", "weak", "missing"] },
+                      "evidence": { "type": "string" }
+                    },
+                    "required": ["item", "status", "evidence"],
+                    "additionalProperties": false
+                  }
+                },
                 "summary": { "type": "string" }
               },
-              "required": ["hasIssues", "issues", "summary"],
+              "required": ["hasIssues", "issues", "brief", "summary"],
               "additionalProperties": false
             }
             """;

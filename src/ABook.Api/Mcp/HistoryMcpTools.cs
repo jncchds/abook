@@ -95,7 +95,8 @@ public class HistoryMcpTools(
         return JsonSerializer.Serialize(new
         {
             v.Id, v.VersionNumber, v.CreatedBy, v.IsActive, v.Title, v.Outline, v.Status, v.PovCharacter,
-            v.CharactersInvolvedJson, v.PlotThreadsJson, v.ForeshadowingNotes, v.PayoffNotes, v.Content, v.CreatedAt,
+            v.CharactersInvolvedJson, v.PlotThreadsJson, v.ForeshadowingNotes, v.PayoffNotes,
+            v.MustInclude, v.InnerLine, v.KeepOut, v.StoryDate, v.Content, v.CreatedAt,
         }, JsonOptions);
     }
 

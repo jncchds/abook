@@ -63,8 +63,12 @@ public class PlannerAgent : AgentBase
             Logger.LogError(ex, "[Book {BookId}] PlannerAgent: could not parse Chapter Outlines JSON.", bookId);
         }
 
-        // A stream can also end cleanly on a truncated array — typically the model hitting MaxTokens.
-        if (failure is null && parseError is null && !PartialJson.SalvageArrayJson(chapterRaw).Complete)
+        // A stream can also end cleanly on a truncated array — typically the model hitting MaxTokens, which long outlines
+        // reach sooner. The model is asked to go on from there before the run gives up.
+        var complete = failure is null && parseError is null && PartialJson.SalvageArrayJson(chapterRaw).Complete;
+        if (failure is null && parseError is null && !complete)
+            (complete, failure) = await ContinueOutlinesAsync(client, config, messages, bookId, chapters, skipped, ct);
+        if (failure is null && parseError is null && !complete)
         {
             parseError = new FormatException(
                 Texts.T("agents.outlinesCutOff"));
@@ -86,6 +90,8 @@ public class PlannerAgent : AgentBase
                 PlanningParse.KeptSummary(skipped, Texts.T("agents.keptOutlines", new { count = chapters.Count })), ct);
         }
 
+        KeepBriefs(chapters, existing);
+
         // Sync existing sections *after* a successful parse so a failed re-plan does not wipe the book.
         // Matching sections keep their chapters, prose and versions; the whole sync runs in one transaction.
         var saved = await Repo.ReplaceSectionsAsync(bookId, chapters);
@@ -97,6 +103,44 @@ public class PlannerAgent : AgentBase
     }
 
     /// <summary>
+    /// Asks for the sections missing from a cut-off answer, up to <see cref="MaxContinuations"/> times, adding them to
+    /// <paramref name="outlines"/>. Each request carries the outlines so far, so the next ones follow from them. Complete is
+    /// true when an answer ended properly; a failed call is returned, with everything read before it kept.
+    /// </summary>
+    private async Task<(bool Complete, Exception? Failure)> ContinueOutlinesAsync(ILlmChatClient client, LlmConfiguration config,
+        IReadOnlyList<LlmMessage> messages, int bookId, List<Section> outlines, List<string> skipped, CancellationToken ct)
+    {
+        for (var attempt = 0; attempt < MaxContinuations; attempt++)
+        {
+            var next = outlines.Max(s => s.Number) + 1;
+            Logger.LogInformation("[Book {BookId}] PlannerAgent: outlines cut off — continuing from section {Next}.", bookId, next);
+            await Notifier.NotifyWorkflowProgressAsync(bookId, Texts.T("agents.outlinesContinue", new { n = next }), false, ct);
+            var (raw, failure) = await StreamJsonResponseAsync(client, config,
+                [.. messages, LlmMessage.Assistant(OutlinesJson(outlines, [])), LlmMessage.User(Prompts.Current.ContinueOutlines(next))],
+                bookId, null, AgentRole.ChaptersAgent, JsonSchemas.ChapterOutlines, ct);
+            var added = NewOutlines(bookId, raw, outlines, skipped);
+            outlines.AddRange(added);
+            if (failure is not null) return (false, failure);
+            if (PartialJson.SalvageArrayJson(raw).Complete) return (true, null);
+            if (added.Count == 0) return (false, null);   // no progress: another try would end the same way
+        }
+        return (false, null);
+    }
+
+    private const int MaxContinuations = 8;
+
+    /// <summary>The outlines of a continuation that are not there yet; none when it holds nothing usable ("[]" = the plan was done).</summary>
+    internal static List<Section> NewOutlines(int bookId, string raw, IReadOnlyList<Section> have, List<string>? skipped = null)
+    {
+        try
+        {
+            var known = have.Select(s => s.Number).ToHashSet();
+            return ParseSectionOutlines(bookId, raw, skipped).Where(s => known.Add(s.Number)).ToList();
+        }
+        catch (Exception ex) when (ex is FormatException or System.Text.Json.JsonException) { return []; }
+    }
+
+    /// <summary>
     /// Renders the section outlines already saved for this book so a re-run builds on them. Sections with prose are
     /// flagged so the model knows their outline is committed to. Empty when the book has no sections.
     /// </summary>
@@ -104,7 +148,12 @@ public class PlannerAgent : AgentBase
     {
         if (existing.Count == 0) return string.Empty;
 
-        var json = SerializeForPrompt(existing.Select(s => new
+        return Prompts.Current.ExistingChapterOutlines(OutlinesJson(existing, chapters));
+    }
+
+    /// <summary>Section outlines as the JSON the planner answers with, their chapter counts and what is written included.</summary>
+    private static string OutlinesJson(IReadOnlyList<Section> sections, IReadOnlyList<Chapter> chapters) =>
+        SerializeForPrompt(sections.Select(s => new
         {
             number = s.Number,
             title = s.Title,
@@ -112,12 +161,13 @@ public class PlannerAgent : AgentBase
             povCharacter = s.PovCharacter,
             foreshadowingNotes = s.ForeshadowingNotes,
             payoffNotes = s.PayoffNotes,
-            chapters = Math.Max(1, chapters.Count(c => c.SectionId == s.Id)),
+            mustInclude = ChapterBrief.Items(s.MustInclude),
+            innerLine = s.InnerLine,
+            keepOut = s.KeepOut,
+            storyDate = s.StoryDate,
+            chapters = Math.Max(1, chapters.Count == 0 ? s.PlannedChapters : chapters.Count(c => c.SectionId == s.Id)),
             alreadyWritten = chapters.Any(c => c.SectionId == s.Id && !string.IsNullOrWhiteSpace(c.Content)),
         }));
-
-        return Prompts.Current.ExistingChapterOutlines(json);
-    }
 
     // ── Section breakdown ───────────────────────────────────────────────────────
 
@@ -133,11 +183,18 @@ public class PlannerAgent : AgentBase
         var result = await ApplyBreakdownAsync(bookId, plan.Section, plan.Current, plan.Parts);
         await Notifier.NotifyWorkflowProgressAsync(bookId,
             Texts.T("agents.sectionHasChapters", new { n = plan.Section.Number, count = result.Count }), false, ct);
+        if (plan.Unplaced.Count > 0)
+            await ReportNoteAsync(bookId, null, AgentRole.ChaptersAgent, UnplacedNote(plan), ct);
         return result;
     }
 
     /// <summary>A section breakdown before it is saved: the section, its active chapters now, and the planned chapters in order.</summary>
-    public sealed record BreakdownPlan(Section Section, List<Chapter> Current, List<Chapter> Parts);
+    /// <param name="Unplaced">Agreed details of the section the planner gave to no chapter: they were added to the last one.</param>
+    public sealed record BreakdownPlan(Section Section, List<Chapter> Current, List<Chapter> Parts, IReadOnlyList<string> Unplaced);
+
+    /// <summary>Tells the author which details ended up in the last chapter because the planner placed them nowhere.</summary>
+    public static string UnplacedNote(BreakdownPlan plan) =>
+        Texts.T("agents.unplacedDetails", new { n = plan.Section.Number, items = ChapterBrief.Text(plan.Unplaced) });
 
     /// <summary>
     /// The LLM call of <see cref="BreakDownSectionAsync"/> without saving anything: the planned chapters (title, outline,
@@ -185,7 +242,22 @@ public class PlannerAgent : AgentBase
 
         var parts = ParseOutlineItems(bookId, NumberedBreakdown(raw), null).Select(i => i.Chapter).ToList();
         if (chapterCount is int n && parts.Count > n) parts = parts.Take(n).ToList();
-        return new BreakdownPlan(section, current, parts);
+        return new BreakdownPlan(section, current, parts, PlaceRest(section, parts));
+    }
+
+    /// <summary>
+    /// Makes sure no agreed detail of the section is lost in its chapters: the ones no chapter got go to the last chapter
+    /// and are returned, so the author can move them. The first chapter starts when the section does, and what must stay out
+    /// of the section stays out of every chapter.
+    /// </summary>
+    internal static IReadOnlyList<string> PlaceRest(Section section, IReadOnlyList<Chapter> parts)
+    {
+        if (parts.Count == 0) return [];
+        if (parts[0].StoryDate.Length == 0) parts[0].StoryDate = section.StoryDate;
+        foreach (var p in parts.Where(p => p.KeepOut.Length == 0)) p.KeepOut = section.KeepOut;
+        var unplaced = ChapterBrief.Unplaced(section.MustInclude, parts.Select(p => p.MustInclude));
+        if (unplaced.Count > 0) parts[^1].MustInclude = ChapterBrief.Append(parts[^1].MustInclude, ChapterBrief.Text(unplaced));
+        return unplaced;
     }
 
     /// <summary>The breakdown's elements numbered 1..N, so the outline parser reads them like planned sections.</summary>
@@ -242,6 +314,22 @@ public class PlannerAgent : AgentBase
     }
 
     /// <summary>
+    /// A re-plan adds to the author's brief, it never takes from it: agreed details the planner left out of a section are
+    /// put back, and an inner line, keep-out or date it left empty stays as it was.
+    /// </summary>
+    internal static void KeepBriefs(IEnumerable<Section> planned, IReadOnlyList<Section> existing)
+    {
+        foreach (var p in planned)
+        {
+            if (existing.FirstOrDefault(s => s.Number == p.Number) is not { } old) continue;
+            p.MustInclude = ChapterBrief.Append(p.MustInclude, ChapterBrief.Text(ChapterBrief.Unplaced(old.MustInclude, [p.MustInclude])));
+            if (p.InnerLine.Length == 0) p.InnerLine = old.InnerLine;
+            if (p.KeepOut.Length == 0) p.KeepOut = old.KeepOut;
+            if (p.StoryDate.Length == 0) p.StoryDate = old.StoryDate;
+        }
+    }
+
+    /// <summary>
     /// Keeps the outlines that finished streaming before the run failed. They are merged into the
     /// existing chapters by number — never replacing the set — so nothing the author has already seen
     /// is lost, and the phase is deliberately left incomplete so the next run continues from here.
@@ -257,6 +345,7 @@ public class PlannerAgent : AgentBase
             return;
         }
 
+        KeepBriefs(salvaged, await Repo.GetSectionsAsync(bookId));
         await Repo.MergeSectionOutlinesAsync(bookId, salvaged);
         var saved = salvaged;
 
@@ -311,6 +400,12 @@ public class PlannerAgent : AgentBase
                         return v.GetRawText();
                     return "[]";
                 }
+                // A list, or the same as text with one detail per line.
+                string Details(string k) =>
+                    el.ValueKind == System.Text.Json.JsonValueKind.Object && el.TryGetProperty(k, out var v)
+                    && v.ValueKind == System.Text.Json.JsonValueKind.Array
+                        ? ChapterBrief.Text(v.EnumerateArray().SelectMany(e => ChapterBrief.Items(LenientJson.Text(e).Replace('\n', ' '))))
+                        : ChapterBrief.Text(ChapterBrief.Items(Get(k)));
                 chapters.Add((new Chapter
                 {
                     BookId = bookId,
@@ -322,6 +417,10 @@ public class PlannerAgent : AgentBase
                     PlotThreadsJson = GetArray("plotThreads"),
                     ForeshadowingNotes = Get("foreshadowingNotes"),
                     PayoffNotes = Get("payoffNotes"),
+                    MustInclude = Details("mustInclude"),
+                    InnerLine = Get("innerLine").Trim(),
+                    KeepOut = Get("keepOut").Trim(),
+                    StoryDate = Get("storyDate").Trim(),
                     Status = ChapterStatus.Outlined
                 }, Math.Max(LenientJson.Int(el, "chapters") ?? 1, 1)));
             }

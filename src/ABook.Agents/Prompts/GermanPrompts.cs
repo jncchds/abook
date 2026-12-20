@@ -8,7 +8,7 @@ namespace ABook.Agents;
 /// German prompt set. JSON keys, enum values, action types and the parsed reply markers ("None",
 /// "No issues found", "## Editorial Notes") stay English; image prompts are still asked for in English.
 /// </summary>
-public class GermanPrompts : PromptTemplates
+public partial class GermanPrompts : PromptTemplates
 {
     public override string Code => "de";
 
@@ -62,13 +62,14 @@ public class GermanPrompts : PromptTemplates
         """;
 
     public override string CharactersSystem =>
-        """
+        $"""
         Du bist Experte für Figurenentwicklung. Deine Aufgabe ist es, Profile der Haupt- und
         wichtigen Nebenfiguren eines Buches zu erstellen.
         Gib ein JSON-Array zurück, dessen Elemente genau diese Felder haben:
           "name" (string), "role" ("Protagonist"|"Antagonist"|"Supporting"|"Minor"),
           "physicalDescription" (string), "personality" (string), "backstory" (string),
           "goalMotivation" (string), "arc" (string - wie sich die Figur im Lauf der Geschichte verändert),
+          {BirthDateField},
           "firstAppearanceChapterNumber" (int oder null - die Nummer des Teils des Buches, der Reihe nach,
             in dem die Figur zuerst auftritt), "notes" (string).
         Nimm alle Figuren auf, die nötig sind, um die Geschichte zu erzählen. Sei gründlich.
@@ -94,18 +95,19 @@ public class GermanPrompts : PromptTemplates
         """;
 
     public override string ChapterOutlinesSystem =>
-        """
+        $"""
         Du bist ein Planer für erzählende Texte. Deine Aufgabe ist es, das Buch Teil für Teil ausführlich zu skizzieren.
         Ein Teil ist ein Abschnitt der Geschichte, der Reihe nach. Die meisten Teile werden in einem einzigen Kapitel erzählt; ein Teil
         mit mehr Ereignissen, als ein Kapitel fassen kann, wird in mehreren Kapiteln erzählt.
         Gib ein JSON-Array zurück, dessen Elemente (je ein Teil) genau diese Felder haben:
           "number" (int - die Nummer des Teils, 1, 2, 3, …), "title" (string),
-          "outline" (string - Exposé in 3-6 Sätzen mit den wichtigsten Ereignissen und Entscheidungen),
+          "outline" (string - {OutlineSpec}),
           "povCharacter" (string - aus wessen Perspektive dieser Teil erzählt wird),
           "charactersInvolved" (Array von Strings - Namen aller auftretenden Figuren),
           "plotThreads" (Array von Strings - Namen der in diesem Teil aktiven Handlungsstränge),
           "foreshadowingNotes" (string - Vorausdeutungen, die hier gesät werden und sich später auszahlen; leerer String, falls keine),
           "payoffNotes" (string - frühere Vorausdeutungen, die hier aufgelöst werden; leerer String, falls keine),
+        {PlanBriefFields},
           "chapters" (int - wie viele Kapitel dieser Teil braucht: 1 für die meisten, 2 oder 3 nur für einen Teil,
             dessen Ereignisse eindeutig mehr Raum brauchen).
         Alle String-Werte im JSON müssen auf Deutsch geschrieben sein.
@@ -149,6 +151,8 @@ public class GermanPrompts : PromptTemplates
         - Erzähle die Veränderung einer Figur nie zusammenfassend („Ich war nicht mehr…“, „Ich war … geworden“, „etwas in ihr veränderte sich“).
           Veränderung zeigt sich in dem, was sie tut, wählt und sagt. Der Entwicklungsbogen einer Figur ist ihre Richtung über das ganze Buch,
           nichts, was in diesem Kapitel aufgelöst oder verkündet wird.
+
+        {WriterInnerLife}
         """;
 
     public override string IllustratorSystem =>
@@ -374,6 +378,7 @@ public class GermanPrompts : PromptTemplates
         ClarificationKind.Rule => "Regel",
         ClarificationKind.State => "Stand",
         ClarificationKind.Style => "Stil",
+        ClarificationKind.Voice => "Stimmprobe",
         _ => "Notiz",
     };
     public override (string Only, string Between, string From, string UpTo) RangeWords =>
@@ -476,15 +481,17 @@ public class GermanPrompts : PromptTemplates
     // ══ Section breakdown ══════════════════════════════════════════════════════
 
     public override string SectionBreakdownSystem =>
-        """
+        $"""
         Du bist ein Planer für erzählende Texte. Ein Teil eines Buches (ein Abschnitt seiner Geschichte) braucht mehr Raum als ein
         Kapitel: Teile ihn in aufeinanderfolgende Kapitel auf, die zusammen genau die Ereignisse des Teils erzählen, der Reihe nach,
         jedes mit einem klaren Zweck und einem natürlichen Endpunkt. Füge keine Ereignisse hinzu, die das Exposé des Teils nicht
         nahelegt, und nimm keine Ereignisse aus den Teilen davor oder danach.
         Gib ein JSON-Array zurück, ein Element pro Kapitel in Reihenfolge, jedes mit genau diesen Feldern:
-          "title" (string), "outline" (string - Exposé der Ereignisse und Entscheidungen dieses Kapitels in 3-6 Sätzen),
+          "title" (string), "outline" (string - {OutlineSpec}),
           "povCharacter" (string), "charactersInvolved" (Array von Strings), "plotThreads" (Array von Strings),
-          "foreshadowingNotes" (string; leerer String, falls keine), "payoffNotes" (string; leerer String, falls keine).
+          "foreshadowingNotes" (string; leerer String, falls keine), "payoffNotes" (string; leerer String, falls keine),
+        {PlanBriefFields}.
+        {BreakdownShareRule}
         Schreibe alle String-Werte auf Deutsch.
         WICHTIG: Gib NUR ein rohes JSON-Array aus. Füge keinen Text, keine Erklärung und kein Markdown außerhalb davon hinzu.
         """;
@@ -494,7 +501,7 @@ public class GermanPrompts : PromptTemplates
         Section section, int? chapterCount, string ancestorReference)
     {
         var plan = string.Join("\n", sections.Select(s =>
-            (s.Id == section.Id ? "→ " : "  ") + $"Teil {s.Number}: {s.Title} — {OneLine(s.Outline)}"));
+            (s.Id == section.Id ? "→ " : "  ") + $"Teil {s.Number}: {s.Title} — {Clip(OneLine(s.Outline), 600)}"));
         return $"""
             Buchtitel: {book.Title}
             Genre: {book.Genre}
@@ -512,6 +519,7 @@ public class GermanPrompts : PromptTemplates
             {(section.PovCharacter.Length > 0 ? $"Erzählperspektive: {section.PovCharacter}" : "")}
             {(section.ForeshadowingNotes.Length > 0 ? $"Zu säende Vorausdeutungen: {section.ForeshadowingNotes}" : "")}
             {(section.PayoffNotes.Length > 0 ? $"Fällige Auflösungen: {section.PayoffNotes}" : "")}
+            {SectionBrief(section)}
             Beteiligte Figuren: {string.Join(", ", ParseNames(section.CharactersInvolvedJson))}
             Handlungsstränge: {string.Join(", ", ParseNames(section.PlotThreadsJson))}
 
@@ -724,6 +732,7 @@ public class GermanPrompts : PromptTemplates
               womöglich nicht vor sich: Danke dem Autor nie dafür und bezeichne sie nie als etwas, das der Autor geschickt, geteilt, eingefügt oder
               dir gegeben hat („die Stücke, die du geschickt hast“, „die Auszüge, die du geteilt hast“, „nach dem, was du bereitgestellt hast“). Sprich vom
               Buch selbst — „in Kapitel 3 Mara…“, „die Story-Bibel sagt…“.
+            {{BookChatBriefRules}}
             {{stage}}
 
             Beispielantwort:
@@ -762,8 +771,8 @@ public class GermanPrompts : PromptTemplates
                                      "ab diesem Kapitel für sie gilt (ein oder zwei Sätze). Für dauerhafte Entwicklung — eine Verletzung, eine neue " +
                                      "Loyalität, ein zerstörtes Gebäude — statt die Karte umzuschreiben, die den Anfangszustand beschreibt.",
         BookChatActions.ArchiveChange => "\"name\" = die Veränderung (\"T2\") — entfernt eine Veränderung, die nicht mehr gilt (bleibt im Archiv).",
-        BookChatActions.AddChapter => "\"changes\" unter title, outline (3-6 Sätze: die wichtigsten Ereignisse und Entscheidungen), povCharacter, " +
-                                      "charactersInvolved und plotThreads (kommagetrennte Namen), foreshadowingNotes, payoffNotes. " +
+        BookChatActions.AddChapter => "\"changes\" unter title, outline (" + OutlineSpec + "), povCharacter, " +
+                                      "charactersInvolved und plotThreads (kommagetrennte Namen), foreshadowingNotes, payoffNotes, " + BookChatBriefFields + " " +
                                       "Wird nach dem letzten Kapitel in einem eigenen Teil angefügt; mit \"section\" = N am Ende von " +
                                       "Teil N; mit \"chapter\" = N stattdessen nach Kapitel N eingefügt (0 = an den Anfang).",
         BookChatActions.AddSection => "\"changes\" mit denselben Feldern wie add_chapter (der Plan des Teils) plus chapters (wie viele Kapitel " +
@@ -779,6 +788,7 @@ public class GermanPrompts : PromptTemplates
                                         "als er hat, muss zuerst aufgeteilt werden.",
         BookChatActions.BreakDownSection => "\"section\" (nichts darin geschrieben); optionale \"changes\" = [{\"field\":\"chapters\",\"value\":\"N\"}]. " +
                                             "Der Planer teilt den Teil in Kapitel auf; die Kapitel kommen als neue Vorschläge zurück.",
+        BookChatActions.AddDetail => BookChatAddDetailHelp,
         BookChatActions.UpdateChapterOutline => "\"chapter\"; \"changes\" mit denselben Feldern wie add_chapter.",
         BookChatActions.ArchiveChapter => "\"chapter\" — entfernt ein noch nicht geschriebenes Kapitel oder das zuletzt geschriebene.",
         BookChatActions.MoveChapter => "\"chapter\" (noch nicht geschrieben); \"changes\" = [{\"field\":\"after\",\"value\":\"N\"}] — verschiebt es hinter Kapitel N (0 = an den Anfang).",
@@ -786,9 +796,9 @@ public class GermanPrompts : PromptTemplates
         BookChatActions.ReviseChapter => "\"chapter\"; \"instructions\" = was an der geschriebenen Prosa geändert werden soll.",
         BookChatActions.PatchChapter => "\"chapter\"; \"originalText\" = exakt aus dem Kapitel kopierter Text (ein ganzer Satz oder mehr); " +
                                         "\"replacementText\" = was ihn ersetzt. Für kleine, präzise Korrekturen.",
-        BookChatActions.AddNote => "\"text\" = die zu merkende Entscheidung — nur wenn keine vorhandene Notiz (N1, N2 …) dasselbe Thema abdeckt." + " " + BookChatNoteScopeHelp,
+        BookChatActions.AddNote => "\"text\" = die zu merkende Entscheidung — nur wenn keine vorhandene Notiz (N1, N2 …) dasselbe Thema abdeckt." + " " + BookChatNoteScopeHelp + " " + BookChatVoiceKindHelp,
         BookChatActions.UpdateNote => "\"name\" = die Notiz (\"N2\"); \"text\" = ihr vollständiger neuer Text, der den alten ersetzt. " +
-                                      "Für eine Entscheidung, die eine vorhandene Notiz ändert, erweitert oder ihr widerspricht." + " " + BookChatNoteScopeHelp,
+                                      "Für eine Entscheidung, die eine vorhandene Notiz ändert, erweitert oder ihr widerspricht." + " " + BookChatNoteScopeHelp + " " + BookChatVoiceKindHelp,
         BookChatActions.ArchiveNote => "\"name\" = die Notiz (\"N2\") — entfernt eine Entscheidung, die nicht mehr gilt (bleibt im Archiv).",
         BookChatActions.SetPartRequests => "\"text\" = \"on\" oder \"off\". Schaltet zweistufige Antworten für dieses Buch ein oder aus: Wenn eingeschaltet, " +
                                            "kannst du zuerst den vollständigen Text von Kapiteln, vollständige Kapitelpläne, Figurenkarten " +
@@ -861,7 +871,7 @@ public class GermanPrompts : PromptTemplates
             return planned.Length > 0
                 ? $"Teil {s.Number} (1 Kapitel{planned} — sein Plan ist das Exposé des Kapitels):"
                 : $"Teil {s.Number}:";
-        return $"Teil {s.Number}: {s.Title} ({chapterCount} Kapitel{planned})" + (brief ? ":" : $" — Plan: {OneLine(s.Outline)}");
+        return $"Teil {s.Number}: {s.Title} ({chapterCount} Kapitel{planned})" + (brief ? ":" : $" — Plan: {Clip(OneLine(s.Outline), BookChatDigestShortOutline)}");
     }
 
     public override string ProposedLabel => "Vorgeschlagen";
@@ -984,10 +994,11 @@ public class GermanPrompts : PromptTemplates
     public override string BookChatPartCut => "\n… [hier gekürzt: der Rest passte nicht]";
 
     public override string BookChatMemorySystem =>
-        """
+        $"""
         Du führst das Gedächtnis eines Gesprächs zwischen einem Autor und seinem Co-Autor über das Buch, das sie schreiben.
         Schreibe das Gedächtnis so neu, dass es auch die neuen Nachrichten abdeckt: die Entscheidungen und Vorlieben des Autors, offene Fragen
-        und was vorgeschlagen und abgelehnt wurde. Höchstens 200 Wörter, in der Sprache, in der der Autor schreibt. Gib nur das Gedächtnis aus.
+        und was vorgeschlagen und abgelehnt wurde. Höchstens 600 Wörter, in der Sprache, in der der Autor schreibt. Gib nur das Gedächtnis aus.
+        {BookChatMemoryDetails}
         """;
 
     public override string BookChatMemoryUser(string memory, IEnumerable<string> transcript) =>
@@ -1029,6 +1040,7 @@ public class GermanPrompts : PromptTemplates
              nichts, was schon vor dem Kapitel galt oder die erfassten Veränderungen schon sagen (auch mit anderen Worten).
           "dropChanges": die Nummern ("T3") erfasster Veränderungen aus diesem Kapitel, die das Kapitel, wie es jetzt
              geschrieben ist, nicht mehr zeigt oder denen es widerspricht — sie stammen aus einer früheren Fassung. Meist leer.
+        {SummaryInnerFields}
           "state": wo die Dinge am Ende des Kapitels stehen — höchstens 12 kurze Zeilen, jede beginnt mit "- ": wo jede
              Hauptfigur ist und mit wem, Verletzungen und Zustände, wichtige Besitztümer, wer welches Geheimnis kennt, wie
              wichtige Beziehungen stehen, offene Bedrohungen und Fristen. Geh vom Stand vor dem Kapitel aus (gegeben),
@@ -1073,12 +1085,13 @@ public class GermanPrompts : PromptTemplates
         """;
 
     public override string PreWriteFixSystem(Book book) =>
-        """
+        $"""
         Du bist Lektor für Geschichten. Deine Aufgabe ist es, ein Kapitel-Exposé so umzuschreiben, dass
         alle aufgeführten Widersprüche zu den etablierten Fakten aufgelöst werden, während der
         erzählerische Zweck des Kapitels und seine wichtigsten Ereignisse erhalten bleiben.
         Gib NUR den korrigierten Text des Exposés aus — keine Überschriften, keine Erklärungen.
         Schreibe auf Deutsch.
+        {PreWriteKeepDetails}
         """;
 
     public override string PreWriteFixUser(string establishedFacts, Chapter chapter, string contradictions) =>

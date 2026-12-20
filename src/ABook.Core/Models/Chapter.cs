@@ -30,6 +30,17 @@ public class Chapter
     public string PlotThreadsJson { get; set; } = "[]";
     public string ForeshadowingNotes { get; set; } = string.Empty;
     public string PayoffNotes { get; set; } = string.Empty;
+    /// <summary>
+    /// The brief: the details agreed for this chapter, one per line, kept in the author's words. The writer must put
+    /// every one on the page and the check after writing looks for each (<see cref="ChapterBrief"/>).
+    /// </summary>
+    public string MustInclude { get; set; } = string.Empty;
+    /// <summary>The brief: what goes on inside the point-of-view character — want, fear, reasoning, choice, cost.</summary>
+    public string InnerLine { get; set; } = string.Empty;
+    /// <summary>The brief: what must not appear here — rejected ideas, and what the characters cannot know yet.</summary>
+    public string KeepOut { get; set; } = string.Empty;
+    /// <summary>When the chapter starts in the story ("2011", "2011-09", "2011-09-14" — <see cref="StoryDates"/>).</summary>
+    public string StoryDate { get; set; } = string.Empty;
     public bool IsArchived { get; set; } = false;
     /// <summary>
     /// What the chapter's prose actually tells (not the plan), with its established facts — written by the
@@ -45,6 +56,16 @@ public class Chapter
     /// chapter's writer and pre-write check start from it.
     /// </summary>
     public string StateAfter { get; set; } = string.Empty;
+    /// <summary>
+    /// What the main characters carry inside at the end of this chapter — feelings, wants, fears, beliefs, what is left
+    /// unresolved. Written by the summarizer with <see cref="StateAfter"/>; the next chapter starts from it.
+    /// </summary>
+    public string InnerAfter { get; set; } = string.Empty;
+    /// <summary>
+    /// How the important relationships stand at the end of this chapter, one per line ("Anna → Mark: …"), also written by
+    /// the summarizer. The chapters' values in order are each relationship's history.
+    /// </summary>
+    public string RelationshipsAfter { get; set; } = string.Empty;
     public DateTime CreatedAt { get; set; }
     public DateTime UpdatedAt { get; set; }
 
@@ -61,6 +82,10 @@ public class Chapter
         PlotThreadsJson = s.PlotThreadsJson;
         ForeshadowingNotes = s.ForeshadowingNotes;
         PayoffNotes = s.PayoffNotes;
+        MustInclude = s.MustInclude;
+        InnerLine = s.InnerLine;
+        KeepOut = s.KeepOut;
+        StoryDate = s.StoryDate;
     }
     [JsonIgnore] public ICollection<AgentMessage> AgentMessages { get; set; } = new List<AgentMessage>();
     [JsonIgnore] public ICollection<ChapterVersion> Versions { get; set; } = new List<ChapterVersion>();

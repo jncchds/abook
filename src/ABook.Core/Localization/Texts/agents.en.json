@@ -80,6 +80,8 @@
     "aCharacter": "a character",
     "renderChapter": "Chapter {n}",
     "outlinesCutOff": "The response was cut off before the outline list was closed (the model likely hit its token limit).",
+    "outlinesContinue": "The outlines were cut off; continuing from Section {n}…",
+    "unplacedDetails": "These agreed details of Section {n} fitted no chapter in the new breakdown, so they went to the brief of its last chapter. Move them if they belong elsewhere:\n\n{items}",
     "threadsCutOff": "The response was cut off before the thread list was closed (the model likely hit its token limit).",
     "charactersCutOff": "The response was cut off before the character list was closed (the model likely hit its token limit).",
     "sectionHasChapters": {
@@ -225,7 +227,13 @@
         "one": "{type} ({count} issue)",
         "other": "{type} ({count} issues)"
       },
+      "briefStatus": {
+        "weak": "only touched on",
+        "missing": "missing",
+        "unconfirmed": "reported as present, but its quote isn't in the text"
+      },
       "rewriteIn": " in {location}",
+      "brief": "Chapter brief: {done} of {count} covered",
       "minor": "(minor)",
       "rewrite": "Rewrite",
       "problem": "Problem",

@@ -141,6 +141,7 @@
       "upsert_location": "Место",
       "archive_location": "Место",
       "add_change": "Изменение",
+      "add_detail": "Задание на главу",
       "archive_change": "Изменение",
       "add_section": "Новая часть",
       "update_section_plan": "План части",

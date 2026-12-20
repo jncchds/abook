@@ -184,7 +184,8 @@ public class BookChatAgent : AgentBase
             .Where(n => authorText.Contains(n, StringComparison.OrdinalIgnoreCase))
             .ToList();
         var digest = Prompts.Current.BookChatDigest(book, locked, bible, characters, threads, chapters, focus, sections: sections, locations: locations,
-            changes: changes, pace: PlotThreadPace.Of(threads, chapters, sections));
+            changes: changes, pace: PlotThreadPace.Of(threads, chapters, sections),
+            ancestors: await Repo.GetAncestorPlanningContextAsync(bookId, ct));
         // Two-step replies: the model may first name the parts it needs in full. Not for the opening reply — the
         // new book has nothing to read yet.
         var twoStep = book.ChatPartRequestsEnabled && author is not null;
@@ -192,11 +193,11 @@ public class BookChatAgent : AgentBase
                      Prompts.Current.BookChatContext(digest, book.ChatMemory);
 
         var (client, config) = await GetChatClientAsync(bookId);
-        var rag = author is null || !chapters.Any(c => c.Content.Length > 0)
+        var rag = author is null || (book.BaseBookId is null && !chapters.Any(c => c.Content.Length > 0))
             ? ""
             : await GetRagContextAsync(bookId, authorText + await RevisedLabelsAsync(bookId, author), 6, LlmFactory, config, ct: ct);
 
-        var history = author is null ? [] : await HistoryAsync(bookId, author.Id);
+        var history = author is null ? [] : await HistoryAsync(bookId, author.Id, book.ChatMemoryThroughMessageId ?? 0);
         var revised = author?.RevisesMessageId is int revisedId ? await Repo.GetChatMessageAsync(bookId, revisedId) : null;
         var turn = revised is null
             ? Prompts.Current.BookChatTurn(rag, authorText)
@@ -330,7 +331,7 @@ public class BookChatAgent : AgentBase
                 BookContentRender.Json(BookContentRender.Merge(BookContentRender.Parse(before), p.Changes)),
             BookChatActions.WriteSection => p.Text ?? "",
             BookChatActions.PatchChapter => PatchPreview(before, p.OriginalText ?? "", p.ReplacementText ?? "").After,
-            BookChatActions.AddNote or BookChatActions.UpdateNote => p.Text ?? "",
+            BookChatActions.AddNote or BookChatActions.UpdateNote or BookChatActions.AddDetail => p.Text ?? "",
             BookChatActions.AddChange => $"{p.Name} — {Prompts.Current.ChangeFromChapter(p.ChapterNumber ?? 0)}: {p.Text}",
             BookChatActions.SetPartRequests => p.Text ?? "",
             _ => "",   // archives: gone; write/revise: the Writer or Editor decides
@@ -391,7 +392,8 @@ public class BookChatAgent : AgentBase
         if (targets.Count == 0) return;
         foreach (var old in await Repo.GetProposalsByStatusAsync(bookId, ChatProposalStatus.Pending))
             if (old.MessageId != reply.Id && old.Target is { } t && targets.Contains(t)
-                && t != BookContentService.NoteTarget && t != BookContentService.ChangeTarget && !t.StartsWith("prose:"))
+                && t != BookContentService.NoteTarget && t != BookContentService.ChangeTarget && t != BookContentService.DetailTarget
+                && !t.StartsWith("prose:"))
             {
                 old.Status = ChatProposalStatus.Superseded;
                 old.ResultNote = Texts.T("chat.supersededLater");
@@ -401,11 +403,20 @@ public class BookChatAgent : AgentBase
 
     // ── Context ─────────────────────────────────────────────────────────────────
 
-    /// <summary>The last few messages before <paramref name="beforeId"/>, as resent turns.</summary>
-    private async Task<IReadOnlyList<(LlmRole Role, string Content)>> HistoryAsync(int bookId, int beforeId)
+    /// <summary>The last few messages before <paramref name="beforeId"/> — and any older ones the rolling memory does not
+    /// cover yet (it is rewritten in batches), so nothing said is in neither — as resent turns.</summary>
+    private async Task<IReadOnlyList<(LlmRole Role, string Content)>> HistoryAsync(int bookId, int beforeId, int memoryThrough) =>
+        ToResend(await Repo.GetChatMessagesAsync(bookId, beforeId, PromptTemplates.BookChatHistoryMessages + MemoryLag), memoryThrough)
+            .Where(InConversation).Select(Turn).ToList();
+
+    /// <summary>Most messages that can wait for the memory: a batch short of one, with the events that do not count towards it.</summary>
+    private const int MemoryLag = 24;
+
+    /// <summary>Of the messages before the current one (oldest first): the last few, and before them those after <paramref name="memoryThrough"/>.</summary>
+    internal static IEnumerable<BookChatMessage> ToResend(IEnumerable<BookChatMessage> before, int memoryThrough)
     {
-        var recent = await Repo.GetChatMessagesAsync(bookId, beforeId, PromptTemplates.BookChatHistoryMessages);
-        return recent.Where(InConversation).Select(Turn).ToList();
+        var all = before.ToList();
+        return all.Where((m, i) => i >= all.Count - PromptTemplates.BookChatHistoryMessages || m.Id > memoryThrough);
     }
 
     /// <summary>A failed call and the "reading…" note of a two-step reply are not part of the conversation.</summary>
@@ -531,8 +542,8 @@ public class BookChatAgent : AgentBase
             BookChatRole.Author when m.RevisesMessageId is not null => Prompts.Current.BookChatPastRevision(m.Content),
             _ => m.Content,
         };
-        if (content.Length > PromptTemplates.BookChatHistoryMessageChars)
-            content = content[..PromptTemplates.BookChatHistoryMessageChars] + " …";
+        var max = m.Role == BookChatRole.Author ? PromptTemplates.BookChatHistoryAuthorChars : PromptTemplates.BookChatHistoryMessageChars;
+        if (content.Length > max) content = content[..max] + " …";
         return (m.Role == BookChatRole.Assistant ? LlmRole.Assistant : LlmRole.User, content);
     }
 

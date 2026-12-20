@@ -2,7 +2,7 @@ import { useState } from 'react'
 import { useNavigate, useParams, useSearchParams } from 'react-router-dom'
 import { useBookContext } from '../../contexts/BookContext'
 import { createChapter, archiveSection, restoreSection, updateSection, nameList, getAdjacentClarifications, updateClarification } from '../../api'
-import type { Chapter, Section } from '../../api'
+import type { Chapter, PlanBrief, Section } from '../../api'
 import { parsePlanningStream } from '../../utils/streamParsers'
 import { chapterStatusColor } from '../../utils/chapterStatus'
 import { askBreakDown, isCheckable } from '../../utils/chapterRuns'
@@ -11,6 +11,7 @@ import ActionMenu from '../../components/ActionMenu'
 import ChapterActions from '../../components/ChapterActions'
 import type { AddKind } from '../../components/ChapterActions'
 import { WriteSectionButton } from '../../components/WriteButtons'
+import { BriefFields, BriefView } from '../../components/ChapterBrief'
 import PlannedChaptersField from '../../components/PlannedChaptersField'
 import { useChapterStructure } from '../../hooks/useChapterStructure'
 import type { ChapterGroup } from '../../hooks/useChapterStructure'
@@ -25,7 +26,7 @@ type AddPlace =
 
 const placeKey = (p: AddPlace) => p.kind === 'end' || p.kind === 'start' ? p.kind : `${p.kind}:${p.chapterId}`
 
-interface SectionForm {
+interface SectionForm extends PlanBrief {
   title: string; outline: string; povCharacter: string; charactersInvolved: string; plotThreads: string
   foreshadowingNotes: string; payoffNotes: string
 }
@@ -112,6 +113,7 @@ export default function Chapters() {
       title: s.title, outline: s.outline, povCharacter: s.povCharacter,
       charactersInvolved: nameList(s.charactersInvolvedJson), plotThreads: nameList(s.plotThreadsJson),
       foreshadowingNotes: s.foreshadowingNotes, payoffNotes: s.payoffNotes,
+      mustInclude: s.mustInclude, innerLine: s.innerLine, keepOut: s.keepOut, storyDate: s.storyDate,
     })
   }
   const saveSection = async () => {
@@ -140,7 +142,7 @@ export default function Chapters() {
       </label>
       <label>
         {t('chapters.outline')}
-        <textarea rows={3} value={newOutline} onChange={e => setNewOutline(e.target.value)} />
+        <textarea rows={6} value={newOutline} onChange={e => setNewOutline(e.target.value)} />
       </label>
       <div className="actions">
         <button onClick={handleAddChapter} disabled={!newTitle.trim() || busy}>{t('common.add')}</button>
@@ -170,6 +172,7 @@ export default function Chapters() {
             <div className="blc-meta">
               {statusBadge(c.status)}
               {single && group.section && !c.isArchived && <PlannedChaptersField section={group.section} change={change} busy={busy} />}
+              {c.storyDate && <span className="blc-genre">📅 {c.storyDate}</span>}
               {c.povCharacter && <span className="blc-genre">{t('chapters.pov')}: {c.povCharacter}</span>}
               {!!c.content?.trim() && <span className="blc-lang">{t('chapters.words', { count: c.content.trim().split(/\s+/).length, words: formatNumber(c.content.trim().split(/\s+/).length) })}</span>}
             </div>
@@ -215,6 +218,7 @@ export default function Chapters() {
             </h3>
             <div className="blc-meta"><PlannedChaptersField section={s} change={change} busy={busy} /></div>
             {!editing && s.outline && <p className="blc-premise clamp-3">{s.outline}</p>}
+            {!editing && <BriefView plan={s} />}
           </div>
           {!editing && (
             <div className="item-actions">
@@ -246,10 +250,11 @@ export default function Chapters() {
         {editing && (
           <div className="card" style={{ marginBottom: '0.75rem' }}>
             {field('title', t('book.title'))}
-            {field('outline', t('chapters.overallOutline'), 5)}
+            {field('outline', t('chapters.overallOutline'), 10)}
             {field('povCharacter', t('chapters.povCharacter'))}
             {field('charactersInvolved', t('chapters.charactersList'))}
             {field('plotThreads', t('chapters.threadsList'))}
+            <BriefFields value={sectionForm!} onChange={patch => setSectionForm(f => f ? { ...f, ...patch } : f)} />
             {field('foreshadowingNotes', t('chapters.foreshadowing'), 2)}
             {field('payoffNotes', t('chapters.payoff'), 2)}
             <div className="actions">

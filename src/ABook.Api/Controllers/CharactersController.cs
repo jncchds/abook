@@ -41,6 +41,7 @@ public class CharactersController : ControllerBase
             PhysicalDescription = req.PhysicalDescription,
             Personality = req.Personality,
             Backstory = req.Backstory,
+            BirthDate = req.BirthDate?.Trim() ?? "",
             GoalMotivation = req.GoalMotivation,
             Arc = req.Arc,
             FirstAppearanceChapterNumber = req.FirstAppearanceChapterNumber,
@@ -56,6 +57,7 @@ public class CharactersController : ControllerBase
             PhysicalDescription = created.PhysicalDescription,
             Personality = created.Personality,
             Backstory = created.Backstory,
+            BirthDate = created.BirthDate,
             GoalMotivation = created.GoalMotivation,
             Arc = created.Arc,
             FirstAppearanceChapterNumber = created.FirstAppearanceChapterNumber,
@@ -82,6 +84,7 @@ public class CharactersController : ControllerBase
             PhysicalDescription = req.PhysicalDescription,
             Personality = req.Personality,
             Backstory = req.Backstory,
+            BirthDate = req.BirthDate?.Trim() ?? card.BirthDate,
             GoalMotivation = req.GoalMotivation,
             Arc = req.Arc,
             FirstAppearanceChapterNumber = req.FirstAppearanceChapterNumber,
@@ -93,6 +96,7 @@ public class CharactersController : ControllerBase
         card.PhysicalDescription = req.PhysicalDescription;
         card.Personality = req.Personality;
         card.Backstory = req.Backstory;
+        if (req.BirthDate is not null) card.BirthDate = req.BirthDate.Trim();
         card.GoalMotivation = req.GoalMotivation;
         card.Arc = req.Arc;
         card.FirstAppearanceChapterNumber = req.FirstAppearanceChapterNumber;
@@ -118,6 +122,7 @@ public class CharactersController : ControllerBase
             PhysicalDescription = card.PhysicalDescription,
             Personality = card.Personality,
             Backstory = card.Backstory,
+            BirthDate = card.BirthDate,
             GoalMotivation = card.GoalMotivation,
             Arc = card.Arc,
             FirstAppearanceChapterNumber = card.FirstAppearanceChapterNumber,
@@ -190,6 +195,7 @@ public class CharactersController : ControllerBase
     }
 }
 
+/// <param name="BirthDate">"2011", "2011-09" or "2011-09-14" in the story; left out (null) keeps it.</param>
 public record CharacterCardRequest(
     string Name,
     CharacterRole Role,
@@ -199,4 +205,5 @@ public record CharacterCardRequest(
     string GoalMotivation,
     string Arc,
     int? FirstAppearanceChapterNumber,
-    string Notes);
+    string Notes,
+    string? BirthDate = null);

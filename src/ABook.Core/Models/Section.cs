@@ -25,6 +25,12 @@ public class Section
     public string PlotThreadsJson { get; set; } = "[]";
     public string ForeshadowingNotes { get; set; } = string.Empty;
     public string PayoffNotes { get; set; } = string.Empty;
+    /// <summary>The brief of the section (see <see cref="Chapter.MustInclude"/>); a breakdown shares it out among its chapters.</summary>
+    public string MustInclude { get; set; } = string.Empty;
+    public string InnerLine { get; set; } = string.Empty;
+    public string KeepOut { get; set; } = string.Empty;
+    /// <summary>When the section starts in the story (<see cref="StoryDates"/>).</summary>
+    public string StoryDate { get; set; } = string.Empty;
     /// <summary>
     /// How many chapters the planner expects the section to need (1 by default). In an Autonomous run a section planned
     /// for more than one chapter is broken down into chapters before it is written.
@@ -48,14 +54,15 @@ public class Section
     public static readonly string[] PlanFields =
     [
         nameof(Title), nameof(Outline), nameof(PovCharacter), nameof(CharactersInvolvedJson), nameof(PlotThreadsJson),
-        nameof(ForeshadowingNotes), nameof(PayoffNotes),
+        nameof(ForeshadowingNotes), nameof(PayoffNotes), nameof(MustInclude), nameof(InnerLine), nameof(KeepOut), nameof(StoryDate),
     ];
 
     /// <summary>True when the section's plan fields equal the chapter's.</summary>
     public bool HasPlanOf(Chapter c) =>
         Title == c.Title && Outline == c.Outline && PovCharacter == c.PovCharacter
         && CharactersInvolvedJson == c.CharactersInvolvedJson && PlotThreadsJson == c.PlotThreadsJson
-        && ForeshadowingNotes == c.ForeshadowingNotes && PayoffNotes == c.PayoffNotes;
+        && ForeshadowingNotes == c.ForeshadowingNotes && PayoffNotes == c.PayoffNotes
+        && MustInclude == c.MustInclude && InnerLine == c.InnerLine && KeepOut == c.KeepOut && StoryDate == c.StoryDate;
 
     /// <summary>Copies the plan fields from a chapter; true when anything changed.</summary>
     public bool CopyPlanFrom(Chapter c)
@@ -68,6 +75,10 @@ public class Section
         PlotThreadsJson = c.PlotThreadsJson;
         ForeshadowingNotes = c.ForeshadowingNotes;
         PayoffNotes = c.PayoffNotes;
+        MustInclude = c.MustInclude;
+        InnerLine = c.InnerLine;
+        KeepOut = c.KeepOut;
+        StoryDate = c.StoryDate;
         return true;
     }
 }

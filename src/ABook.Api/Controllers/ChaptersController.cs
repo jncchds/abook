@@ -62,7 +62,11 @@ public class ChaptersController : ControllerBase
             BookId = bookId,
             SectionId = req.SectionId,
             Title = req.Title,
-            Outline = req.Outline
+            Outline = req.Outline,
+            MustInclude = ChapterBrief.Text(ChapterBrief.Items(req.MustInclude)),
+            InnerLine = req.InnerLine?.Trim() ?? "",
+            KeepOut = req.KeepOut?.Trim() ?? "",
+            StoryDate = req.StoryDate?.Trim() ?? "",
         };
         Chapter created;
         try
@@ -160,8 +164,15 @@ public class ChaptersController : ControllerBase
 
         var contentCleared = string.IsNullOrEmpty(req.Content) && !string.IsNullOrEmpty(chapter.Content);
         var contentChanged = req.Content != chapter.Content && !string.IsNullOrEmpty(req.Content);
+        // The brief and the date are kept when the request leaves them out.
+        var mustInclude = req.MustInclude is null ? chapter.MustInclude : ChapterBrief.Text(ChapterBrief.Items(req.MustInclude));
+        var innerLine = req.InnerLine?.Trim() ?? chapter.InnerLine;
+        var keepOut = req.KeepOut?.Trim() ?? chapter.KeepOut;
+        var storyDate = req.StoryDate?.Trim() ?? chapter.StoryDate;
         var anyChange = req.Content != chapter.Content || req.Title != chapter.Title
-                        || req.Outline != chapter.Outline || req.Status != chapter.Status;
+                        || req.Outline != chapter.Outline || req.Status != chapter.Status
+                        || mustInclude != chapter.MustInclude || innerLine != chapter.InnerLine
+                        || keepOut != chapter.KeepOut || storyDate != chapter.StoryDate;
 
         // Every edit is a version (an edit on top of the author's own last version amends it — see EditSources).
         if (anyChange)
@@ -179,6 +190,7 @@ public class ChaptersController : ControllerBase
                 PlotThreadsJson = chapter.PlotThreadsJson,
                 ForeshadowingNotes = chapter.ForeshadowingNotes,
                 PayoffNotes = chapter.PayoffNotes,
+                MustInclude = mustInclude, InnerLine = innerLine, KeepOut = keepOut, StoryDate = storyDate,
                 CreatedBy = "user",
                 HasEmbeddings = false
             };
@@ -279,8 +291,10 @@ public class ChaptersController : ControllerBase
 /// <param name="SameSection">Join the anchor's section instead of starting a new section after it.</param>
 /// <param name="SectionId">Put it in this section (at its end, or after <paramref name="AfterChapterId"/> of it).</param>
 public record CreateChapterRequest(int Number, string Title, string Outline, int? AfterChapterId = null, bool AtStart = false,
-    bool SameSection = false, int? SectionId = null);
+    bool SameSection = false, int? SectionId = null, string? MustInclude = null, string? InnerLine = null,
+    string? KeepOut = null, string? StoryDate = null);
 public record MoveToSectionRequest(int SectionId, int? AfterChapterId);
 public record MoveChapterRequest(int? AfterChapterId, bool AtStart = false);
 public record SplitChapterRequest(string FirstOutline, string SecondTitle, string SecondOutline);
-public record UpdateChapterRequest(string Title, string Outline, string Content, ChapterStatus Status);
+public record UpdateChapterRequest(string Title, string Outline, string Content, ChapterStatus Status,
+    string? MustInclude = null, string? InnerLine = null, string? KeepOut = null, string? StoryDate = null);

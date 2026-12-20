@@ -352,16 +352,16 @@ internal static class MetadataExport
     // ── Characters & plot threads ─────────────────────────────────────────────
 
     private static List<(string, string?)> CharacterFields(CharacterCard c) =>
-        CharacterFields(c.Name, c.Role, c.PhysicalDescription, c.Personality, c.Backstory, c.GoalMotivation, c.Arc, c.FirstAppearanceChapterNumber, c.Notes);
+        CharacterFields(c.Name, c.Role, c.PhysicalDescription, c.Personality, c.Backstory, c.BirthDate, c.GoalMotivation, c.Arc, c.FirstAppearanceChapterNumber, c.Notes);
 
     private static List<(string, string?)> CharacterFields(CharacterCardVersion v) =>
-        CharacterFields(v.Name, v.Role, v.PhysicalDescription, v.Personality, v.Backstory, v.GoalMotivation, v.Arc, v.FirstAppearanceChapterNumber, v.Notes);
+        CharacterFields(v.Name, v.Role, v.PhysicalDescription, v.Personality, v.Backstory, v.BirthDate, v.GoalMotivation, v.Arc, v.FirstAppearanceChapterNumber, v.Notes);
 
     private static List<(string, string?)> CharacterFields(
-        string name, CharacterRole role, string looks, string personality, string backstory,
+        string name, CharacterRole role, string looks, string personality, string backstory, string birthDate,
         string goal, string arc, int? firstChapter, string notes) =>
     [
-        ("Name", name), ("Role", role.ToString()), ("Appearance", looks), ("Personality", personality),
+        ("Name", name), ("Role", role.ToString()), ("Born", birthDate), ("Appearance", looks), ("Personality", personality),
         ("Backstory", backstory), ("Goal / motivation", goal), ("Arc", arc),
         ("First appears", firstChapter is int n ? M("Chapter {n}", new { n = n.ToString() }) : null), ("Notes", notes),
     ];
@@ -435,11 +435,21 @@ internal static class MetadataExport
 
     // ── Chapters (planning and versions — never the prose) ────────────────────
 
+    private static List<(string, string?)> ChapterFields(Chapter c) =>
+        ChapterFields(c.Title, c.PovCharacter, c.CharactersInvolvedJson, c.PlotThreadsJson, c.Outline, c.ForeshadowingNotes, c.PayoffNotes,
+            c.MustInclude, c.InnerLine, c.KeepOut, c.StoryDate);
+
+    private static List<(string, string?)> ChapterFields(ChapterVersion v) =>
+        ChapterFields(v.Title, v.PovCharacter, v.CharactersInvolvedJson, v.PlotThreadsJson, v.Outline, v.ForeshadowingNotes, v.PayoffNotes,
+            v.MustInclude, v.InnerLine, v.KeepOut, v.StoryDate);
+
     private static List<(string, string?)> ChapterFields(
-        string title, string pov, string charactersJson, string threadsJson, string outline, string foreshadowing, string payoff) =>
+        string title, string pov, string charactersJson, string threadsJson, string outline, string foreshadowing, string payoff,
+        string mustInclude, string innerLine, string keepOut, string storyDate) =>
     [
         ("Title", title), ("POV", pov), ("Characters", JsonList(charactersJson)), ("Plot threads", JsonList(threadsJson)),
         ("Outline", outline), ("Foreshadowing", foreshadowing), ("Payoff", payoff),
+        ("Must include", mustInclude), ("Inner line", innerLine), ("Keep out", keepOut), ("Story date", storyDate),
     ];
 
     private static IEnumerable<Ev> ChapterEvents(List<Chapter> chapters, IReadOnlyList<ChapterVersion> allVersions)
@@ -453,15 +463,15 @@ internal static class MetadataExport
 
             // The outline as planned: the first version kept it, otherwise only the current one is known.
             var planned = first is null
-                ? ChapterFields(c.Title, c.PovCharacter, c.CharactersInvolvedJson, c.PlotThreadsJson, c.Outline, c.ForeshadowingNotes, c.PayoffNotes)
-                : ChapterFields(first.Title, first.PovCharacter, first.CharactersInvolvedJson, first.PlotThreadsJson, first.Outline, first.ForeshadowingNotes, first.PayoffNotes);
+                ? ChapterFields(c)
+                : ChapterFields(first);
             yield return new Ev(c.CreatedAt, Cat.Planning, Role(AgentRole.ChaptersAgent), M("Chapter {n} outlined", new { n = c.Number.ToString() }), Fields(planned), label);
 
             var previousPlan  = planned;
             var previousWords = 0;
             foreach (var v in versions)
             {
-                var plan  = ChapterFields(v.Title, v.PovCharacter, v.CharactersInvolvedJson, v.PlotThreadsJson, v.Outline, v.ForeshadowingNotes, v.PayoffNotes);
+                var plan  = ChapterFields(v);
                 var words = WordCount(v.Content);
                 var delta = v == first ? "" : $" ({(words - previousWords >= 0 ? "+" : "−")}{Math.Abs(words - previousWords):N0})";
                 var title = v.CreatedBy switch
@@ -483,7 +493,7 @@ internal static class MetadataExport
             }
 
             // Planning edited after the last version (older outline edits didn't create versions).
-            var now = ChapterFields(c.Title, c.PovCharacter, c.CharactersInvolvedJson, c.PlotThreadsJson, c.Outline, c.ForeshadowingNotes, c.PayoffNotes);
+            var now = ChapterFields(c);
             var late = Diff(previousPlan, now);
             if (late.Length > 0)
                 yield return new Ev(c.UpdatedAt, Cat.Planning, Author, M("Chapter {n} planning updated", new { n = c.Number.ToString() }), late, label);
@@ -764,9 +774,10 @@ internal static class MetadataExport
         {
             var words = WordCount(c.Content);
             chapterHtml.Append(Item($"{Esc(M("Chapter {n}", new { n = c.Number.ToString() }))}: {Esc(c.Title)} <span class=\"chap\">{Esc(c.Status.ToString())}{(words > 0 ? " · " + Esc(M("{count} words", new { count = words })) : "")}</span>",
-                Fields(ChapterFields(c.Title, c.PovCharacter, c.CharactersInvolvedJson, c.PlotThreadsJson, c.Outline, c.ForeshadowingNotes, c.PayoffNotes)
+                Fields(ChapterFields(c)
                     .Where(f => f.Item1 != "Title")
-                    .Append(("Summary", c.Summary)))));
+                    .Append(("Summary", c.Summary)).Append(("State after", c.StateAfter))
+                    .Append(("Inner state", c.InnerAfter)).Append(("Relationships", c.RelationshipsAfter)))));
         }
         if (chapters.Count == 0) chapterHtml.Append(none);
         Section("chapters", "Chapters", chapterHtml.ToString());

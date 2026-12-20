@@ -17,6 +17,10 @@ public class ChapterVersion
     public string PlotThreadsJson { get; set; } = "[]";
     public string ForeshadowingNotes { get; set; } = string.Empty;
     public string PayoffNotes { get; set; } = string.Empty;
+    public string MustInclude { get; set; } = string.Empty;
+    public string InnerLine { get; set; } = string.Empty;
+    public string KeepOut { get; set; } = string.Empty;
+    public string StoryDate { get; set; } = string.Empty;
     /// <summary>Which process created this version: "agent:Writer", "agent:Editor", "user", etc.</summary>
     public string CreatedBy { get; set; } = string.Empty;
     public bool IsActive { get; set; }

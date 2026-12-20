@@ -69,8 +69,9 @@ public enum ClarificationSource { Planner, PhaseNote, Author, Imported, ChatSumm
 /// What a clarification is, which decides where it reaches the prompts: a Memo goes with the premise; Rules get a block of
 /// their own that the writer must never break (and the checker flags breaking); State says how things stand during its
 /// chapters (next to the chapter's outline); Style is a how-to-write instruction (next to the tone and style).
+/// Voice is a sample passage whose voice the prose of its chapters should match (a character grows up: one per life stage).
 /// </summary>
-public enum ClarificationKind { Memo, Rule, State, Style }
+public enum ClarificationKind { Memo, Rule, State, Style, Voice }
 
 public enum AgentRunPersistStatus
 {

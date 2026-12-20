@@ -136,6 +136,11 @@ public class BookRepository : IBookRepository
             .GroupBy(c => c.BookId)
             .ToDictionaryAsync(g => g.Key, g => g.OrderBy(x => x.SortOrder).ToList(), ct);
 
+        var changesByBook = (await _db.StoryChanges.AsNoTracking()
+            .Where(c => ancestorIds.Contains(c.BookId) && !c.IsArchived).ToListAsync(ct)).ToLookup(c => c.BookId);
+        var locationsByBook = (await _db.LocationCards.AsNoTracking()
+            .Where(l => ancestorIds.Contains(l.BookId) && !l.IsArchived).ToListAsync(ct)).ToLookup(l => l.BookId);
+
         // The first id after the book itself is its direct parent.
         return ancestorIds
             .Where(books.ContainsKey)
@@ -145,7 +150,9 @@ public class BookRepository : IBookRepository
                 charactersByBook.GetValueOrDefault(id) ?? [],
                 threadsByBook.GetValueOrDefault(id) ?? [],
                 chaptersByBook.GetValueOrDefault(id) ?? [],
-                IsDirectParent: id == ancestorIds[0]))
+                IsDirectParent: id == ancestorIds[0],
+                StoryChanges.Lines(changesByBook[id].ToList(), chaptersByBook.GetValueOrDefault(id) ?? [],
+                    charactersByBook.GetValueOrDefault(id) ?? [], locationsByBook[id].ToList())))
             .ToList();
     }
 
@@ -664,6 +671,10 @@ public class BookRepository : IBookRepository
             active.PlotThreadsJson = version.PlotThreadsJson;
             active.ForeshadowingNotes = version.ForeshadowingNotes;
             active.PayoffNotes = version.PayoffNotes;
+            active.MustInclude = version.MustInclude;
+            active.InnerLine = version.InnerLine;
+            active.KeepOut = version.KeepOut;
+            active.StoryDate = version.StoryDate;
             active.CreatedBy = version.CreatedBy;
             active.CreatedAt = DateTime.UtcNow;
             version = active;
@@ -692,6 +703,10 @@ public class BookRepository : IBookRepository
             chapter.PlotThreadsJson = version.PlotThreadsJson;
             chapter.ForeshadowingNotes = version.ForeshadowingNotes;
             chapter.PayoffNotes = version.PayoffNotes;
+            chapter.MustInclude = version.MustInclude;
+            chapter.InnerLine = version.InnerLine;
+            chapter.KeepOut = version.KeepOut;
+            chapter.StoryDate = version.StoryDate;
             chapter.UpdatedAt = DateTime.UtcNow;
         }
 
@@ -781,6 +796,10 @@ public class BookRepository : IBookRepository
                 chapter.PlotThreadsJson = version.PlotThreadsJson;
                 chapter.ForeshadowingNotes = version.ForeshadowingNotes;
                 chapter.PayoffNotes = version.PayoffNotes;
+                chapter.MustInclude = version.MustInclude;
+                chapter.InnerLine = version.InnerLine;
+                chapter.KeepOut = version.KeepOut;
+                chapter.StoryDate = version.StoryDate;
                 chapter.UpdatedAt = DateTime.UtcNow;
             }
 
@@ -1024,6 +1043,7 @@ public class BookRepository : IBookRepository
                 row.PhysicalDescription = card.PhysicalDescription;
                 row.Personality = card.Personality;
                 row.Backstory = card.Backstory;
+                row.BirthDate = card.BirthDate;
                 row.GoalMotivation = card.GoalMotivation;
                 row.Arc = card.Arc;
                 row.FirstAppearanceChapterNumber = card.FirstAppearanceChapterNumber;
@@ -1394,6 +1414,7 @@ public class BookRepository : IBookRepository
             latest.PhysicalDescription = version.PhysicalDescription;
             latest.Personality = version.Personality;
             latest.Backstory = version.Backstory;
+            latest.BirthDate = version.BirthDate;
             latest.GoalMotivation = version.GoalMotivation;
             latest.Arc = version.Arc;
             latest.FirstAppearanceChapterNumber = version.FirstAppearanceChapterNumber;
@@ -1443,6 +1464,7 @@ public class BookRepository : IBookRepository
         card.PhysicalDescription = version.PhysicalDescription;
         card.Personality = version.Personality;
         card.Backstory = version.Backstory;
+        card.BirthDate = version.BirthDate;
         card.GoalMotivation = version.GoalMotivation;
         card.Arc = version.Arc;
         card.FirstAppearanceChapterNumber = version.FirstAppearanceChapterNumber;
@@ -1461,6 +1483,7 @@ public class BookRepository : IBookRepository
             PhysicalDescription = card.PhysicalDescription,
             Personality = card.Personality,
             Backstory = card.Backstory,
+            BirthDate = card.BirthDate,
             GoalMotivation = card.GoalMotivation,
             Arc = card.Arc,
             FirstAppearanceChapterNumber = card.FirstAppearanceChapterNumber,

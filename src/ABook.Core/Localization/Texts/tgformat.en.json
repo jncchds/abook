@@ -121,6 +121,7 @@
       "upsert_location": "Location",
       "archive_location": "Location",
       "add_change": "Change",
+      "add_detail": "Chapter brief",
       "archive_change": "Change",
       "add_section": "New section",
       "update_section_plan": "Section plan",

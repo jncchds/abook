@@ -147,12 +147,23 @@ export interface Book {
   sections?: Section[]
 }
 
+/** The brief of a chapter or section: what was agreed for it, which the writer must follow and the checker checks. */
+export interface PlanBrief {
+  /** Details the text has to contain, one per line. */
+  mustInclude: string
+  /** What the POV character wants, fears, tells themselves and decides. */
+  innerLine: string
+  keepOut: string
+  /** When it begins in the story: "2011", "2011-09" or "2011-09-14". */
+  storyDate: string
+}
+
 /**
  * A part of the plan spanning one or more chapters (by default one). Same plan fields as a chapter, no prose. A
  * section starts with its chapter's plan; editing it changes its single chapter's plan too while the two match, and a
  * chapter's edits never change its section. With several chapters, its plan is the overall one.
  */
-export interface Section {
+export interface Section extends PlanBrief {
   id: number
   bookId: number
   /** Counts active sections in order; an archived section keeps its last number. */
@@ -186,9 +197,11 @@ export interface CreateBookRequest {
   language?: string
   mode?: BookMode
   baseBookId?: number
+  /** With a base book: its characters, locations and open plot threads come along (default true). */
+  carryOver?: boolean
 }
 
-export interface Chapter {
+export interface Chapter extends PlanBrief {
   id: number
   bookId: number
   /** Display number: counts active chapters in book order. An archived chapter keeps the number it last had. */
@@ -209,6 +222,12 @@ export interface Chapter {
   isArchived?: boolean
   /** What the written prose tells, with the facts it establishes (Interactive books). */
   summary?: string
+  /** Where things stand after the written chapter; the next chapter starts from it. */
+  stateAfter?: string
+  /** What each character carries inside after it, one line each ("- Name: …"). */
+  innerAfter?: string
+  /** How the relationships stand after it ("- Name → Name: …"). */
+  relationshipsAfter?: string
   createdAt: string
   updatedAt: string
 }
@@ -454,7 +473,7 @@ export const RECOMMENDED_MAX_SECTION_CHAPTERS = 10
 export const updateSection = (bookId: number, sectionId: number, data: Partial<{
   title: string; outline: string; povCharacter: string; charactersInvolved: string; plotThreads: string
   foreshadowingNotes: string; payoffNotes: string; plannedChapters: number
-}>) => api.put<StructureResult>(`/books/${bookId}/sections/${sectionId}`, data)
+} & PlanBrief>) => api.put<StructureResult>(`/books/${bookId}/sections/${sectionId}`, data)
 /** Moves a section with its chapters after `afterSectionId` (null = to the start). */
 export const moveSection = (bookId: number, sectionId: number, afterSectionId: number | null) =>
   api.post<StructureResult>(`/books/${bookId}/sections/${sectionId}/move`, { afterSectionId, atStart: afterSectionId === null })
@@ -652,6 +671,8 @@ export interface CharacterCard {
   bookId: number
   name: string
   role: string
+  /** In the story: "1995", "1995-04" or "1995-04-12". */
+  birthDate: string
   physicalDescription: string
   personality: string
   backstory: string
@@ -673,6 +694,8 @@ export interface CharacterCardVersion {
   versionNumber: number
   name: string
   role: string
+  /** In the story: "1995", "1995-04" or "1995-04-12". */
+  birthDate: string
   physicalDescription: string
   personality: string
   backstory: string
@@ -713,7 +736,7 @@ export interface Clarification {
   isOpen: boolean
   /** Who answered (or added) it when not in the web UI, e.g. "Telegram · @anna · Writers' room". */
   origin?: string | null
-  /** Where it reaches the prompts: with the premise (Memo), as a rule never to break, as the current state, as style. */
+  /** Where it reaches the prompts: with the premise (Memo), as a rule never to break, as the current state, as style, as a voice sample. */
   kind: ClarificationKind
   /** First / last chapter it applies to (ids; null = from the start / to the end). Both null = the whole book. */
   fromChapterId?: number | null
@@ -724,8 +747,8 @@ export interface Clarification {
   createdAt: string
   updatedAt: string
 }
-export type ClarificationKind = 'Memo' | 'Rule' | 'State' | 'Style'
-export const CLARIFICATION_KINDS: ClarificationKind[] = ['Memo', 'Rule', 'State', 'Style']
+export type ClarificationKind = 'Memo' | 'Rule' | 'State' | 'Style' | 'Voice'
+export const CLARIFICATION_KINDS: ClarificationKind[] = ['Memo', 'Rule', 'State', 'Style', 'Voice']
 /** What a create or edit sends: the kind and range are kept when left out. */
 export interface ClarificationInput {
   question: string
@@ -936,7 +959,7 @@ export interface ChapterVersionMeta {
   wordCount: number
   createdAt: string
 }
-export interface ChapterVersionFull {
+export interface ChapterVersionFull extends PlanBrief {
   id: number
   chapterId: number
   bookId: number

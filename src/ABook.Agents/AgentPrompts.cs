@@ -175,7 +175,7 @@ public static class RagQueries
 /// Parsed reply markers ("None", <see cref="PreWriteNoIssuesMarker"/>, "## Editorial Notes") and JSON keys and enum
 /// values stay English in every language.
 /// </summary>
-public class PromptTemplates
+public partial class PromptTemplates
 {
     // ══ Language ═══════════════════════════════════════════════════════════════
 
@@ -238,6 +238,7 @@ public class PromptTemplates
           "name" (string), "role" ("Protagonist"|"Antagonist"|"Supporting"|"Minor"),
           "physicalDescription" (string), "personality" (string), "backstory" (string),
           "goalMotivation" (string), "arc" (string - how the character changes over the story),
+          {BirthDateField},
           "firstAppearanceChapterNumber" (int or null - the number of the section of the book, in order,
             where the character first appears), "notes" (string).
         Include all characters necessary to tell the story. Be thorough.
@@ -269,12 +270,13 @@ public class PromptTemplates
         with more events than one chapter can hold is told in several chapters.
         Return a JSON array where each element (one section) has these exact fields:
           "number" (int - the section's number, 1, 2, 3, …), "title" (string),
-          "outline" (string - 3-6 sentence synopsis including key events and decisions),
+          "outline" (string - {OutlineSpec}),
           "povCharacter" (string - whose point of view this section is written from),
           "charactersInvolved" (array of strings - names of all characters appearing),
           "plotThreads" (array of strings - names of plot threads active in this section),
           "foreshadowingNotes" (string - any seeds to plant that pay off later; empty string if none),
           "payoffNotes" (string - any earlier foreshadowing being paid off; empty string if none),
+        {PlanBriefFields},
           "chapters" (int - how many chapters this section needs: 1 for most, 2 or 3 only for a section
             whose events clearly need more room).
         All string values in the JSON must be written in {PromptPlaceholders.Language}.
@@ -318,6 +320,8 @@ public class PromptTemplates
         - Never narrate a character's change in summary ("I was no longer…", "I had become…", "something in her shifted").
           Change shows in what they do, choose and say. A character's arc is where they are heading over the whole book,
           not something to resolve or announce in this chapter.
+
+        {WriterInnerLife}
         """;
 
     public virtual string IllustratorSystem =>
@@ -560,6 +564,7 @@ public class PromptTemplates
         ClarificationKind.Rule => "rule",
         ClarificationKind.State => "state",
         ClarificationKind.Style => "style",
+        ClarificationKind.Voice => "voice sample",
         _ => "memo",
     };
 
@@ -587,9 +592,9 @@ public class PromptTemplates
     /// <summary>The author's notes that apply while one chapter is worked on, by kind (<see cref="ClarificationKind"/>).</summary>
     public sealed record ChapterNotes(
         IReadOnlyList<Clarification> Memos, IReadOnlyList<Clarification> Rules,
-        IReadOnlyList<Clarification> States, IReadOnlyList<Clarification> Styles)
+        IReadOnlyList<Clarification> States, IReadOnlyList<Clarification> Styles, IReadOnlyList<Clarification> Voices)
     {
-        public static readonly ChapterNotes None = new([], [], [], []);
+        public static readonly ChapterNotes None = new([], [], [], [], []);
     }
 
     /// <summary>
@@ -600,7 +605,7 @@ public class PromptTemplates
     {
         var applying = AnsweredClarifications(clarifications).Where(c => ClarificationScope.Applies(c, chapter, chapters)).ToList();
         IReadOnlyList<Clarification> Of(ClarificationKind kind) => applying.Where(c => c.Kind == kind).ToList();
-        return new(Of(ClarificationKind.Memo), Of(ClarificationKind.Rule), Of(ClarificationKind.State), Of(ClarificationKind.Style));
+        return new(Of(ClarificationKind.Memo), Of(ClarificationKind.Rule), Of(ClarificationKind.State), Of(ClarificationKind.Style), Of(ClarificationKind.Voice));
     }
 
     private string NoteLines(IEnumerable<Clarification> notes, bool withRange) =>
@@ -611,7 +616,8 @@ public class PromptTemplates
     /// The premise with the author's notes appended. Use it wherever the premise reaches a prompt, so decisions made in the
     /// clarification round are never lost. With <paramref name="notes"/> (one chapter is worked on) only its memos come
     /// along — its rules, state and style have blocks of their own (<see cref="ChapterNotesBlock"/>). Without (planning,
-    /// the whole book), every note comes along by kind, the ones for some chapters only marked with their range.
+    /// the whole book), every note comes along by kind, the ones for some chapters only marked with their range — except
+    /// the voice samples, which only matter where prose is written, edited or checked.
     /// </summary>
     public string Premise(Book book, ChapterNotes? notes = null)
     {
@@ -634,7 +640,8 @@ public class PromptTemplates
 
     /// <summary>
     /// The chapter's rules, state and style notes as blocks of their own, for the writer, the editor and the checker of
-    /// that chapter (its memos go with the premise). Empty when there are none.
+    /// that chapter (its memos go with the premise). Empty when there are none. The voice samples are separate
+    /// (<see cref="VoiceBlock"/>): an outline has no voice to check.
     /// </summary>
     public string ChapterNotesBlock(ChapterNotes notes) => RulesBlock(notes) + StyleBlock(notes) + StateBlock(notes);
 
@@ -674,7 +681,8 @@ public class PromptTemplates
         return $"{book.Premise}\n\n{BookChatNotesHeading}\n" +
                string.Join("\n", answered.Select((c, i) =>
                    $"[N{i + 1}] {NoteTag(c)}" +
-                   QuestionAndAnswer(c.Question.Trim(), c.Answer.Trim()).TrimEnd().Replace("\n", " ")));
+                   QuestionAndAnswer(c.Question.Trim(),
+                       c.Kind == ClarificationKind.Voice ? Clip(c.Answer.Trim(), 300) : c.Answer.Trim()).TrimEnd().Replace("\n", " ")));
     }
 
     /// <summary>"(rule, chapters 3–5) " — a note's kind and range for the book chat; empty for a memo on the whole book.</summary>
@@ -716,8 +724,10 @@ public class PromptTemplates
         $"[End of Chapter {previous.Number}: {previous.Title}]\n\n" + string.Join("\n\n", tailParagraphs);
 
     /// <summary>Joins retrieved RAG chunks into one passage block.</summary>
-    public string RagPassages(IEnumerable<(int ChapterNumber, string Text)> chunks) =>
-        string.Join("\n\n---\n\n", chunks.Select(c => $"[{Chapter(c.ChapterNumber)}]\n{c.Text}"));
+    /// <remarks>A passage of an earlier book of the series names that book, so it is not taken for this book's chapter.</remarks>
+    public string RagPassages(IEnumerable<(int ChapterNumber, string Text, string? FromBook)> chunks) =>
+        string.Join("\n\n---\n\n", chunks.Select(c =>
+            $"{(c.FromBook is { } title ? PassageFromBook(title, c.ChapterNumber) : $"[{Chapter(c.ChapterNumber)}]")}\n{c.Text}"));
 
     /// <summary>Joins passage blocks retrieved by separate RAG queries.</summary>
     public static string JoinRagGroups(IEnumerable<string> groups) => string.Join("\n\n===\n\n", groups);
@@ -765,7 +775,7 @@ public class PromptTemplates
                 sb.AppendLine($"- {KeyCharactersLabel}:");
                 foreach (var c in a.Characters.Take(12))
                 {
-                    sb.Append($"  - {c.Name} ({c.Role})");
+                    sb.Append($"  - {c.Name} ({c.Role}{BornText(c)})");
                     if (!string.IsNullOrWhiteSpace(c.GoalMotivation)) sb.Append($": {c.GoalMotivation}");
                     if (!string.IsNullOrWhiteSpace(c.Personality)) sb.Append($" | {PersonalityLabel}: {c.Personality}");
                     if (!string.IsNullOrWhiteSpace(c.Arc)) sb.Append($" | {ArcLabel}: {c.Arc}");
@@ -782,12 +792,17 @@ public class PromptTemplates
 
             if (a.Chapters.Count > 0)
             {
+                // What the chapters tell as written (their plan only when they have no summary).
                 sb.AppendLine($"- {ChapterSynopsesLabel}:");
                 var chapters = a.IsDirectParent ? a.Chapters : a.Chapters.TakeLast(5);
                 foreach (var ch in chapters)
-                    if (!string.IsNullOrWhiteSpace(ch.Outline))
-                        sb.AppendLine($"  - {ChapterShort(ch.Number)} \"{ch.Title}\": {ch.Outline}");
+                    if (Gist(ch).Trim().Length > 0)
+                        sb.AppendLine($"  - {ChapterShort(ch.Number)} \"{ch.Title}\": {Clip(OneLine(Gist(ch)), 1_200)}");
             }
+
+            // The cards above tell how the characters started: this is who they have become.
+            AppendChanges(sb, a);
+            AppendEnding(sb, a);
         }
 
         return sb.ToString().Trim();
@@ -868,7 +883,11 @@ public class PromptTemplates
         """;
 
     public string CharacterSummary(IEnumerable<CharacterCard> characters) =>
-        string.Join("\n", characters.Select(c => $"- {c.Name} ({c.Role}): {c.GoalMotivation}. {ArcLabel}: {c.Arc}"));
+        string.Join("\n", characters.Select(c => $"- {c.Name} ({c.Role}{BornText(c)}): {c.GoalMotivation}. {ArcLabel}: {c.Arc}"));
+
+    /// <summary>", born 1995-04" — empty without a birth date.</summary>
+    protected string BornText(CharacterCard c) =>
+        string.IsNullOrWhiteSpace(c.BirthDate) ? "" : $", {BirthDateLabel}: {c.BirthDate.Trim()}";
 
     public string PlotThreadsUser(
         Book book, StoryBible bible, IEnumerable<CharacterCard> characters,
@@ -975,15 +994,17 @@ public class PromptTemplates
     // ══ Section breakdown ══════════════════════════════════════════════════════
 
     public virtual string SectionBreakdownSystem =>
-        """
+        $"""
         You are a creative writing Planner. A section of a book (one part of its story) needs more room than one
         chapter: divide it into consecutive chapters that together tell exactly the section's events, in order,
         each with a clear purpose and a natural ending point. Do not add events the section's outline does not
         imply, and do not take events from the sections before or after it.
         Return a JSON array, one element per chapter in order, each with these exact fields:
-          "title" (string), "outline" (string - 3-6 sentence synopsis of this chapter's events and decisions),
+          "title" (string), "outline" (string - {OutlineSpec}),
           "povCharacter" (string), "charactersInvolved" (array of strings), "plotThreads" (array of strings),
-          "foreshadowingNotes" (string; empty string if none), "payoffNotes" (string; empty string if none).
+          "foreshadowingNotes" (string; empty string if none), "payoffNotes" (string; empty string if none),
+        {PlanBriefFields}.
+        {BreakdownShareRule}
         IMPORTANT: Output ONLY a raw JSON array. Do not include any text, explanation, or markdown outside it.
         """;
 
@@ -994,7 +1015,7 @@ public class PromptTemplates
         Section section, int? chapterCount, string ancestorReference)
     {
         var plan = string.Join("\n", sections.Select(s =>
-            (s.Id == section.Id ? "→ " : "  ") + $"Section {s.Number}: {s.Title} — {OneLine(s.Outline)}"));
+            (s.Id == section.Id ? "→ " : "  ") + $"Section {s.Number}: {s.Title} — {Clip(OneLine(s.Outline), 600)}"));
         return $"""
             Book title: {book.Title}
             Genre: {book.Genre}
@@ -1012,6 +1033,7 @@ public class PromptTemplates
             {(section.PovCharacter.Length > 0 ? $"Point of view: {section.PovCharacter}" : "")}
             {(section.ForeshadowingNotes.Length > 0 ? $"Foreshadowing to plant: {section.ForeshadowingNotes}" : "")}
             {(section.PayoffNotes.Length > 0 ? $"Payoff due: {section.PayoffNotes}" : "")}
+            {SectionBrief(section)}
             Characters involved: {string.Join(", ", ParseNames(section.CharactersInvolvedJson))}
             Plot threads: {string.Join(", ", ParseNames(section.PlotThreadsJson))}
 
@@ -1034,18 +1056,33 @@ public class PromptTemplates
         if (sectionChapters.Count < 2)
             // A one-chapter section mirrors its chapter's plan — unless the author wrote it differently (it may hold
             // instructions for the whole section): then it goes along too.
-            return string.IsNullOrWhiteSpace(section.Outline) || section.Outline.Trim() == chapter.Outline.Trim()
-                ? ""
-                : $"\n## {Section(section.Number)}: {section.Title}\n{SectionOutlineLabel}: {section.Outline.Trim()}\n";
+            return (string.IsNullOrWhiteSpace(section.Outline) || section.Outline.Trim() == chapter.Outline.Trim()
+                       ? ""
+                       : $"\n## {Section(section.Number)}: {section.Title}\n{SectionOutlineLabel}: {section.Outline.Trim()}\n")
+                   + UnplacedBlock(section, sectionChapters);
         var sb = new StringBuilder();
         sb.AppendLine($"\n## {Section(section.Number)}: {section.Title}");
         sb.AppendLine(SectionPartOf(sectionChapters.ToList().FindIndex(c => c.Id == chapter.Id) + 1, sectionChapters.Count));
         if (!string.IsNullOrWhiteSpace(section.Outline)) sb.AppendLine($"{SectionOutlineLabel}: {section.Outline}");
         sb.AppendLine($"{SectionChaptersLabel}:");
         foreach (var c in sectionChapters)
-            sb.AppendLine($"{(c.Id == chapter.Id ? "→" : "-")} {Chapter(c.Number)}: {c.Title} — {Gist(c)}");
-        return sb.ToString();
+            sb.AppendLine($"{(c.Id == chapter.Id ? "→" : "-")} {Chapter(c.Number)}: {c.Title} — {Clip(OneLine(Gist(c)), 800)}");
+        return sb + UnplacedBlock(section, sectionChapters);
     }
+
+    /// <summary>
+    /// The section's agreed details that no chapter's brief has (added to the section later, or lost in a breakdown), so
+    /// they are never silently dropped.
+    /// </summary>
+    private string UnplacedBlock(Section section, IReadOnlyList<Chapter> chapters)
+    {
+        var unplaced = ChapterBrief.Unplaced(section.MustInclude, chapters.Select(c => c.MustInclude));
+        return unplaced.Count == 0 ? "" : $"{UnplacedDetailsLabel}:\n{ChapterBrief.Text(unplaced)}\n";
+    }
+
+    /// <summary>A section's brief and date, for dividing it into chapters.</summary>
+    protected string SectionBrief(Section s) =>
+        BriefBlock(s.MustInclude, s.InnerLine, s.KeepOut) + TimeBlock(s.StoryDate, null, []);
 
     public virtual string SectionPartOf(int part, int count) =>
         $"This chapter is part {part} of {count} of this section. Write only its own share of the section's events.";
@@ -1124,6 +1161,8 @@ public class PromptTemplates
                 sb.AppendLine($"{WorldRulesLabel}: {bible.WorldRules}");
             if (!string.IsNullOrWhiteSpace(bible.SettingDescription))
                 sb.AppendLine($"{SettingLabel}: {bible.SettingDescription}");
+            if (!string.IsNullOrWhiteSpace(bible.TimePeriod))
+                sb.AppendLine($"{TimePeriodLabel}: {bible.TimePeriod}");
         }
 
         if (cards.Count > 0)
@@ -1136,6 +1175,8 @@ public class PromptTemplates
                     sb.AppendLine($"  {AppearanceLabel}: {card.PhysicalDescription}");
                 if (!string.IsNullOrWhiteSpace(card.Personality))
                     sb.AppendLine($"  {PersonalityLabel}: {card.Personality}");
+                if (!string.IsNullOrWhiteSpace(card.Backstory))
+                    sb.AppendLine($"  {BackstoryLabel}: {card.Backstory}");
                 if (!string.IsNullOrWhiteSpace(card.GoalMotivation))
                     sb.AppendLine($"  {GoalLabel}: {card.GoalMotivation}");
                 if (!string.IsNullOrWhiteSpace(card.Arc))
@@ -1184,11 +1225,12 @@ public class PromptTemplates
     /// <summary>
     /// What the editor needs to know beyond the prose when it revises or expands a chapter: the premise with the chapter's
     /// memos, the chapter's plan (and its section's), the Story Bible, characters and threads it involves, and the
-    /// author's style, state and rules for this chapter. Appended to the editor's system prompt.
+    /// author's style, voice samples, state and rules for this chapter. Appended to the editor's system prompt.
     /// </summary>
+    /// <param name="storyContext">The story's time and the state the chapter starts from, rendered.</param>
     public string EditorChapterContext(Book book, Chapter chapter, ChapterNotes notes, string sectionContext,
         StoryBible? bible, IReadOnlyList<CharacterCard> cards, IReadOnlyList<PlotThread> threads,
-        IReadOnlyList<LocationCard>? locations = null)
+        IReadOnlyList<LocationCard>? locations = null, string storyContext = "")
     {
         var sb = new StringBuilder();
         sb.AppendLine($"\n{EditorPlanHeading}");
@@ -1197,8 +1239,9 @@ public class PromptTemplates
         sb.AppendLine($"\n{Chapter(chapter.Number)}: {chapter.Title}");
         if (!string.IsNullOrWhiteSpace(chapter.Outline)) sb.AppendLine($"{OutlineLabel}: {chapter.Outline.Trim()}");
         if (chapter.PovCharacter.Length > 0) sb.AppendLine($"{PovLabel}: {chapter.PovCharacter}");
+        sb.Append(BriefBlock(chapter)).Append(storyContext);
         sb.Append(WriterContext(bible, cards, threads, ChapterRag.Empty, locations));
-        sb.Append(StyleBlock(notes)).Append(StateBlock(notes)).Append(RulesBlock(notes));
+        sb.Append(StyleBlock(notes)).Append(VoiceBlock(notes)).Append(StateBlock(notes)).Append(RulesBlock(notes));
         return sb.ToString();
     }
 
@@ -1310,11 +1353,15 @@ public class PromptTemplates
     // ══ Book chat (Interactive books) ══════════════════════════════════════════
 
     /// <summary>Most characters of book digest sent with each chat request; older chapters shrink to fit.</summary>
-    public const int BookChatDigestBudget = 24_000;
+    public const int BookChatDigestBudget = 32_000;
     /// <summary>Chat messages sent verbatim with each request — older ones only reach the model through the rolling memory.</summary>
     public const int BookChatHistoryMessages = 6;
-    /// <summary>Longest a resent chat message may be; longer ones are cut.</summary>
+    /// <summary>Longest a resent reply or event may be; longer ones are cut.</summary>
     public const int BookChatHistoryMessageChars = 1_500;
+    /// <summary>Longest a resent message of the author's may be: their words carry the details, so only a huge paste is cut.</summary>
+    public const int BookChatHistoryAuthorChars = 12_000;
+    /// <summary>The length long outlines are cut to in the digest when the book outgrows its budget.</summary>
+    public const int BookChatDigestShortOutline = 600;
     /// <summary>Messages that fall out of the window before the rolling memory is rewritten to cover them.</summary>
     public const int BookChatMemoryBatch = 6;
 
@@ -1410,6 +1457,7 @@ public class PromptTemplates
               them in front of them: never thank the author for them or call them what the author sent, shared, pasted or
               gave you ("the pieces you've sent", "the excerpts you shared", "from what you provided"). Speak of the book
               itself — "in Chapter 3 Mara…", "the Story Bible says…".
+            {{BookChatBriefRules}}
             {{stage}}
 
             Example reply:
@@ -1450,8 +1498,8 @@ public class PromptTemplates
                                      "true of it from that chapter on (one or two sentences). For lasting development — an injury, a new " +
                                      "loyalty, a ruined building — instead of rewriting the card, which tells how it starts.",
         BookChatActions.ArchiveChange => "\"name\" = the change (\"T2\") — removes a change that no longer holds (kept in the archive).",
-        BookChatActions.AddChapter => "\"changes\" among title, outline (3-6 sentences: the key events and decisions), povCharacter, " +
-                                      "charactersInvolved and plotThreads (comma-separated names), foreshadowingNotes, payoffNotes. " +
+        BookChatActions.AddChapter => "\"changes\" among title, outline (" + OutlineSpec + "), povCharacter, " +
+                                      "charactersInvolved and plotThreads (comma-separated names), foreshadowingNotes, payoffNotes, " + BookChatBriefFields + " " +
                                       "Added after the last chapter, in a section of its own; with \"section\" = N it is added at the end of " +
                                       "Section N; with \"chapter\" = N it is inserted after Chapter N instead (0 = at the start).",
         BookChatActions.AddSection => "\"changes\" with the same fields as add_chapter (the section's plan) plus chapters (how many chapters " +
@@ -1468,6 +1516,7 @@ public class PromptTemplates
                                         "than it has must be broken down first.",
         BookChatActions.BreakDownSection => "\"section\" (nothing in it written); optional \"changes\" = [{\"field\":\"chapters\",\"value\":\"N\"}]. " +
                                             "The planner divides the section into chapters; the chapters come back as new proposals.",
+        BookChatActions.AddDetail => BookChatAddDetailHelp,
         BookChatActions.UpdateChapterOutline => "\"chapter\"; \"changes\" with the same fields as add_chapter.",
         BookChatActions.ArchiveChapter => "\"chapter\" — removes a chapter not written yet, or the last written one.",
         BookChatActions.MoveChapter => "\"chapter\" (not written yet); \"changes\" = [{\"field\":\"after\",\"value\":\"N\"}] — moves it after Chapter N (0 = to the start).",
@@ -1475,9 +1524,9 @@ public class PromptTemplates
         BookChatActions.ReviseChapter => "\"chapter\"; \"instructions\" = what to change in the written prose.",
         BookChatActions.PatchChapter => "\"chapter\"; \"originalText\" = text copied exactly from the chapter (a whole sentence or more); " +
                                         "\"replacementText\" = what replaces it. For small, precise fixes.",
-        BookChatActions.AddNote => "\"text\" = the decision to remember — only when no existing note (N1, N2 …) covers the same subject." + " " + BookChatNoteScopeHelp,
+        BookChatActions.AddNote => "\"text\" = the decision to remember — only when no existing note (N1, N2 …) covers the same subject." + " " + BookChatNoteScopeHelp + " " + BookChatVoiceKindHelp,
         BookChatActions.UpdateNote => "\"name\" = the note (\"N2\"); \"text\" = its complete new text, replacing the old one. " +
-                                      "For a decision that changes, extends or contradicts an existing note." + " " + BookChatNoteScopeHelp,
+                                      "For a decision that changes, extends or contradicts an existing note." + " " + BookChatNoteScopeHelp + " " + BookChatVoiceKindHelp,
         BookChatActions.ArchiveNote => "\"name\" = the note (\"N2\") — removes a decision that no longer holds (kept in the archive).",
         BookChatActions.SetPartRequests => "\"text\" = \"on\" or \"off\". Turns two-step replies on or off for this book: when on, " +
                                            "you may first ask for the full text of chapters, full chapter plans, character cards " +
@@ -1554,7 +1603,8 @@ public class PromptTemplates
         Book book, bool bibleLocked, StoryBible? bible, IReadOnlyList<CharacterCard> characters, IReadOnlyList<PlotThread> threads,
         IReadOnlyList<Chapter> chapters, IReadOnlyCollection<string> focusNames, int budget = BookChatDigestBudget,
         IReadOnlyList<Section>? sections = null, IReadOnlyList<LocationCard>? locations = null,
-        IReadOnlyList<StoryChangeLine>? changes = null, IReadOnlyDictionary<int, ThreadPace>? pace = null)
+        IReadOnlyList<StoryChangeLine>? changes = null, IReadOnlyDictionary<int, ThreadPace>? pace = null,
+        IReadOnlyList<AncestorBookContext>? ancestors = null)
     {
         var head = new StringBuilder();
         head.AppendLine(DigestHeading);
@@ -1575,7 +1625,7 @@ public class PromptTemplates
         foreach (var c in characters)
         {
             if (focus.Contains(c.Name)) { AppendCharacterCard(c, head); continue; }
-            head.Append($"- {c.Name} ({c.Role})");
+            head.Append($"- {c.Name} ({c.Role}{BornText(c)})");
             if (!string.IsNullOrWhiteSpace(c.GoalMotivation)) head.Append($": {c.GoalMotivation}");
             if (!string.IsNullOrWhiteSpace(c.PhysicalDescription)) head.Append($" | {DigestLooksLabel}: {c.PhysicalDescription}");
             head.AppendLine();
@@ -1600,6 +1650,11 @@ public class PromptTemplates
             }
         }
         head.Append(DigestChanges(changes ?? []));
+        head.Append(SeriesBlock(ancestors ?? []));
+        // Where the story stands now: what the next chapter starts from.
+        if (ChapterOrdering.InOrder(chapters.Where(ChapterOrdering.IsWritten)).LastOrDefault() is { } latest
+            && StateText(latest.StateAfter, latest.InnerAfter, latest.RelationshipsAfter) is { Length: > 0 } stands)
+            head.AppendLine($"\n{DigestStateHeading(latest.Number)}\n{stands}");
 
         var bySection = sections?.Where(s => !s.IsArchived).ToDictionary(s => s.Id);
         if (bySection is { Count: > 0 })
@@ -1610,19 +1665,26 @@ public class PromptTemplates
         else head.AppendLine($"\n{DigestChaptersHeading}");
         if (chapters.Count == 0) head.AppendLine(NoneYet);
 
-        string Line(Chapter c, bool brief) =>
-            brief
-                ? $"{c.Number}. {c.Title} [{(c.Content.Length > 0 ? WrittenTag : OutlineOnlyTag)}]"
-                : c.Content.Length > 0
-                    ? $"{c.Number}. {c.Title} [{WrittenTag}] — {Gist(c)}"
-                    : $"{c.Number}. {c.Title} [{OutlineOnlyTag}] — {PlannedLabel}: {c.Outline}";
+        // 0 = in full, 1 = the outline (or summary) cut short, 2 = the title only.
+        string Line(Chapter c, int cut)
+        {
+            var date = c.StoryDate.Trim().Length > 0 ? $" ({c.StoryDate.Trim()})" : "";
+            if (cut == 2) return $"{c.Number}. {c.Title}{date} [{(c.Content.Length > 0 ? WrittenTag : OutlineOnlyTag)}]";
+            string Cut(string text) => cut == 1 ? Clip(text, BookChatDigestShortOutline) : text;
+            return c.Content.Length > 0
+                ? $"{c.Number}. {c.Title}{date} [{WrittenTag}] — {Cut(Gist(c))}"
+                : $"{c.Number}. {c.Title}{date} [{OutlineOnlyTag}] — {PlannedLabel}: {Cut(c.Outline)}{Cut(BriefFieldsText(c))}";
+        }
 
-        // Shrink the oldest chapters first; the latest five always keep their full line.
+        // Cut the oldest chapters first. The latest five and the ones around the next chapter to write go last, and
+        // never lose more than the length of their outline.
         var ordered = chapters.OrderBy(c => c.Number).ToList();
-        var brief = new bool[ordered.Count];
+        var next = ordered.FindIndex(c => c.Content.Trim().Length == 0);
+        bool Kept(int i) => i >= ordered.Count - 5 || (next >= 0 && Math.Abs(i - next) <= 1);
+        var cuts = new int[ordered.Count];
         string Lines()
         {
-            if (bySection is not { Count: > 0 }) return string.Join("\n", ordered.Select((c, i) => Line(c, brief[i])));
+            if (bySection is not { Count: > 0 }) return string.Join("\n", ordered.Select((c, i) => Line(c, cuts[i])));
             var sb = new StringBuilder();
             int? current = null;
             for (var i = 0; i < ordered.Count; i++)
@@ -1633,20 +1695,38 @@ public class PromptTemplates
                     current = c.SectionId;
                     var own = Enumerable.Range(0, ordered.Count).Where(j => ordered[j].SectionId == c.SectionId).ToList();
                     if (c.SectionId is int id && bySection.TryGetValue(id, out var s))
-                        sb.AppendLine(BookChatSectionLine(s, own.Count, own.All(j => brief[j])));
+                        sb.AppendLine(BookChatSectionLine(s, own.Count, own.All(j => cuts[j] == 2)));
                 }
-                sb.AppendLine("  " + Line(c, brief[i]));
+                sb.AppendLine("  " + Line(c, cuts[i]));
             }
             return sb.ToString().TrimEnd();
         }
         var text = Lines();
-        for (int i = 0; i < ordered.Count - 5 && head.Length + text.Length > budget; i++)
+        void CutTo(int cut, bool kept)
         {
-            brief[i] = true;
-            text = Lines();
+            for (int i = 0; i < ordered.Count && head.Length + text.Length > budget; i++)
+            {
+                if (Kept(i) != kept || cuts[i] >= cut) continue;
+                cuts[i] = cut;
+                text = Lines();
+            }
         }
+        CutTo(1, kept: false);
+        CutTo(2, kept: false);
+        CutTo(1, kept: true);
         var digest = head + text;
         return digest.Length <= budget ? digest : digest[..budget] + "\n…";
+    }
+
+    /// <summary>An unwritten chapter's brief on its digest line, under the names the chat's actions use; "" without one.</summary>
+    private static string BriefFieldsText(Chapter c)
+    {
+        var parts = new List<string>();
+        var items = ChapterBrief.Items(c.MustInclude);
+        if (items.Count > 0) parts.Add($"mustInclude: {string.Join("; ", items)}");
+        if (c.InnerLine.Trim().Length > 0) parts.Add($"innerLine: {OneLine(c.InnerLine)}");
+        if (c.KeepOut.Trim().Length > 0) parts.Add($"keepOut: {OneLine(c.KeepOut)}");
+        return string.Concat(parts.Select(p => " | " + p));
     }
 
     /// <summary>
@@ -1661,7 +1741,7 @@ public class PromptTemplates
             return planned.Length > 0
                 ? $"Section {s.Number} (1 chapter{planned} — its plan is the chapter's outline):"
                 : $"Section {s.Number}:";
-        return $"Section {s.Number}: {s.Title} ({chapterCount} chapters{planned})" + (brief ? ":" : $" — plan: {OneLine(s.Outline)}");
+        return $"Section {s.Number}: {s.Title} ({chapterCount} chapters{planned})" + (brief ? ":" : $" — plan: {Clip(OneLine(s.Outline), BookChatDigestShortOutline)}");
     }
 
     public virtual string ProposedLabel => "Proposed";
@@ -1917,10 +1997,11 @@ public class PromptTemplates
         string.Join("\n", fields.Where(kv => !string.IsNullOrWhiteSpace(kv.Value)).Select(kv => $"{kv.Key}: {kv.Value.Trim()}"));
 
     public virtual string BookChatMemorySystem =>
-        """
+        $"""
         You keep the memory of a conversation between an author and their co-author about the book they are writing.
         Rewrite the memory so it also covers the new messages: the author's decisions and preferences, open questions,
-        and what was proposed and rejected. At most 200 words, in the language the author writes in. Output only the memory.
+        and what was proposed and rejected. At most 600 words, in the language the author writes in. Output only the memory.
+        {BookChatMemoryDetails}
         """;
 
     public virtual string BookChatMemoryUser(string memory, IEnumerable<string> transcript) =>
@@ -1960,6 +2041,7 @@ public class PromptTemplates
              nothing the recorded changes already say (in other words too).
           "dropChanges": the numbers ("T3") of recorded changes from this chapter that the chapter, as written now, no
              longer shows or contradicts — they come from an earlier version of it. Usually empty.
+        {SummaryInnerFields}
           "state": where things stand at the end of the chapter — at most 12 short lines, each starting with "- ": where
              each main character is and with whom, injuries and conditions, important possessions, who knows which
              secret, how key relationships stand, open threats and deadlines. Start from the state before the chapter
@@ -2059,6 +2141,7 @@ public class PromptTemplates
         chapter's narrative purpose and key events.
         Output ONLY the corrected outline text — no headings, no explanations.
         Write in {book.Language}.
+        {PreWriteKeepDetails}
         """;
 
     public virtual string PreWriteFixUser(string establishedFacts, Chapter chapter, string contradictions) =>
@@ -2469,7 +2552,7 @@ public class PromptTemplates
 
     protected void AppendCharacterCard(CharacterCard card, StringBuilder sb)
     {
-        sb.AppendLine($"\n**{card.Name}** ({card.Role})");
+        sb.AppendLine($"\n**{card.Name}** ({card.Role}{BornText(card)})");
         if (!string.IsNullOrWhiteSpace(card.PhysicalDescription))
             sb.AppendLine($"  {AppearanceLabel}: {card.PhysicalDescription}");
         if (!string.IsNullOrWhiteSpace(card.Personality))

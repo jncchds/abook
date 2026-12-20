@@ -141,6 +141,7 @@
       "upsert_location": "Miejsce",
       "archive_location": "Miejsce",
       "add_change": "Zmiana",
+      "add_detail": "Wytyczne rozdziału",
       "archive_change": "Zmiana",
       "add_section": "Nowa część",
       "update_section_plan": "Plan części",

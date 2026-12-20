@@ -11,6 +11,8 @@ public class CharacterCard
     public string PhysicalDescription { get; set; } = string.Empty;
     public string Personality { get; set; } = string.Empty;
     public string Backstory { get; set; } = string.Empty;
+    /// <summary>When the character was born, in story time (<see cref="StoryDates"/>); with a chapter's date it gives their age there.</summary>
+    public string BirthDate { get; set; } = string.Empty;
     public string GoalMotivation { get; set; } = string.Empty;
     public string Arc { get; set; } = string.Empty;
     public int? FirstAppearanceChapterNumber { get; set; }

@@ -198,7 +198,7 @@ public class BookChatSectionApplyTests
         {
             var section = (await Repo.GetSectionAsync(bookId, sectionId))!;
             var current = (await Repo.GetChaptersAsync(bookId)).Where(c => c.SectionId == sectionId).ToList();
-            return new BreakdownPlan(section, current, [.. parts]);
+            return new BreakdownPlan(section, current, [.. parts], []);
         }
     }
 
@@ -314,6 +314,40 @@ public class BookChatSectionApplyTests
         // Apart now: the section's plan no longer reaches the chapter.
         await h.Content.UpdateSectionPlanAsync(1, h.Store.Sections[0].Id, new Dictionary<string, string> { ["outline"] = "They flee." });
         Assert.Equal(("They flee.", "Out the gate."), (h.Store.Sections[0].Outline, chapter.Outline));
+    }
+
+    private static RawChatAction Detail(string text, int? chapter = null, int? section = null) =>
+        new(BookChatActions.AddDetail, "", chapter, null, [], null, null, null, text, null, section);
+
+    [Fact]
+    public async Task AddDetail_AddsToTheBrief_AndUndoTakesOnlyThatOut()
+    {
+        var h = Create();
+        h.Store.AddSection("One", ("One", ""));
+        var chapter = h.Store.Chapters[0];
+        chapter.MustInclude = "- She keeps his scarf";
+
+        // Two replies, each with its own detail: neither replaces the other.
+        var first = Assert.Single(await ProposeAndApplyAsync(h, Detail("He laughs first\nShe keeps his scarf", chapter: 1)));
+        var second = Assert.Single(await ProposeAndApplyAsync(h, Detail("Rain on the tram window", chapter: 1)));
+        Assert.Equal((ChatProposalStatus.Applied, ChatProposalStatus.Applied), (first.Status, second.Status));
+        Assert.Equal("- She keeps his scarf\n- He laughs first\n- Rain on the tram window", chapter.MustInclude);
+        Assert.Equal("One outline.", chapter.Outline);
+
+        await h.Executor.UndoAsync(1, first.Id, CancellationToken.None);
+        Assert.Equal(ChatProposalStatus.Undone, first.Status);
+        Assert.Equal("- She keeps his scarf\n- Rain on the tram window", chapter.MustInclude);
+    }
+
+    [Fact]
+    public async Task AddDetail_ToASection_KeepsItForTheBreakdown()
+    {
+        var h = Create();
+        var sea = h.Store.AddSection("Sea", ("Storm", ""), ("Calm", ""));
+        var p = Assert.Single(await ProposeAndApplyAsync(h, Detail("The letter burns", section: 1)));
+        Assert.Equal(ChatProposalStatus.Applied, p.Status);
+        Assert.Equal("- The letter burns", sea.MustInclude);
+        Assert.All(h.Store.Chapters, c => Assert.Equal("", c.MustInclude));
     }
 
     [Fact]

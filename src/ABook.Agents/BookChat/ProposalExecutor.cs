@@ -75,6 +75,8 @@ public class ProposalExecutor(
 
     /// <summary>True when the target no longer reads as the change left it (edited since): undo would discard that edit.</summary>
     public async Task<bool> IsUndoStaleAsync(int bookId, ChatProposal p) =>
+        // Undoing an added detail takes out only that detail, whatever else changed in the plan.
+        p.Type != BookChatActions.AddDetail &&
         p.Target is not null && p.AfterJson is not null && await content.RenderAsync(bookId, p.Target) != p.AfterJson;
 
     // ── Apply ───────────────────────────────────────────────────────────────────
@@ -335,8 +337,10 @@ public class ProposalExecutor(
     {
         var applied = quick.Where(p => p.Status == ChatProposalStatus.Applied).ToList();
         var outlined = applied
-            .Where(p => p.Type is BookChatActions.AddChapter or BookChatActions.UpdateChapterOutline)
-            .Select(p => (Proposal: p, ChapterId: TargetIdOrZero(p, "chapter:")))
+            .Where(p => p.Type is BookChatActions.AddChapter or BookChatActions.UpdateChapterOutline or BookChatActions.AddDetail)
+            .Select(p => (Proposal: p, ChapterId: p.Type == BookChatActions.AddDetail
+                ? ChatActionPayload.FromJson(p.PayloadJson).ChapterId ?? 0
+                : TargetIdOrZero(p, "chapter:")))
             .Where(x => x.ChapterId > 0)
             .ToList();
         var addedSections = applied
@@ -404,7 +408,7 @@ public class ProposalExecutor(
                 actions.Add(Raw(BookChatActions.WriteChapter, Texts.T("chat.writeLabel", new { name }), chapter: chapter.Number));
                 lines.Add(Texts.T("chat.outlineReady", new { name }));
             }
-            else if (added.Type == BookChatActions.UpdateChapterOutline)
+            else if (added.Type is BookChatActions.UpdateChapterOutline or BookChatActions.AddDetail)
             {
                 actions.Add(Raw(BookChatActions.ReviseChapter, Texts.T("chat.reviseToOutlineLabel", new { name }), chapter: chapter.Number,
                     instructions: Prompts.Current.BookChatReviseToOutline));
@@ -658,6 +662,18 @@ public class ProposalExecutor(
             }
             case BookChatActions.UpdateChapterOutline:
                 return (await content.UpdateChapterOutlineAsync(bookId, a.ChapterId!.Value, a.Changes), null);
+            case BookChatActions.AddDetail:
+            {
+                int? chapterId = a.SectionId is not null ? null : a.ChapterId ?? await AddedChapterIdAsync(bookId, p);
+                var change = chapterId is int id
+                    ? await content.AddDetailAsync(bookId, id, a.Text ?? "")
+                    : await content.AddSectionDetailAsync(bookId, a.SectionId!.Value, a.Text ?? "");
+                // What was really added (the rest was there already): the undo takes out only that.
+                p.PayloadJson = (a with { ChapterId = chapterId, Text = change.After }).ToJson();
+                // Of its own from now on: one detail's undo never waits for another's.
+                p.Target = $"{BookContentService.DetailTarget}:{p.Id}";
+                return (change, null);
+            }
             case BookChatActions.ArchiveChapter:
                 return (await content.ArchiveLastChapterAsync(bookId, a.ChapterId!.Value), null);
             case BookChatActions.AddNote:
@@ -1111,7 +1127,8 @@ public class ProposalExecutor(
         var list = string.Join("\n", parts.Select((c, i) => $"{i + 1}. **{c.Title}** — {c.Outline}"));
         var message = await chat.ProposeAsync(bookId,
             Texts.T("chat.divided", new { name, count = parts.Count, list }) +
-            (current.Count == 1 ? Texts.T("chat.dividedFirst") : "."),
+            (current.Count == 1 ? Texts.T("chat.dividedFirst") : ".") +
+            (plan.Unplaced.Count > 0 ? "\n\n" + PlannerAgent.UnplacedNote(plan) : ""),
             actions, maxActions: actions.Count);
 
         if (current.Count == 1
@@ -1155,6 +1172,9 @@ public class ProposalExecutor(
                 BookChatActions.AddChapter => await content.ArchiveLastChapterAsync(bookId, TargetId(p, "chapter:")),
                 BookChatActions.UpdateChapterOutline => await content.UpdateChapterOutlineAsync(bookId, a.ChapterId!.Value,
                     BookContentRender.Parse(before).Where(kv => kv.Key != "number").ToDictionary()),
+                BookChatActions.AddDetail => a.SectionId is int detailSection
+                    ? await content.RemoveSectionDetailAsync(bookId, detailSection, a.Text ?? "")
+                    : await content.RemoveDetailAsync(bookId, a.ChapterId!.Value, a.Text ?? ""),
                 BookChatActions.ArchiveChapter => await content.RestoreLastChapterAsync(bookId, a.ChapterId!.Value),
                 BookChatActions.MoveChapter => await content.MoveChapterAsync(bookId, a.ChapterId!.Value,
                     a.UndoAtStart ? null : a.UndoAfterChapterId),

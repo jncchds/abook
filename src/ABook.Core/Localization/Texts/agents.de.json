@@ -80,6 +80,8 @@
     "aCharacter": "einer Figur",
     "renderChapter": "Kapitel {n}",
     "outlinesCutOff": "Die Antwort brach ab, bevor die Exposé-Liste geschlossen war (das Modell hat wohl sein Token-Limit erreicht).",
+    "outlinesContinue": "Die Exposés wurden abgeschnitten; weiter ab Teil {n}…",
+    "unplacedDetails": "Diese vereinbarten Details von Teil {n} kamen bei der Aufteilung in kein Kapitel; sie stehen jetzt in den Vorgaben des letzten Kapitels. Verschiebe sie, falls sie woanders hingehören:\n\n{items}",
     "threadsCutOff": "Die Antwort brach ab, bevor die Liste der Handlungsstränge geschlossen war (das Modell hat wohl sein Token-Limit erreicht).",
     "charactersCutOff": "Die Antwort brach ab, bevor die Figurenliste geschlossen war (das Modell hat wohl sein Token-Limit erreicht).",
     "sectionHasChapters": {
@@ -225,7 +227,13 @@
         "one": "{type} ({count} Problem)",
         "other": "{type} ({count} Probleme)"
       },
+      "briefStatus": {
+        "weak": "nur gestreift",
+        "missing": "fehlt",
+        "unconfirmed": "als vorhanden gemeldet, aber das Zitat steht nicht im Text"
+      },
       "rewriteIn": " in {location}",
+      "brief": "Kapitelvorgaben: {done} von {count} erfüllt",
       "minor": "(geringfügig)",
       "rewrite": "Umschreiben",
       "problem": "Problem",

@@ -24,6 +24,7 @@ public sealed class BookRewinder(AppDbContext db) : IBookRewinder
         nameof(Chapter.Title), nameof(Chapter.Outline), nameof(Chapter.Content), nameof(Chapter.Status),
         nameof(Chapter.PovCharacter), nameof(Chapter.CharactersInvolvedJson), nameof(Chapter.PlotThreadsJson),
         nameof(Chapter.ForeshadowingNotes), nameof(Chapter.PayoffNotes),
+        nameof(Chapter.MustInclude), nameof(Chapter.InnerLine), nameof(Chapter.KeepOut), nameof(Chapter.StoryDate),
     ];
 
     public async Task<DateTime?> EarliestAsync(int bookId, CancellationToken ct = default) =>
@@ -325,7 +326,7 @@ public sealed class BookRewinder(AppDbContext db) : IBookRewinder
             Title = chapter.Title, Outline = chapter.Outline, Content = chapter.Content, Status = chapter.Status,
             PovCharacter = chapter.PovCharacter, CharactersInvolvedJson = chapter.CharactersInvolvedJson,
             PlotThreadsJson = chapter.PlotThreadsJson, ForeshadowingNotes = chapter.ForeshadowingNotes,
-            PayoffNotes = chapter.PayoffNotes, CreatedBy = CreatedBy, IsActive = true, CreatedAt = now,
+            PayoffNotes = chapter.PayoffNotes, MustInclude = chapter.MustInclude, InnerLine = chapter.InnerLine, KeepOut = chapter.KeepOut, StoryDate = chapter.StoryDate, CreatedBy = CreatedBy, IsActive = true, CreatedAt = now,
         };
         db.ChapterVersions.Add(version);
         await db.SaveChangesAsync(ct);

@@ -10,6 +10,7 @@ import { parseCharactersStream } from '../../utils/streamParsers'
 import PhaseActionBar from '../../components/PhaseActionBar'
 import ActionMenu from '../../components/ActionMenu'
 import CharacterVisualPanel from '../../components/CharacterVisualPanel'
+import { CharacterJourney } from '../../components/ChapterBrief'
 import StoryChangesPanel from '../../components/StoryChangesPanel'
 import { useStoryChanges } from '../../hooks/useStoryChanges'
 import { enumLabel, formatDateTime, useT } from '../../i18n'
@@ -150,6 +151,9 @@ export default function Characters() {
           <h3>{t('characters.add')}</h3>
           <label>{t('characters.name')}<input autoFocus value={charForm.name ?? ''} onChange={e => setCharForm(f => ({ ...f, name: e.target.value }))} /></label>
           <label>{t('characters.role')}<select value={charForm.role ?? 'Supporting'} onChange={e => setCharForm(f => ({ ...f, role: e.target.value }))}>{['Protagonist','Antagonist','Supporting','Minor'].map(r => <option key={r} value={r}>{enumLabel(t, 'characterRole', r)}</option>)}</select></label>
+          <label>{t('characters.birthDate')}<input placeholder="1995-04" value={charForm.birthDate ?? ''} onChange={e => setCharForm(f => ({ ...f, birthDate: e.target.value }))} />
+            <span className="hint">{t('characters.birthDateHint')}</span>
+          </label>
           <label>{t('characters.physicalDescription')}<textarea rows={2} value={charForm.physicalDescription ?? ''} onChange={e => setCharForm(f => ({ ...f, physicalDescription: e.target.value }))} /></label>
           <label>{t('characters.personality')}<textarea rows={2} value={charForm.personality ?? ''} onChange={e => setCharForm(f => ({ ...f, personality: e.target.value }))} /></label>
           <label>{t('characters.backstory')}<textarea rows={2} value={charForm.backstory ?? ''} onChange={e => setCharForm(f => ({ ...f, backstory: e.target.value }))} /></label>
@@ -200,6 +204,9 @@ export default function Characters() {
                 <div className="char-edit-form">
                   <label>{t('characters.name')}<input autoFocus value={charForm.name ?? ch.name} onChange={e => setCharForm(f => ({ ...f, name: e.target.value }))} /></label>
                   <label>{t('characters.role')}<select value={charForm.role ?? ch.role} onChange={e => setCharForm(f => ({ ...f, role: e.target.value }))}>{['Protagonist','Antagonist','Supporting','Minor'].map(r => <option key={r} value={r}>{enumLabel(t, 'characterRole', r)}</option>)}</select></label>
+                  <label>{t('characters.birthDate')}<input placeholder="1995-04" value={charForm.birthDate ?? ch.birthDate ?? ''} onChange={e => setCharForm(f => ({ ...f, birthDate: e.target.value }))} />
+                    <span className="hint">{t('characters.birthDateHint')}</span>
+                  </label>
                   <label>{t('characters.physicalDescription')}<textarea rows={2} value={charForm.physicalDescription ?? ch.physicalDescription ?? ''} onChange={e => setCharForm(f => ({ ...f, physicalDescription: e.target.value }))} /></label>
                   <label>{t('characters.personality')}<textarea rows={2} value={charForm.personality ?? ch.personality ?? ''} onChange={e => setCharForm(f => ({ ...f, personality: e.target.value }))} /></label>
                   <label>{t('characters.backstory')}<textarea rows={2} value={charForm.backstory ?? ch.backstory ?? ''} onChange={e => setCharForm(f => ({ ...f, backstory: e.target.value }))} /></label>
@@ -224,12 +231,14 @@ export default function Characters() {
                   <div className="blc-meta">
                     <span className={"char-role-badge role-" + ch.role?.toLowerCase()}>{enumLabel(t, 'characterRole', ch.role)}</span>
                   </div>
+                  {ch.birthDate && <p className="blc-premise"><em>{t('characters.birthDate')}:</em> {ch.birthDate}</p>}
                   {ch.physicalDescription && <p className="blc-premise"><em>{t('characters.appearance')}:</em> {ch.physicalDescription}</p>}
                   {ch.personality && <p className="blc-premise"><em>{t('characters.personality')}:</em> {ch.personality}</p>}
                   {ch.goalMotivation && <p className="blc-premise"><em>{t('characters.goal')}:</em> {ch.goalMotivation}</p>}
                   {ch.arc && <p className="blc-premise"><em>{t('characters.arc')}:</em> {ch.arc}</p>}
                   <StoryChangesPanel bookId={bookId} chapters={book.chapters ?? []} changes={storyChanges} setChanges={setStoryChanges}
                     characterCardId={ch.id} editable={canEdit} />
+                  <CharacterJourney character={ch} chapters={book.chapters ?? []} />
                   <CharacterVisualPanel
                     key={`${ch.id}-${ch.visualPrompt ?? ''}`}
                     bookId={bookId}

@@ -15,7 +15,7 @@ public static class BookContentRender
 
     /// <summary>Character fields the chat may change; the name identifies the card and is not one of them.</summary>
     public static readonly string[] CharacterFields =
-        ["role", "physicalDescription", "personality", "backstory", "goalMotivation", "arc", "firstAppearanceChapterNumber", "notes"];
+        ["role", "birthDate", "physicalDescription", "personality", "backstory", "goalMotivation", "arc", "firstAppearanceChapterNumber", "notes"];
 
     public static readonly string[] ThreadFields =
         ["description", "type", "status", "introducedChapterNumber", "resolvedChapterNumber", "payoff"];
@@ -24,7 +24,11 @@ public static class BookContentRender
     public static readonly string[] LocationFields = ["description", "rules", "notes"];
 
     public static readonly string[] ChapterFields =
-        ["title", "outline", "povCharacter", "charactersInvolved", "plotThreads", "foreshadowingNotes", "payoffNotes"];
+        ["title", "outline", "povCharacter", "charactersInvolved", "plotThreads", "foreshadowingNotes", "payoffNotes",
+         MustIncludeField, "innerLine", "keepOut", "storyDate"];
+
+    /// <summary>The brief's list of agreed details, one per line (<see cref="ChapterBrief"/>).</summary>
+    public const string MustIncludeField = "mustInclude";
 
     private static readonly JsonSerializerOptions Options = new()
     {
@@ -46,6 +50,7 @@ public static class BookContentRender
     {
         ["name"] = c.Name,
         ["role"] = c.Role.ToString(),
+        ["birthDate"] = c.BirthDate,
         ["physicalDescription"] = c.PhysicalDescription,
         ["personality"] = c.Personality,
         ["backstory"] = c.Backstory,
@@ -84,6 +89,10 @@ public static class BookContentRender
         ["plotThreads"] = string.Join(", ", AgentBase.ParseNameList(c.PlotThreadsJson)),
         ["foreshadowingNotes"] = c.ForeshadowingNotes,
         ["payoffNotes"] = c.PayoffNotes,
+        [MustIncludeField] = c.MustInclude,
+        ["innerLine"] = c.InnerLine,
+        ["keepOut"] = c.KeepOut,
+        ["storyDate"] = c.StoryDate,
     };
 
     /// <summary>A section's plan, with the same field names as a chapter's.</summary>
@@ -97,6 +106,10 @@ public static class BookContentRender
         ["plotThreads"] = string.Join(", ", AgentBase.ParseNameList(s.PlotThreadsJson)),
         ["foreshadowingNotes"] = s.ForeshadowingNotes,
         ["payoffNotes"] = s.PayoffNotes,
+        [MustIncludeField] = s.MustInclude,
+        ["innerLine"] = s.InnerLine,
+        ["keepOut"] = s.KeepOut,
+        ["storyDate"] = s.StoryDate,
     };
 
     public static string Render(Section? s) => s is null ? "" : Json(Fields(s));

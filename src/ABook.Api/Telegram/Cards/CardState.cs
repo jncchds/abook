@@ -124,6 +124,7 @@ public static class CardFields
     [
         new("name", "Name", Required: true),
         new("role", "Role", FieldKind.Choice, Enum.GetNames<CharacterRole>()),
+        new("birthDate", "Birth date (YYYY, YYYY-MM or YYYY-MM-DD)"),
         new("physicalDescription", "Appearance", FieldKind.LongText),
         new("personality", "Personality", FieldKind.LongText),
         new("backstory", "Backstory", FieldKind.LongText),
@@ -154,6 +155,10 @@ public static class CardFields
     [
         new("title", "Title", Required: true),
         new("outline", "Outline", FieldKind.LongText),
+        new(BookContentRender.MustIncludeField, "Must include (one per line)", FieldKind.LongText),
+        new("innerLine", "Inner line", FieldKind.LongText),
+        new("keepOut", "Keep out", FieldKind.LongText),
+        new("storyDate", "Story date (YYYY, YYYY-MM or YYYY-MM-DD)"),
         new("povCharacter", "POV character"),
         new("charactersInvolved", "Characters (comma-separated)"),
         new("plotThreads", "Plot threads (comma-separated)"),

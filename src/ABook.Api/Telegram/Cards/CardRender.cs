@@ -443,6 +443,7 @@ public sealed partial class TelegramCardService
                     : $"<h3>{Texts.T("cards.r.chapterHeading", new { n = chapter.Number, title = H(chapter.Title) })}</h3><p>{chapter.Status}" +
                       (string.IsNullOrWhiteSpace(chapter.Content) ? Texts.T("cards.r.notWrittenYet") : " · " + Texts.T("cards.r.words", new { count = CountWords(chapter.Content) })) +
                       await SectionLineAsync(ctx, chapter) + "</p>";
+                if (chapter is not null) heading += await StoryPointAsync(bookId, chapter);
                 break;
             }
         }
@@ -488,6 +489,20 @@ public sealed partial class TelegramCardService
         last.Add(B(ctx, Texts.T("cards.r.list"), "nav", listKind));
         rows.Add(last);
         return (heading + text, rows);
+    }
+
+    /// <summary>
+    /// Where the story is at this chapter (read-only): the characters' ages at its date, and — once it is written and
+    /// summarized — how things stand after it, what the characters carry inside and how their relationships are.
+    /// </summary>
+    private async Task<string> StoryPointAsync(int bookId, Chapter chapter)
+    {
+        var ages = StoryDates.Ages(await repo.GetCharacterCardsAsync(bookId), chapter.StoryDate);
+        string Part(string label, string text) =>
+            text.Trim().Length == 0 ? "" : $"<details><summary><b>{Texts.T(label)}</b></summary><p>{Lines(Clip(text.Trim(), 1200))}</p></details>";
+        return (ages.Count == 0 ? "" : $"<p>{Texts.T("cards.r.ages", new { items = H(string.Join(", ", ages.Take(12).Select(a => $"{a.Name} {a.Age}"))) })}</p>") +
+               Part("cards.r.stateAfter", chapter.StateAfter) + Part("cards.r.innerAfter", chapter.InnerAfter) +
+               Part("cards.r.relationshipsAfter", chapter.RelationshipsAfter);
     }
 
     /// <summary>"· in Section 3 (part 2 of 3)" with a link to the section card — empty for a chapter without one.</summary>
@@ -604,7 +619,7 @@ public sealed partial class TelegramCardService
                 {
                     var (vt, _) = Fields(ctx, CardFields.Character, new Dictionary<string, string>
                     {
-                        ["name"] = v.Name, ["role"] = v.Role.ToString(), ["physicalDescription"] = v.PhysicalDescription,
+                        ["name"] = v.Name, ["role"] = v.Role.ToString(), ["birthDate"] = v.BirthDate, ["physicalDescription"] = v.PhysicalDescription,
                         ["personality"] = v.Personality, ["backstory"] = v.Backstory, ["goalMotivation"] = v.GoalMotivation,
                         ["arc"] = v.Arc, ["firstAppearanceChapterNumber"] = v.FirstAppearanceChapterNumber?.ToString() ?? "", ["notes"] = v.Notes,
                     }, canEdit: false);
@@ -634,7 +649,8 @@ public sealed partial class TelegramCardService
                 {
                     var body = $"<p><b>{Texts.T("cards.r.titleLabel")}</b> {H(v.Title)}<br><b>{Texts.T("cards.r.statusLabel")}</b> {v.Status} · {Texts.T("cards.r.words", new { count = CountWords(v.Content) })}</p>" +
                                (v.Content.Length > 0 ? $"<details><summary><b>{Texts.T("cards.r.beginning")}</b></summary><p>{Lines(Clip(v.Content, 1500))}</p></details>" : "") +
-                               (v.Outline.Length > 0 ? $"<details><summary><b>{Texts.T("cards.r.outline")}</b></summary><p>{Lines(Clip(v.Outline, 3000))}</p></details>" : "");
+                               (v.Outline.Length > 0 ? $"<details><summary><b>{Texts.T("cards.r.outline")}</b></summary><p>{Lines(Clip(v.Outline, 3000))}</p></details>" : "") +
+                               (v.MustInclude.Length > 0 ? $"<details><summary><b>{Texts.T("cards.field.mustInclude")}</b></summary><p>{Lines(Clip(v.MustInclude, 3000))}</p></details>" : "");
                     return VersionView(ctx, heading, $"v{v.VersionNumber} · {Date(v.CreatedAt)} · {v.CreatedBy}{(v.IsActive ? Texts.T("cards.r.current") : "")}", body);
                 }
                 return VersionList(ctx, heading, versions.Select(x => (x.Id,

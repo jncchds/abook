@@ -13,6 +13,7 @@ export default function Dashboard() {
   const [form, setForm] = useState({ title: '', premise: '', genre: '', targetChapterCount: 10,
     language: UI_LANGUAGES.find(l => l.code === language)?.nativeName ?? 'English', mode: 'Autonomous' as BookMode })
   const [baseBookId, setBaseBookId] = useState<number | undefined>(undefined)
+  const [carryOver, setCarryOver] = useState(true)
   const navigate = useNavigate()
   const [showForm, setShowForm] = useState(false)
 
@@ -26,6 +27,7 @@ export default function Dashboard() {
       ...form,
       targetChapterCount: form.mode === 'Interactive' ? 0 : form.targetChapterCount,
       baseBookId,
+      carryOver,
     })
     navigate(`/books/${data.id}`)
   }
@@ -66,6 +68,11 @@ export default function Dashboard() {
             </select>
             <span className="hint">{t('dashboard.baseBookHint')}</span>
           </label>
+          {baseBookId !== undefined && (
+            <label className="checkbox-label">
+              <input type="checkbox" checked={carryOver} onChange={e => setCarryOver(e.target.checked)} /> {t('dashboard.carryOver')}
+            </label>
+          )}
           {baseBookId === undefined && <BookLanguageField value={form.language} onChange={language => setForm(f => ({ ...f, language }))} />}
           {form.mode === 'Autonomous' && (
             <label>{t('book.targetSections')}<input type="number" min={1} max={100} value={form.targetChapterCount} onChange={e => setForm(f => ({ ...f, targetChapterCount: +e.target.value }))} /></label>

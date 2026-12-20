@@ -90,6 +90,8 @@
     "aCharacter": "postać",
     "renderChapter": "Rozdział {n}",
     "outlinesCutOff": "Odpowiedź urwała się przed końcem listy planów (model prawdopodobnie osiągnął limit tokenów).",
+    "outlinesContinue": "Plany zostały ucięte; kontynuuję od części {n}…",
+    "unplacedDetails": "Te uzgodnione szczegóły części {n} nie trafiły przy podziale do żadnego rozdziału, więc są w wytycznych ostatniego. Przenieś je, jeśli pasują gdzie indziej:\n\n{items}",
     "threadsCutOff": "Odpowiedź urwała się przed końcem listy wątków (model prawdopodobnie osiągnął limit tokenów).",
     "charactersCutOff": "Odpowiedź urwała się przed końcem listy postaci (model prawdopodobnie osiągnął limit tokenów).",
     "sectionHasChapters": {
@@ -277,7 +279,13 @@
         "many": "{type} ({count} problemów)",
         "other": "{type} ({count} problemu)"
       },
+      "briefStatus": {
+        "weak": "ledwie wspomniane",
+        "missing": "brakuje",
+        "unconfirmed": "zgłoszone jako obecne, ale cytatu nie ma w tekście"
+      },
       "rewriteIn": " w {location}",
+      "brief": "Wytyczne rozdziału: spełnione {done} z {count}",
       "minor": "(drobne)",
       "rewrite": "Przepisz",
       "problem": "Problem",

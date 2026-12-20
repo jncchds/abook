@@ -8,7 +8,7 @@ namespace ABook.Agents;
 /// Polish prompt set. JSON keys, enum values, action types and the parsed reply markers ("None",
 /// "No issues found", "## Editorial Notes") stay English; image prompts are still asked for in English.
 /// </summary>
-public class PolishPrompts : PromptTemplates
+public partial class PolishPrompts : PromptTemplates
 {
     public override string Code => "pl";
 
@@ -62,13 +62,14 @@ public class PolishPrompts : PromptTemplates
         """;
 
     public override string CharactersSystem =>
-        """
+        $"""
         Jesteś ekspertem od tworzenia postaci. Twoim zadaniem jest stworzenie profili głównych
         i ważnych drugoplanowych postaci książki.
         Zwróć tablicę JSON, w której każdy element ma dokładnie te pola:
           "name" (string), "role" ("Protagonist"|"Antagonist"|"Supporting"|"Minor"),
           "physicalDescription" (string), "personality" (string), "backstory" (string),
           "goalMotivation" (string), "arc" (string - jak postać zmienia się w trakcie historii),
+          {BirthDateField},
           "firstAppearanceChapterNumber" (int lub null - numer części książki, w kolejności,
             w której postać pojawia się po raz pierwszy), "notes" (string).
         Uwzględnij wszystkie postacie potrzebne do opowiedzenia historii. Bądź dokładny.
@@ -94,18 +95,19 @@ public class PolishPrompts : PromptTemplates
         """;
 
     public override string ChapterOutlinesSystem =>
-        """
+        $"""
         Jesteś planistą prozy. Twoim zadaniem jest szczegółowe rozpisanie planu książki część po części.
         Część to jeden fragment historii, w kolejności. Większość części opowiada się w jednym rozdziale; część,
         w której dzieje się więcej, niż zmieści jeden rozdział, opowiada się w kilku rozdziałach.
         Zwróć tablicę JSON, w której każdy element (jedna część) ma dokładnie te pola:
           "number" (int - numer części, 1, 2, 3, …), "title" (string),
-          "outline" (string - streszczenie w 3-6 zdaniach z kluczowymi wydarzeniami i decyzjami),
+          "outline" (string - {OutlineSpec}),
           "povCharacter" (string - z czyjego punktu widzenia napisana jest ta część),
           "charactersInvolved" (tablica stringów - imiona wszystkich występujących postaci),
           "plotThreads" (tablica stringów - nazwy wątków aktywnych w tej części),
           "foreshadowingNotes" (string - zapowiedzi do zasiania, które zaprocentują później; pusty string, jeśli brak),
           "payoffNotes" (string - wcześniejsze zapowiedzi, które tu się spełniają; pusty string, jeśli brak),
+        {PlanBriefFields},
           "chapters" (int - ilu rozdziałów potrzebuje ta część: 1 dla większości, 2 lub 3 tylko dla części,
             której wydarzenia wyraźnie potrzebują więcej miejsca).
         Wszystkie wartości tekstowe w JSON muszą być napisane po polsku.
@@ -149,6 +151,8 @@ public class PolishPrompts : PromptTemplates
         - Nigdy nie streszczaj przemiany postaci („Nie byłem już…”, „Stałem się…”, „coś w niej się zmieniło”).
           Zmianę widać w tym, co postać robi, wybiera i mówi. Łuk postaci to kierunek, w którym zmierza przez całą książkę,
           a nie coś do rozwiązania czy ogłoszenia w tym rozdziale.
+
+        {WriterInnerLife}
         """;
 
     public override string IllustratorSystem =>
@@ -374,6 +378,7 @@ public class PolishPrompts : PromptTemplates
         ClarificationKind.Rule => "zasada",
         ClarificationKind.State => "stan",
         ClarificationKind.Style => "styl",
+        ClarificationKind.Voice => "próbka głosu",
         _ => "notatka",
     };
     public override (string Only, string Between, string From, string UpTo) RangeWords =>
@@ -476,15 +481,17 @@ public class PolishPrompts : PromptTemplates
     // ══ Section breakdown ══════════════════════════════════════════════════════
 
     public override string SectionBreakdownSystem =>
-        """
+        $"""
         Jesteś planistą prozy. Część książki (jeden fragment jej historii) potrzebuje więcej miejsca niż jeden
         rozdział: podziel ją na kolejne rozdziały, które razem opowiadają dokładnie wydarzenia tej części, w kolejności,
         każdy z jasnym celem i naturalnym zakończeniem. Nie dodawaj wydarzeń, których plan części nie
         zakłada, i nie bierz wydarzeń z części przed nią ani po niej.
         Zwróć tablicę JSON, jeden element na rozdział w kolejności, każdy dokładnie z tymi polami:
-          "title" (string), "outline" (string - streszczenie wydarzeń i decyzji tego rozdziału w 3-6 zdaniach),
+          "title" (string), "outline" (string - {OutlineSpec}),
           "povCharacter" (string), "charactersInvolved" (tablica stringów), "plotThreads" (tablica stringów),
-          "foreshadowingNotes" (string; pusty string, jeśli brak), "payoffNotes" (string; pusty string, jeśli brak).
+          "foreshadowingNotes" (string; pusty string, jeśli brak), "payoffNotes" (string; pusty string, jeśli brak),
+        {PlanBriefFields}.
+        {BreakdownShareRule}
         Wszystkie wartości tekstowe pisz po polsku.
         WAŻNE: zwróć WYŁĄCZNIE surową tablicę JSON. Nie dodawaj żadnego tekstu, wyjaśnień ani markdown poza nią.
         """;
@@ -494,7 +501,7 @@ public class PolishPrompts : PromptTemplates
         Section section, int? chapterCount, string ancestorReference)
     {
         var plan = string.Join("\n", sections.Select(s =>
-            (s.Id == section.Id ? "→ " : "  ") + $"Część {s.Number}: {s.Title} — {OneLine(s.Outline)}"));
+            (s.Id == section.Id ? "→ " : "  ") + $"Część {s.Number}: {s.Title} — {Clip(OneLine(s.Outline), 600)}"));
         return $"""
             Tytuł książki: {book.Title}
             Gatunek: {book.Genre}
@@ -512,6 +519,7 @@ public class PolishPrompts : PromptTemplates
             {(section.PovCharacter.Length > 0 ? $"Punkt widzenia: {section.PovCharacter}" : "")}
             {(section.ForeshadowingNotes.Length > 0 ? $"Zapowiedzi do zasiania: {section.ForeshadowingNotes}" : "")}
             {(section.PayoffNotes.Length > 0 ? $"Spełnienia, które mają nastąpić: {section.PayoffNotes}" : "")}
+            {SectionBrief(section)}
             Występujące postacie: {string.Join(", ", ParseNames(section.CharactersInvolvedJson))}
             Wątki fabularne: {string.Join(", ", ParseNames(section.PlotThreadsJson))}
 
@@ -724,6 +732,7 @@ public class PolishPrompts : PromptTemplates
               ich przed oczami: nigdy nie dziękuj autorowi za nie ani nie nazywaj ich czymś, co autor wysłał, czym się podzielił, co wkleił czy
               ci dał („fragmenty, które wysłałeś”, „wyciągi, którymi się podzieliłeś”, „z tego, co podałeś”). Mów o samej
               książce — „w rozdziale 3 Mara…”, „Biblia historii mówi…”.
+            {{BookChatBriefRules}}
             {{stage}}
 
             Przykładowa odpowiedź:
@@ -762,8 +771,8 @@ public class PolishPrompts : PromptTemplates
                                      "jest o nim prawdą od tego rozdziału (jedno lub dwa zdania). Dla trwałego rozwoju — rany, nowej " +
                                      "lojalności, zburzonego budynku — zamiast przepisywać kartę, która opisuje stan początkowy.",
         BookChatActions.ArchiveChange => "\"name\" = zmiana (\"T2\") — usuwa zmianę, która już nie obowiązuje (zostaje w archiwum).",
-        BookChatActions.AddChapter => "\"changes\" spośród title, outline (3-6 zdań: kluczowe wydarzenia i decyzje), povCharacter, " +
-                                      "charactersInvolved i plotThreads (imiona oddzielone przecinkami), foreshadowingNotes, payoffNotes. " +
+        BookChatActions.AddChapter => "\"changes\" spośród title, outline (" + OutlineSpec + "), povCharacter, " +
+                                      "charactersInvolved i plotThreads (imiona oddzielone przecinkami), foreshadowingNotes, payoffNotes, " + BookChatBriefFields + " " +
                                       "Dodawany po ostatnim rozdziale, we własnej części; z \"section\" = N dodawany na końcu " +
                                       "części N; z \"chapter\" = N zamiast tego wstawiany po rozdziale N (0 = na początek).",
         BookChatActions.AddSection => "\"changes\" z tymi samymi polami co add_chapter (plan części) oraz chapters (ilu rozdziałów " +
@@ -779,6 +788,7 @@ public class PolishPrompts : PromptTemplates
                                         "niż ma, trzeba najpierw podzielić.",
         BookChatActions.BreakDownSection => "\"section\" (nic w niej nie jest napisane); opcjonalne \"changes\" = [{\"field\":\"chapters\",\"value\":\"N\"}]. " +
                                             "Planista dzieli część na rozdziały; rozdziały wracają jako nowe propozycje.",
+        BookChatActions.AddDetail => BookChatAddDetailHelp,
         BookChatActions.UpdateChapterOutline => "\"chapter\"; \"changes\" z tymi samymi polami co add_chapter.",
         BookChatActions.ArchiveChapter => "\"chapter\" — usuwa rozdział jeszcze nienapisany albo ostatni napisany.",
         BookChatActions.MoveChapter => "\"chapter\" (jeszcze nienapisany); \"changes\" = [{\"field\":\"after\",\"value\":\"N\"}] — przenosi go po rozdziale N (0 = na początek).",
@@ -786,9 +796,9 @@ public class PolishPrompts : PromptTemplates
         BookChatActions.ReviseChapter => "\"chapter\"; \"instructions\" = co zmienić w napisanej prozie.",
         BookChatActions.PatchChapter => "\"chapter\"; \"originalText\" = tekst skopiowany dokładnie z rozdziału (całe zdanie lub więcej); " +
                                         "\"replacementText\" = czym go zastąpić. Do drobnych, precyzyjnych poprawek.",
-        BookChatActions.AddNote => "\"text\" = decyzja do zapamiętania — tylko gdy żadna istniejąca notatka (N1, N2 …) nie obejmuje tego samego tematu." + " " + BookChatNoteScopeHelp,
+        BookChatActions.AddNote => "\"text\" = decyzja do zapamiętania — tylko gdy żadna istniejąca notatka (N1, N2 …) nie obejmuje tego samego tematu." + " " + BookChatNoteScopeHelp + " " + BookChatVoiceKindHelp,
         BookChatActions.UpdateNote => "\"name\" = notatka (\"N2\"); \"text\" = jej pełny nowy tekst, zastępujący stary. " +
-                                      "Dla decyzji, która zmienia, rozszerza lub przeczy istniejącej notatce." + " " + BookChatNoteScopeHelp,
+                                      "Dla decyzji, która zmienia, rozszerza lub przeczy istniejącej notatce." + " " + BookChatNoteScopeHelp + " " + BookChatVoiceKindHelp,
         BookChatActions.ArchiveNote => "\"name\" = notatka (\"N2\") — usuwa decyzję, która już nie obowiązuje (zostaje w archiwum).",
         BookChatActions.SetPartRequests => "\"text\" = \"on\" lub \"off\". Włącza lub wyłącza dwuetapowe odpowiedzi dla tej książki: gdy są włączone, " +
                                            "możesz najpierw poprosić o pełny tekst rozdziałów, pełne plany rozdziałów, karty postaci " +
@@ -861,7 +871,7 @@ public class PolishPrompts : PromptTemplates
             return planned.Length > 0
                 ? $"Część {s.Number} (1 rozdział{planned} — jej plan to plan rozdziału):"
                 : $"Część {s.Number}:";
-        return $"Część {s.Number}: {s.Title} (rozdziałów: {chapterCount}{planned})" + (brief ? ":" : $" — plan: {OneLine(s.Outline)}");
+        return $"Część {s.Number}: {s.Title} (rozdziałów: {chapterCount}{planned})" + (brief ? ":" : $" — plan: {Clip(OneLine(s.Outline), BookChatDigestShortOutline)}");
     }
 
     public override string ProposedLabel => "Zaproponowano";
@@ -984,10 +994,11 @@ public class PolishPrompts : PromptTemplates
     public override string BookChatPartCut => "\n… [ucięte tutaj: reszta się nie zmieściła]";
 
     public override string BookChatMemorySystem =>
-        """
+        $"""
         Prowadzisz pamięć rozmowy między autorem a jego współautorem o książce, którą piszą.
         Przepisz pamięć tak, by obejmowała też nowe wiadomości: decyzje i preferencje autora, otwarte pytania
-        oraz co zaproponowano i co odrzucono. Najwyżej 200 słów, w języku, w którym pisze autor. Zwróć tylko pamięć.
+        oraz co zaproponowano i co odrzucono. Najwyżej 600 słów, w języku, w którym pisze autor. Zwróć tylko pamięć.
+        {BookChatMemoryDetails}
         """;
 
     public override string BookChatMemoryUser(string memory, IEnumerable<string> transcript) =>
@@ -1028,6 +1039,7 @@ public class PolishPrompts : PromptTemplates
              i nic, co mówią już zapisane zmiany (także innymi słowami).
           "dropChanges": numery ("T3") zapisanych zmian z tego rozdziału, których rozdział w obecnej postaci już nie pokazuje
              albo którym przeczy — pochodzą z jego wcześniejszej wersji. Zwykle pusta tablica.
+        {SummaryInnerFields}
           "state": jak wyglądają sprawy na końcu rozdziału — najwyżej 12 krótkich linii, każda zaczyna się od "- ": gdzie
              jest każda główna postać i z kim, rany i stany, ważne przedmioty, kto zna który sekret, jak stoją kluczowe
              relacje, otwarte zagrożenia i terminy. Zacznij od stanu sprzed rozdziału (podanego), zachowaj to, co wciąż
@@ -1072,12 +1084,13 @@ public class PolishPrompts : PromptTemplates
         """;
 
     public override string PreWriteFixSystem(Book book) =>
-        """
+        $"""
         Jesteś redaktorem opowieści. Twoim zadaniem jest przepisanie planu rozdziału tak, by usunąć
         wszystkie wymienione sprzeczności z ustalonymi faktami, zachowując
         cel narracyjny rozdziału i jego kluczowe wydarzenia.
         Zwróć WYŁĄCZNIE poprawiony tekst planu — bez nagłówków, bez wyjaśnień.
         Pisz po polsku.
+        {PreWriteKeepDetails}
         """;
 
     public override string PreWriteFixUser(string establishedFacts, Chapter chapter, string contradictions) =>

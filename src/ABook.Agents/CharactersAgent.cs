@@ -81,6 +81,10 @@ public class CharactersAgent : AgentBase
                 PlanningParse.KeptSummary(skipped, Texts.T("agents.keptCharacters", new { count = characters.Count })), ct);
         }
 
+        // A birth date the author set is not lost when the model leaves it out.
+        foreach (var card in characters.Where(c => c.BirthDate.Length == 0))
+            card.BirthDate = existing.FirstOrDefault(e => e.Name.Equals(card.Name, StringComparison.OrdinalIgnoreCase))?.BirthDate ?? "";
+
         // Snapshot existing characters before deleting so they are preserved in history
         if (existing.Count > 0)
         {
@@ -126,6 +130,7 @@ public class CharactersAgent : AgentBase
         {
             name = c.Name,
             role = c.Role.ToString(),
+            birthDate = c.BirthDate,
             physicalDescription = c.PhysicalDescription,
             personality = c.Personality,
             backstory = c.Backstory,
@@ -188,6 +193,7 @@ public class CharactersAgent : AgentBase
             PhysicalDescription = card.PhysicalDescription,
             Personality = card.Personality,
             Backstory = card.Backstory,
+            BirthDate = card.BirthDate,
             GoalMotivation = card.GoalMotivation,
             Arc = card.Arc,
             FirstAppearanceChapterNumber = card.FirstAppearanceChapterNumber,
@@ -224,6 +230,7 @@ public class CharactersAgent : AgentBase
                     BookId = bookId,
                     Name = name,
                     Role = role,
+                    BirthDate = Get("birthDate").Trim(),
                     PhysicalDescription = Get("physicalDescription"),
                     Personality = Get("personality"),
                     Backstory = Get("backstory"),

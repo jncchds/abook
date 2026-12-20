@@ -435,8 +435,11 @@ public abstract class AgentBase
             usageRecorded = true;
 
             var ancestryIds = await Repo.GetAncestryBookIdsAsync(bookId, ct);
-            var chunks = await VectorStore.SearchAsync(bookId, embedding, topK, ancestryIds, ct, beforeSortOrder);
-            return Prompts.Current.RagPassages(chunks.Select(c => (c.ChapterNumber, c.Text)));
+            var chunks = (await VectorStore.SearchAsync(bookId, embedding, topK, ancestryIds, ct, beforeSortOrder)).ToList();
+            var titles = chunks.Any(c => c.BookId != bookId && c.BookId != 0)
+                ? (await Repo.GetAncestorPlanningContextAsync(bookId, ct)).ToDictionary(a => a.Book.Id, a => a.Book.Title)
+                : [];
+            return Prompts.Current.RagPassages(chunks.Select(c => (c.ChapterNumber, c.Text, titles.GetValueOrDefault(c.BookId))));
         }
         catch (OperationCanceledException ex)
         {
@@ -458,12 +461,12 @@ public abstract class AgentBase
     /// <summary>
     /// Retrieves prior-chapter passages relevant to <paramref name="chapter"/>: characters involved,
     /// locations, plot threads and — when <paramref name="includeRepeatedPhrases"/> — likely repetitions.
-    /// Chapter 1 has no prior chapters, so it gets <see cref="ChapterRag.Empty"/>.
+    /// Chapter 1 has no prior chapters, so it gets <see cref="ChapterRag.Empty"/> — unless the book continues another one.
     /// </summary>
     protected async Task<ChapterRag> GetChapterRagAsync(
         int bookId, Chapter chapter, LlmConfiguration config, bool includeRepeatedPhrases, CancellationToken ct)
     {
-        if (chapter.Number <= 1) return ChapterRag.Empty;
+        if (chapter.Number <= 1 && (await Repo.GetAncestryBookIdsAsync(bookId, ct)).Count <= 1) return ChapterRag.Empty;
 
         var charNames = ParseNameList(chapter.CharactersInvolvedJson);
         var threadNames = ParseNameList(chapter.PlotThreadsJson);
@@ -601,16 +604,44 @@ public abstract class AgentBase
     /// Where things stood before <paramref name="chapter"/>: the <see cref="Chapter.StateAfter"/> of the last written
     /// chapter before it that has one, with that chapter's number. Null when there is none yet.
     /// </summary>
-    protected async Task<(int ChapterNumber, string State)?> StoryStateBeforeAsync(int bookId, Chapter chapter)
+    /// <remarks>
+    /// The state holds the facts, what the characters carry inside and how the relationships stand. For the first chapters
+    /// of a continuation it is the end of the previous book (<c>FromBook</c> = its title).
+    /// </remarks>
+    protected async Task<(int ChapterNumber, string State, string? FromBook)?> StoryStateBeforeAsync(int bookId, Chapter chapter)
     {
+        static string StateOf(Chapter c) => Prompts.Current.StateText(c.StateAfter, c.InnerAfter, c.RelationshipsAfter);
         var previous = ChapterOrdering.InOrder((await Repo.GetChaptersAsync(bookId)).Where(ChapterOrdering.IsWritten))
-            .LastOrDefault(c => c.SortOrder < chapter.SortOrder && !string.IsNullOrWhiteSpace(c.StateAfter));
-        return previous is null ? null : (previous.Number, previous.StateAfter.Trim());
+            .LastOrDefault(c => c.SortOrder < chapter.SortOrder && StateOf(c).Length > 0);
+        if (previous is not null) return (previous.Number, StateOf(previous), null);
+        var parent = (await Repo.GetAncestorPlanningContextAsync(bookId)).FirstOrDefault(a => a.IsDirectParent);
+        return parent?.LastState is { } last ? (last.Number, StateOf(last), parent.Book.Title) : null;
     }
 
     /// <summary>The state before <paramref name="chapter"/>, rendered for a prompt; "" when there is none.</summary>
     protected async Task<string> StoryStateBlockAsync(int bookId, Chapter chapter) =>
-        await StoryStateBeforeAsync(bookId, chapter) is { } s ? Prompts.Current.StoryStateBlock(s.ChapterNumber, s.State) : "";
+        await StoryStateBeforeAsync(bookId, chapter) switch
+        {
+            { FromBook: { } title } s => $"\n{Prompts.Current.StoryStateFromBookHeading(title)}\n{s.State}\n",
+            { } s => Prompts.Current.StoryStateBlock(s.ChapterNumber, s.State),
+            _ => "",
+        };
+
+    /// <summary>
+    /// When the chapter happens, when the dated chapter before it did, and how old its characters are then (worked out from
+    /// their birth dates, never by the model); "" when the chapter has no date.
+    /// </summary>
+    protected async Task<string> StoryTimeBlockAsync(int bookId, Chapter chapter, IEnumerable<CharacterCard> cards)
+    {
+        if (string.IsNullOrWhiteSpace(chapter.StoryDate)) return "";
+        var previous = ChapterOrdering.InOrder(await Repo.GetChaptersAsync(bookId))
+            .LastOrDefault(c => c.SortOrder < chapter.SortOrder && !string.IsNullOrWhiteSpace(c.StoryDate));
+        return Prompts.Current.TimeBlock(chapter.StoryDate, previous?.StoryDate, StoryDates.Ages(cards, chapter.StoryDate));
+    }
+
+    /// <summary>The earlier books of the series in short (<see cref="PromptTemplates.SeriesBlock"/>); "" for a book of its own.</summary>
+    protected async Task<string> SeriesBlockAsync(int bookId, CancellationToken ct = default) =>
+        Prompts.Current.SeriesBlock(await Repo.GetAncestorPlanningContextAsync(bookId, ct));
 
     /// <summary>The book's character and location changes, numbered in book order (<see cref="StoryChanges.Lines"/>).</summary>
     protected async Task<IReadOnlyList<StoryChangeLine>> ChangeLinesAsync(int bookId) =>
@@ -630,7 +661,8 @@ public abstract class AgentBase
     /// <summary>The locations a chapter names in its title, plan or prose (case-insensitive).</summary>
     public static IReadOnlyList<LocationCard> LocationsNamedIn(IEnumerable<LocationCard> locations, Chapter chapter)
     {
-        var text = string.Join('\n', chapter.Title, chapter.Outline, chapter.ForeshadowingNotes, chapter.PayoffNotes, chapter.Content);
+        var text = string.Join('\n', chapter.Title, chapter.Outline, chapter.ForeshadowingNotes, chapter.PayoffNotes,
+            chapter.MustInclude, chapter.Content);
         return locations
             .Where(l => l.Name.Trim().Length > 0 && text.Contains(l.Name.Trim(), StringComparison.OrdinalIgnoreCase))
             .ToList();
@@ -663,24 +695,31 @@ public abstract class AgentBase
 
     protected async Task<string> GetPreviousChapterEndingAsync(int bookId, int currentChapterNumber, int paragraphCount = 3)
     {
-        if (currentChapterNumber <= 1) return string.Empty;
         try
         {
+            if (currentChapterNumber <= 1)
+            {
+                // The first chapter of a continuation starts after the last one of the previous book.
+                var parent = (await Repo.GetAncestorPlanningContextAsync(bookId)).FirstOrDefault(a => a.IsDirectParent);
+                return parent?.LastWritten is { } ending
+                    ? Prompts.Current.PreviousBookEnding(parent.Book.Title) + "\n\n" + string.Join("\n\n", LastParagraphs(ending, paragraphCount))
+                    : string.Empty;
+            }
             var chapters = await Repo.GetChaptersAsync(bookId);
             var prev = chapters
                 .Where(c => c.Number == currentChapterNumber - 1 && !string.IsNullOrWhiteSpace(c.Content))
                 .FirstOrDefault();
             if (prev is null) return string.Empty;
 
-            var paras = prev.Content!
-                .Split(["\n\n", "\r\n\r\n"], StringSplitOptions.RemoveEmptyEntries)
-                .Where(p => !string.IsNullOrWhiteSpace(p))
-                .ToArray();
-
-            return Prompts.Current.PreviousChapterEnding(prev, paras.TakeLast(paragraphCount));
+            return Prompts.Current.PreviousChapterEnding(prev, LastParagraphs(prev, paragraphCount));
         }
         catch { return string.Empty; }
     }
+
+    private static IEnumerable<string> LastParagraphs(Chapter chapter, int count) =>
+        chapter.Content.Split(["\n\n", "\r\n\r\n"], StringSplitOptions.RemoveEmptyEntries)
+            .Where(p => !string.IsNullOrWhiteSpace(p))
+            .TakeLast(count);
 
     protected async Task<string> BuildChapterSynopsesAsync(
         int bookId, int? currentChapterNumber = null, CancellationToken ct = default)
@@ -744,6 +783,7 @@ public abstract class AgentBase
             PlotThreadsJson = chapter.PlotThreadsJson,
             ForeshadowingNotes = chapter.ForeshadowingNotes,
             PayoffNotes = chapter.PayoffNotes,
+            MustInclude = chapter.MustInclude, InnerLine = chapter.InnerLine, KeepOut = chapter.KeepOut, StoryDate = chapter.StoryDate,
             CreatedBy = createdBy,
             HasEmbeddings = false,
         };

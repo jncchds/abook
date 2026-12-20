@@ -60,7 +60,8 @@ public class BooksController : ControllerBase
     }
 
     [HttpPost]
-    public async Task<IActionResult> Create([FromBody] CreateBookRequest req, [FromServices] IUserRepository users)
+    public async Task<IActionResult> Create([FromBody] CreateBookRequest req, [FromServices] IUserRepository users,
+        [FromServices] BookContentService content)
     {
         Book? baseBook = null;
         if (req.BaseBookId is int baseBookId)
@@ -111,6 +112,7 @@ public class BooksController : ControllerBase
             copy.CopyFrom(sourceConfig);
             await _repo.UpsertLlmConfigAsync(copy);
         }
+        if (baseBook is not null && req.CarryOver) await content.CarryOverAsync(baseBook, created.Id);
 
         // An Interactive book's chat is not started here: the author first reviews the premise and LLM
         // settings, then presses Start in the book chat (BookChatController.Kickoff).
@@ -302,6 +304,7 @@ public class BooksController : ControllerBase
 
 }
 
+/// <param name="CarryOver">With a base book: its characters, locations and open plot threads come along, as they stand at its end.</param>
 public record CreateBookRequest(
     string Title,
     string Premise,
@@ -309,7 +312,8 @@ public record CreateBookRequest(
     int? TargetChapterCount = null,
     string? Language = null,
     BookMode? Mode = null,
-    int? BaseBookId = null);
+    int? BaseBookId = null,
+    bool CarryOver = true);
 
 public record UpdateBookRequest(
     string Title,

@@ -51,7 +51,7 @@ public class ContentMcpTools : McpToolBase
         [Description("The book ID.")] int bookId,
         [Description("The question being settled.")] string question,
         [Description("The author's answer.")] string answer,
-        [Description("Memo (default), Rule, State or Style.")] string? kind = null,
+        [Description("Memo (default), Rule, State, Style or Voice (the answer is a sample the prose of its chapters should sound like).")] string? kind = null,
         [Description("Chapter ID of the first chapter it applies to; omit for the start of the book.")] int? fromChapterId = null,
         [Description("Chapter ID of the last chapter it applies to; omit for the end of the book.")] int? toChapterId = null)
     {
@@ -69,7 +69,7 @@ public class ContentMcpTools : McpToolBase
     {
         if (kind is not null)
             c.Kind = Enum.TryParse<ClarificationKind>(kind, true, out var k) && !int.TryParse(kind, out _)
-                ? k : throw new McpException("kind must be Memo, Rule, State or Style.");
+                ? k : throw new McpException("kind must be Memo, Rule, State, Style or Voice.");
         if (fromChapterId is null && toChapterId is null) return;
         var chapters = (await _repo.GetChaptersAsync(bookId)).ToList();
         int? Bound(int? requested, int? current) => requested switch
@@ -94,7 +94,7 @@ public class ContentMcpTools : McpToolBase
         [Description("New question text.")] string? question = null,
         [Description("New answer text.")] string? answer = null,
         [Description("true to archive, false to restore.")] bool? archived = null,
-        [Description("New kind: Memo, Rule, State or Style.")] string? kind = null,
+        [Description("New kind: Memo, Rule, State, Style or Voice.")] string? kind = null,
         [Description("Chapter ID of the first chapter it applies to; 0 = from the start of the book; omit to keep.")] int? fromChapterId = null,
         [Description("Chapter ID of the last chapter it applies to; 0 = to the end of the book; omit to keep.")] int? toChapterId = null)
     {
@@ -169,7 +169,7 @@ public class ContentMcpTools : McpToolBase
         {
             c.Id, c.Name,
             Role = c.Role.ToString(),
-            c.PhysicalDescription, c.Personality, c.Backstory,
+            c.BirthDate, c.PhysicalDescription, c.Personality, c.Backstory,
             c.GoalMotivation, c.Arc, c.FirstAppearanceChapterNumber, c.Notes
         });
         return JsonSerializer.Serialize(result, JsonOptions);
@@ -184,6 +184,7 @@ public class ContentMcpTools : McpToolBase
         [Description("Physical description of the character.")] string? physicalDescription = null,
         [Description("Personality traits.")] string? personality = null,
         [Description("Character backstory.")] string? backstory = null,
+        [Description("Birth date in the story: YYYY, YYYY-MM or YYYY-MM-DD. Ages are worked out from it for chapters with a story date.")] string? birthDate = null,
         [Description("Character's primary goal and motivation.")] string? goalMotivation = null,
         [Description("Character arc — how they change through the story.")] string? arc = null,
         [Description("Chapter number where the character first appears.")] int? firstAppearanceChapterNumber = null,
@@ -198,6 +199,7 @@ public class ContentMcpTools : McpToolBase
             PhysicalDescription = physicalDescription ?? string.Empty,
             Personality = personality ?? string.Empty,
             Backstory = backstory ?? string.Empty,
+            BirthDate = birthDate?.Trim() ?? string.Empty,
             GoalMotivation = goalMotivation ?? string.Empty,
             Arc = arc ?? string.Empty,
             FirstAppearanceChapterNumber = firstAppearanceChapterNumber,
@@ -216,6 +218,7 @@ public class ContentMcpTools : McpToolBase
         [Description("New physical description.")] string? physicalDescription = null,
         [Description("New personality description.")] string? personality = null,
         [Description("New backstory.")] string? backstory = null,
+        [Description("New birth date in the story: YYYY, YYYY-MM or YYYY-MM-DD.")] string? birthDate = null,
         [Description("New goal and motivation.")] string? goalMotivation = null,
         [Description("New character arc.")] string? arc = null,
         [Description("New notes.")] string? notes = null)
@@ -235,6 +238,7 @@ public class ContentMcpTools : McpToolBase
         if (physicalDescription != null) card.PhysicalDescription = physicalDescription;
         if (personality != null) card.Personality = personality;
         if (backstory != null) card.Backstory = backstory;
+        if (birthDate != null) card.BirthDate = birthDate.Trim();
         if (goalMotivation != null) card.GoalMotivation = goalMotivation;
         if (arc != null) card.Arc = arc;
         if (notes != null) card.Notes = notes;
@@ -470,7 +474,7 @@ public class ContentMcpTools : McpToolBase
         {
             c.Id, c.Number, c.SectionId, c.Title, c.Outline,
             Status = c.Status.ToString(),
-            c.PovCharacter, c.ForeshadowingNotes, c.PayoffNotes
+            c.PovCharacter, c.ForeshadowingNotes, c.PayoffNotes, c.MustInclude, c.InnerLine, c.KeepOut, c.StoryDate
         });
         return JsonSerializer.Serialize(result, JsonOptions);
     }
@@ -491,6 +495,8 @@ public class ContentMcpTools : McpToolBase
             chapter.Id, chapter.Number, chapter.Title, chapter.Outline, chapter.Content,
             Status = chapter.Status.ToString(),
             chapter.PovCharacter, chapter.ForeshadowingNotes, chapter.PayoffNotes,
+            chapter.MustInclude, chapter.InnerLine, chapter.KeepOut, chapter.StoryDate,
+            chapter.StateAfter, chapter.InnerAfter, chapter.RelationshipsAfter,
             chapter.CreatedAt, chapter.UpdatedAt
         }, JsonOptions);
     }
@@ -504,6 +510,10 @@ public class ContentMcpTools : McpToolBase
         [Description("POV character for this chapter (optional).")] string? povCharacter = null,
         [Description("Foreshadowing notes — what hints are planted in this chapter (optional).")] string? foreshadowingNotes = null,
         [Description("Payoff notes — what earlier foreshadowing is paid off (optional).")] string? payoffNotes = null,
+        [Description("Details the text has to contain (moments, lines, facts), one per line. Replaces the list.")] string? mustInclude = null,
+        [Description("The POV character's inner line: what they want, fear, tell themselves, decide, and what it costs.")] string? innerLine = null,
+        [Description("What must not appear in it or be known yet.")] string? keepOut = null,
+        [Description("When it begins in the story: YYYY, YYYY-MM or YYYY-MM-DD.")] string? storyDate = null,
         [Description("Insert right after this chapter ID (optional; default: at the end).")] int? afterChapterId = null,
         [Description("Insert as the first chapter (optional).")] bool atStart = false,
         [Description("Join the section of afterChapterId instead of starting a new section (optional).")] bool sameSection = false,
@@ -520,7 +530,11 @@ public class ContentMcpTools : McpToolBase
             Outline = outline,
             PovCharacter = povCharacter ?? string.Empty,
             ForeshadowingNotes = foreshadowingNotes ?? string.Empty,
-            PayoffNotes = payoffNotes ?? string.Empty
+            PayoffNotes = payoffNotes ?? string.Empty,
+            MustInclude = ChapterBrief.Text(ChapterBrief.Items(mustInclude)),
+            InnerLine = innerLine?.Trim() ?? string.Empty,
+            KeepOut = keepOut?.Trim() ?? string.Empty,
+            StoryDate = storyDate?.Trim() ?? string.Empty,
         };
         if (afterChapterId is int after && await _repo.GetChapterAsync(bookId, after) is null)
             throw new McpException($"Chapter {after} not found in book {bookId}.");
@@ -550,7 +564,7 @@ public class ContentMcpTools : McpToolBase
             s.Id, s.Number, s.Title, s.Outline, s.PovCharacter,
             CharactersInvolved = ABook.Agents.BookContentRender.Fields(s)["charactersInvolved"],
             PlotThreads = ABook.Agents.BookContentRender.Fields(s)["plotThreads"],
-            s.ForeshadowingNotes, s.PayoffNotes, s.PlannedChapters, s.IsArchived,
+            s.ForeshadowingNotes, s.PayoffNotes, s.MustInclude, s.InnerLine, s.KeepOut, s.StoryDate, s.PlannedChapters, s.IsArchived,
             Chapters = chapters.Where(c => c.SectionId == s.Id).Select(c => new { c.Id, c.Number, c.Title, c.IsArchived }),
         }), JsonOptions);
     }
@@ -567,6 +581,10 @@ public class ContentMcpTools : McpToolBase
         [Description("Plot thread names, comma-separated.")] string? plotThreads = null,
         [Description("New foreshadowing notes.")] string? foreshadowingNotes = null,
         [Description("New payoff notes.")] string? payoffNotes = null,
+        [Description("Details the text has to contain (moments, lines, facts), one per line. Replaces the list.")] string? mustInclude = null,
+        [Description("The POV character's inner line: what they want, fear, tell themselves, decide, and what it costs.")] string? innerLine = null,
+        [Description("What must not appear in it or be known yet.")] string? keepOut = null,
+        [Description("When it begins in the story: YYYY, YYYY-MM or YYYY-MM-DD.")] string? storyDate = null,
         [Description("How many chapters the section is planned for: 1 or more (at most 10 is recommended).")] int? plannedChapters = null)
     {
         await GetOwnedBookAsync(bookId, _repo);
@@ -579,6 +597,10 @@ public class ContentMcpTools : McpToolBase
         if (plotThreads != null) changes["plotThreads"] = plotThreads;
         if (foreshadowingNotes != null) changes["foreshadowingNotes"] = foreshadowingNotes;
         if (payoffNotes != null) changes["payoffNotes"] = payoffNotes;
+        if (mustInclude != null) changes[ABook.Agents.BookContentRender.MustIncludeField] = mustInclude;
+        if (innerLine != null) changes["innerLine"] = innerLine;
+        if (keepOut != null) changes["keepOut"] = keepOut;
+        if (storyDate != null) changes["storyDate"] = storyDate;
         if (plannedChapters != null) changes[ABook.Agents.BookContentRender.PlannedChaptersField] = plannedChapters.Value.ToString();
         try { return JsonSerializer.Serialize(new { (await _content.UpdateSectionPlanAsync(bookId, sectionId, changes, "mcp")).Note }, JsonOptions); }
         catch (InvalidOperationException ex) { throw new McpException(ex.Message); }
@@ -705,6 +727,10 @@ public class ContentMcpTools : McpToolBase
         [Description("New POV character (leave null to keep existing).")] string? povCharacter = null,
         [Description("New foreshadowing notes.")] string? foreshadowingNotes = null,
         [Description("New payoff notes.")] string? payoffNotes = null,
+        [Description("Details the text has to contain (moments, lines, facts), one per line. Replaces the list.")] string? mustInclude = null,
+        [Description("The POV character's inner line: what they want, fear, tell themselves, decide, and what it costs.")] string? innerLine = null,
+        [Description("What must not appear in it or be known yet.")] string? keepOut = null,
+        [Description("When it begins in the story: YYYY, YYYY-MM or YYYY-MM-DD.")] string? storyDate = null,
         [Description("New status: Outlined, Writing, Review, Editing, Done.")] string? status = null)
     {
         await GetOwnedBookAsync(bookId, _repo);
@@ -718,6 +744,10 @@ public class ContentMcpTools : McpToolBase
         if (povCharacter != null) chapter.PovCharacter = povCharacter;
         if (foreshadowingNotes != null) chapter.ForeshadowingNotes = foreshadowingNotes;
         if (payoffNotes != null) chapter.PayoffNotes = payoffNotes;
+        if (mustInclude != null) chapter.MustInclude = ChapterBrief.Text(ChapterBrief.Items(mustInclude));
+        if (innerLine != null) chapter.InnerLine = innerLine.Trim();
+        if (keepOut != null) chapter.KeepOut = keepOut.Trim();
+        if (storyDate != null) chapter.StoryDate = storyDate.Trim();
         if (status != null)
         {
             if (!Enum.TryParse<ChapterStatus>(status, ignoreCase: true, out var statusEnum))
