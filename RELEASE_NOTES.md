@@ -12,7 +12,7 @@
 - feat(series): a book based on another brings its characters, locations and open plot threads along (can be turned off), the writer knows how the previous book ended, and passages from earlier books are labelled with their title
 - feat(plan): **plan review before writing** — before an Autonomous book's first chapter is written, one LLM call reads all outlines together for rushed changes of heart, repeated scenes, forgotten threads and dates that don't fit, corrects outlines where it can and reports the rest. On by default, can be turned off in Book Settings
 - feat(plan): a brief shows which details are **the planner's ideas** (`~`) and which are yours; the checker is stricter on yours
-- feat(chat): the check after a revision also looks at whether what the revision was asked for is done
+- feat(check): a chapter is checked again after a creative rewrite in Autonomous books too, as in the book chat (one more LLM call for each rewritten chapter), and the check also looks at whether what the rewrite was asked for is done
 - fix(chat): **a new section is no longer offered for breakdown when the chat plans its chapters itself** — the chat lists the chapters or suggests the breakdown, never both, and an open breakdown card is withdrawn once the section gets chapters
 - fix(plan): **a plan the model ended too early is no longer taken as finished** — when it has fewer sections than the book's target, the planner is asked for the rest, and you are told if it still comes up short
 - feat(telegram): **choose the file format when connecting a chat**, on the web and on the 🔗 Chats card, with a default per user in Settings → Telegram. New chats now get HTML unless you choose another; connected chats keep their format

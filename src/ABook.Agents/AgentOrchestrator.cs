@@ -183,7 +183,11 @@ public class AgentOrchestrator : IAgentOrchestrator
 
     public Task StartEditingAsync(int bookId, int chapterId, CancellationToken ct = default) =>
         ExecuteAgentRunAsync(bookId, AgentRole.Editor, chapterId, ct,
-            c => _editor.EditAsync(bookId, chapterId, c));
+            async c =>
+            {
+                await _editor.EditAsync(bookId, chapterId, c);
+                await CheckRewrittenAsync(bookId, chapterId, goals: null, finalizeStatus: true, c);
+            });
 
     public Task StartContinuityCheckAsync(int bookId, int? chapterId = null, CancellationToken ct = default) =>
         ExecuteAgentRunAsync(bookId, AgentRole.ContinuityChecker, chapterId, ct, async c =>
@@ -499,7 +503,8 @@ public class AgentOrchestrator : IAgentOrchestrator
     }
 
     /// <summary>
-    /// Runs the fixed sequence for one chapter: PreCheck → Write → Check → Edit (if issues) → Check again → Done.
+    /// Runs the fixed sequence for one chapter: PreCheck → Write → Check → Edit (if issues) → Check again (after a creative
+    /// rewrite) → Done.
     /// <paramref name="resumeFromStatus"/> allows ContinueWorkflow to skip the write step.
     /// </summary>
     private async Task ProcessChapterAsync(
@@ -574,8 +579,9 @@ public class AgentOrchestrator : IAgentOrchestrator
                     Texts.T("agents.creativeRewrite", new { n = chapter.Number }), false, ct);
                 await _editor.RewriteAsync(bookId, chapter.Id, rewrites, authorNotes: null, finalizeStatus: false, ct);
                 ct.ThrowIfCancellationRequested();
+                await CheckRewrittenAsync(bookId, chapter.Id, Prompts.Current.RewriteInstructions(rewrites, null), finalizeStatus: false, ct);
             }
-            // No final check — patches are deterministic; any failures reported in the chat panel
+            // Patches alone need no second check: they are deterministic, and any that failed is reported in the chat panel.
         }
         else if (freshChapter.Status == ChapterStatus.Done)
         {
@@ -605,6 +611,34 @@ public class AgentOrchestrator : IAgentOrchestrator
             await _state.ReportStepAsync(_notifier, bookId, AgentRole.IllustrationPlanner, chapter.Id);
             await _illustrationPlanner.PlanChapterOrNoteAsync(bookId, chapter, ct);
         }
+    }
+
+    /// <summary>
+    /// The check after a creative rewrite, as the book chat does it: the new prose, and whether what the rewrite was asked
+    /// for (<paramref name="goals"/>) is done. Blocking patches are applied. What would need yet another rewrite is left to
+    /// the author in the report, so a chapter is never rewritten in circles.
+    /// </summary>
+    private async Task CheckRewrittenAsync(int bookId, int chapterId, string? goals, bool finalizeStatus, CancellationToken ct)
+    {
+        if (await _repo.GetChapterAsync(bookId, chapterId) is not { } chapter || string.IsNullOrWhiteSpace(chapter.Content)) return;
+        await _state.ReportStepAsync(_notifier, bookId, AgentRole.ContinuityChecker, chapterId);
+        await _notifier.NotifyWorkflowProgressAsync(bookId, Texts.T("agents.recheck", new { n = chapter.Number }), false, ct);
+        var result = await _continuity.CheckAsync(bookId, chapterId, ct, goals);
+        ct.ThrowIfCancellationRequested();
+        if (!result.HasIssues) return;
+
+        var blocking = EditorAgent.AutoApplied(result);
+        var patches = EditorAgent.SelectPatches(blocking);
+        if (patches.Length > 0)
+        {
+            await _state.ReportStepAsync(_notifier, bookId, AgentRole.Editor, chapterId);
+            await _notifier.NotifyWorkflowProgressAsync(bookId,
+                Texts.T("agents.applyingFixes", new { count = patches.Length, n = chapter.Number }), false, ct);
+            await _editor.ApplyMechanicalFixesAsync(bookId, chapterId, new CheckerResult(true, patches, result.Summary), finalizeStatus, ct);
+        }
+        var left = EditorAgent.SelectRewrites(blocking).Count;
+        if (left > 0)
+            await _notifier.NotifyWorkflowProgressAsync(bookId, Texts.T("agents.recheckLeft", new { count = left, n = chapter.Number }), false, ct);
     }
 
     /// <summary>

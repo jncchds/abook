@@ -68,6 +68,8 @@
     "checksPassed": "Chapter {n} checks passed.",
     "minorReported": {"one":"Chapter {n}: {count} minor issue left in the checker report, not fixed automatically.","other":"Chapter {n}: {count} minor issues left in the checker report, not fixed automatically."},
     "creativeRewrite": "Creative rewrite for Chapter {n}…",
+    "recheck": "Checking Chapter {n} again after the rewrite…",
+    "recheckLeft": "Chapter {n}: problems left after the rewrite: {count}. See the checker report.",
     "skipClarifications": "Planning: Skipping clarifications (marked complete).",
     "skipStoryBible": "Planning: Skipping Story Bible (marked complete).",
     "skipCharacters": "Planning: Skipping Characters (marked complete).",

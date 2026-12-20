@@ -76,6 +76,8 @@
     "checksPassed": "Kontrole rozdziału {n} zaliczone.",
     "minorReported": {"one":"Rozdział {n}: {count} drobny problem zostaje w raporcie, bez automatycznej poprawki.","few":"Rozdział {n}: {count} drobne problemy zostają w raporcie, bez automatycznej poprawki.","many":"Rozdział {n}: {count} drobnych problemów zostaje w raporcie, bez automatycznej poprawki.","other":"Rozdział {n}: {count} drobnego problemu zostaje w raporcie, bez automatycznej poprawki."},
     "creativeRewrite": "Twórcze przepisanie rozdziału {n}…",
+    "recheck": "Ponowna kontrola rozdziału {n} po przepisaniu…",
+    "recheckLeft": "Rozdział {n}: problemy pozostałe po przepisaniu: {count}. Zobacz raport kontroli.",
     "skipClarifications": "Planowanie: pomijam doprecyzowania (oznaczone jako ukończone).",
     "skipStoryBible": "Planowanie: pomijam Biblię historii (oznaczone jako ukończone).",
     "skipCharacters": "Planowanie: pomijam postacie (oznaczone jako ukończone).",

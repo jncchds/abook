@@ -399,6 +399,7 @@ User creates book (title, premise, genre, target chapters)
          │
          ▼
   [Editor]  ── creative rewrite — only when the Checker asked for one
+         │     (then the Checker looks again, also at what was asked for)
          ▼
       Done ✓
 ```

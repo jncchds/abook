@@ -68,6 +68,8 @@
     "checksPassed": "Prüfungen von Kapitel {n} bestanden.",
     "minorReported": {"one":"Kapitel {n}: {count} kleineres Problem steht im Prüfbericht und wird nicht automatisch behoben.","other":"Kapitel {n}: {count} kleinere Probleme stehen im Prüfbericht und werden nicht automatisch behoben."},
     "creativeRewrite": "Kreative Überarbeitung von Kapitel {n}…",
+    "recheck": "Kapitel {n} wird nach der Überarbeitung erneut geprüft…",
+    "recheckLeft": "Kapitel {n}: nach der Überarbeitung offene Probleme: {count}. Siehe Prüfbericht.",
     "skipClarifications": "Planung: Überspringe Klarstellungen (als abgeschlossen markiert).",
     "skipStoryBible": "Planung: Überspringe die Story-Bibel (als abgeschlossen markiert).",
     "skipCharacters": "Planung: Überspringe Figuren (als abgeschlossen markiert).",
