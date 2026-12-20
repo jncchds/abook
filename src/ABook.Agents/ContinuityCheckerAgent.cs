@@ -280,6 +280,10 @@ public partial class ContinuityCheckerAgent : AgentBase
         if (items.Count == 0 || answers.Count == 0) return result;
         static string Key(string s) => new(s.ToLowerInvariant().Where(char.IsLetterOrDigit).ToArray());
         var text = Key(content);
+        // A quote may leave words out ("The umbrella was yellow… a rib had snapped"): each piece has to be in the chapter.
+        bool Quoted(string quote) =>
+            quote.Split(["...", "…"], StringSplitOptions.None).Select(Key).Where(k => k.Length > 0).ToList() is { Count: > 0 } pieces
+            && pieces.All(text.Contains);
         var checks = new List<BriefCheck>();
         for (var i = 0; i < items.Count; i++)
         {
@@ -287,7 +291,7 @@ public partial class ContinuityCheckerAgent : AgentBase
                          ?? (answers.Count == items.Count ? answers[i] : null);
             var status = answer?.Status.Trim().ToLowerInvariant();
             if (status is not (BriefCheck.Present or BriefCheck.Weak or BriefCheck.Missing)) continue;
-            if (status == BriefCheck.Present && (Key(answer!.Evidence).Length == 0 || !text.Contains(Key(answer.Evidence))))
+            if (status == BriefCheck.Present && !Quoted(answer!.Evidence))
                 status = BriefCheck.Unconfirmed;
             checks.Add(new BriefCheck(items[i].Text, status, answer!.Evidence, items[i].Planned));
         }

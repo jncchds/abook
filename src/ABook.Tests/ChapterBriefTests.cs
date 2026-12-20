@@ -49,6 +49,18 @@ public class ChapterBriefTests
     [InlineData(null, "")]
     public void Dates_LoseTheStrayMarksAModelAdds_AndNothingElse(string? text, string date) => Assert.Equal(date, StoryDates.Clean(text));
 
+    [Theory]
+    [InlineData("The umbrella was yellow... a rib had snapped.", BriefCheck.Present)]
+    [InlineData("The umbrella was yellow… *One.*", BriefCheck.Present)]
+    [InlineData("The umbrella was yellow... a rib was mended.", BriefCheck.Unconfirmed)]
+    [InlineData("...", BriefCheck.Unconfirmed)]
+    public void Quote_WithWordsLeftOut_NeedsEveryPieceInTheChapter(string quote, string status)
+    {
+        var result = ContinuityCheckerAgent.WithBrief(new CheckerResult(false, [], ""), [new BriefItem("The umbrella", false)],
+            [new BriefCheck("The umbrella", "present", quote)], "The umbrella was yellow. Near the top, a rib had snapped.\n\n*One.*");
+        Assert.Equal(status, Assert.Single(result.Brief).Status);
+    }
+
     [Fact]
     public void Plan_IsShort_WhenNeitherItsSectionsNorTheirChaptersReachTheTarget()
     {
