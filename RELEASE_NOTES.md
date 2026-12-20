@@ -7,7 +7,7 @@
 - feat(chat): the book chat writes the details you discuss into the chapter's brief (**Chapter brief** cards) instead of leaving them in the conversation
 - fix(chat): long messages of yours are no longer cut to 1,500 characters when resent, and messages not yet in the running summary are no longer left out
 - feat(continuity): after each chapter abook notes what the main characters carry inside and how their relationships stand, and the next chapter starts from it. See it on the chapter page, the Telegram chapter card, and per character on the Characters page
-- feat(continuity): **birth dates and story dates** — ages are worked out and given to the writer and the checker
+- feat(continuity): **birth dates and story dates** — ages are worked out and given to the writer and the checker. Dates are optional: the planner and the book chat fill them in only when the book or your notes give a date to count from
 - feat(notes): **voice samples** — a new note kind for how the narration should sound in a range of chapters
 - feat(series): a book based on another brings its characters, locations and open plot threads along (can be turned off), the writer knows how the previous book ended, and passages from earlier books are labelled with their title
 - feat(writer): the default prompts ask for motives and feelings to lead the action, and the checker flags changes of heart nothing explains

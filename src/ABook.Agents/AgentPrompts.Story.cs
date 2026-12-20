@@ -24,8 +24,8 @@ public partial class PromptTemplates
           "innerLine" (string - inside the point-of-view character: what they want, what they fear, how they explain it to
             themselves, what they choose and what it costs them),
           "keepOut" (string - what must not appear or be known here yet; empty string if nothing),
-          "storyDate" (string - when it starts in the story, as "YYYY", "YYYY-MM" or "YYYY-MM-DD"; empty string if the story
-            has no dates). Dates must fit the characters' ages and leave believable time between the parts
+          "storyDate" (string - when it starts in the story, as "YYYY", "YYYY-MM" or "YYYY-MM-DD"; fill it in only when the premise, the Story Bible, the author's notes or the existing plan
+            give a real date or year to count from; otherwise leave it an empty string and never invent one). Dates must fit the characters' ages and leave believable time between the parts
         """;
 
     public virtual string ContinueOutlines(int from) =>
@@ -62,7 +62,7 @@ public partial class PromptTemplates
     public virtual string BirthDateLabel => "Born";
     /// <summary>The characters planner's birth date field.</summary>
     public virtual string BirthDateField =>
-        "\"birthDate\" (string - the date of birth as \"YYYY\", \"YYYY-MM\" or \"YYYY-MM-DD\", matching the age the story gives them; empty string if the story has no dates)";
+        "\"birthDate\" (string - the date of birth as \"YYYY\", \"YYYY-MM\" or \"YYYY-MM-DD\", matching the age the story gives them; only when the premise, the Story Bible or the author's notes give a date or year to count from; otherwise an empty string, never an invented one)";
 
     /// <summary>The chapter's brief for whoever writes, edits or checks it; "" when it has none.</summary>
     public string BriefBlock(string mustInclude, string innerLine, string keepOut)
@@ -159,7 +159,7 @@ public partial class PromptTemplates
 
     /// <summary>The brief's fields of add_chapter, update_chapter_outline, add_section and update_section_plan.</summary>
     public virtual string BookChatBriefFields =>
-        "mustInclude (the agreed details, one per line), innerLine (what the point-of-view character wants, fears, tells themselves, chooses, pays), keepOut (what must not appear here), storyDate (when it starts: YYYY, YYYY-MM or YYYY-MM-DD).";
+        "mustInclude (the agreed details, one per line), innerLine (what the point-of-view character wants, fears, tells themselves, chooses, pays), keepOut (what must not appear here), storyDate (when it starts: YYYY, YYYY-MM or YYYY-MM-DD; only when the book or the author gives dates, never invented).";
 
     public virtual string BookChatAddDetailHelp =>
         "\"chapter\" (or \"section\" when it is not clear which chapter); \"text\" = one or more details for its brief, one per line, in the author's own words. They are added to the list, nothing is replaced.";

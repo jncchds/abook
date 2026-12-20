@@ -13,8 +13,8 @@ public partial class PolishPrompts
           "innerLine" (string - wnętrze postaci prowadzącej: czego chce, czego się boi, jak to sobie tłumaczy, co wybiera i ile ją to
             kosztuje),
           "keepOut" (string - czego nie może tu jeszcze być lub czego jeszcze nie wiadomo; pusty string, jeśli nic),
-          "storyDate" (string - kiedy to się zaczyna w historii, jako "YYYY", "YYYY-MM" lub "YYYY-MM-DD"; pusty string, jeśli historia
-            nie ma dat). Daty muszą pasować do wieku postaci i zostawiać wiarygodny czas między częściami
+          "storyDate" (string - kiedy to się zaczyna w historii, jako "YYYY", "YYYY-MM" lub "YYYY-MM-DD"; wypełnij tylko wtedy, gdy założenie, biblia historii,
+            notatki autora lub istniejący plan podają datę albo rok, od których można liczyć; inaczej pusty string, nigdy nie wymyślaj). Daty muszą pasować do wieku postaci i zostawiać wiarygodny czas między częściami
         """;
 
     public override string ContinueOutlines(int from) =>
@@ -47,7 +47,7 @@ public partial class PolishPrompts
     public override string AgesLabel => "Wiek teraz (obliczony, poprawny)";
     public override string BirthDateLabel => "data urodzenia";
     public override string BirthDateField =>
-        "\"birthDate\" (string - data urodzenia jako \"YYYY\", \"YYYY-MM\" lub \"YYYY-MM-DD\", zgodna z wiekiem postaci w historii; pusty string, jeśli historia nie ma dat)";
+        "\"birthDate\" (string - data urodzenia jako \"YYYY\", \"YYYY-MM\" lub \"YYYY-MM-DD\", zgodna z wiekiem postaci w historii; tylko gdy założenie, biblia historii lub notatki autora podają datę albo rok, od których można liczyć; inaczej pusty string, nigdy nie wymyślaj)";
 
     public override string WriterInnerLife =>
         """
@@ -103,7 +103,7 @@ public partial class PolishPrompts
         "Dodaj to tam, gdzie pasuje najlepiej, jako przeżytą chwilę w głosie rozdziału, i dopasuj fragmenty wokół. Nie wspominaj o tym tylko mimochodem.";
 
     public override string BookChatBriefFields =>
-        "mustInclude (uzgodnione szczegóły, po jednym w linii), innerLine (czego postać prowadząca chce, czego się boi, co sobie wmawia, co wybiera, ile płaci), keepOut (co nie może się tu pojawić), storyDate (kiedy się zaczyna: YYYY, YYYY-MM lub YYYY-MM-DD).";
+        "mustInclude (uzgodnione szczegóły, po jednym w linii), innerLine (czego postać prowadząca chce, czego się boi, co sobie wmawia, co wybiera, ile płaci), keepOut (co nie może się tu pojawić), storyDate (kiedy się zaczyna: YYYY, YYYY-MM lub YYYY-MM-DD; tylko gdy książka lub autor podaje daty, nigdy zmyślone).";
 
     public override string BookChatAddDetailHelp =>
         "\"chapter\" (albo \"section\", gdy nie wiadomo jeszcze, który rozdział); \"text\" = jeden lub kilka szczegółów do wytycznych, po jednym w linii, słowami autora. Są dopisywane do listy, niczego nie zastępują.";

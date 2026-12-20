@@ -13,8 +13,8 @@ public partial class GermanPrompts
           "innerLine" (string - im Inneren der Perspektivfigur: was sie will, was sie fürchtet, wie sie es sich selbst erklärt,
             wofür sie sich entscheidet und was es sie kostet),
           "keepOut" (string - was hier noch nicht vorkommen oder bekannt sein darf; leerer String, falls nichts),
-          "storyDate" (string - wann es in der Geschichte beginnt, als "YYYY", "YYYY-MM" oder "YYYY-MM-DD"; leerer String, falls
-            die Geschichte keine Daten hat). Die Daten müssen zum Alter der Figuren passen und glaubhaft Zeit zwischen den Teilen lassen
+          "storyDate" (string - wann es in der Geschichte beginnt, als "YYYY", "YYYY-MM" oder "YYYY-MM-DD"; nur ausfüllen, wenn Prämisse, Story-Bibel, Notizen des Autors oder der
+            vorhandene Plan ein Datum oder Jahr nennen, von dem aus man rechnen kann; sonst leerer String, nie eines erfinden). Die Daten müssen zum Alter der Figuren passen und glaubhaft Zeit zwischen den Teilen lassen
         """;
 
     public override string ContinueOutlines(int from) =>
@@ -48,7 +48,7 @@ public partial class GermanPrompts
     public override string AgesLabel => "Alter jetzt (berechnet, korrekt)";
     public override string BirthDateLabel => "geboren";
     public override string BirthDateField =>
-        "\"birthDate\" (string - das Geburtsdatum als \"YYYY\", \"YYYY-MM\" oder \"YYYY-MM-DD\", passend zum Alter, das die Geschichte der Figur gibt; leerer String, falls die Geschichte keine Daten hat)";
+        "\"birthDate\" (string - das Geburtsdatum als \"YYYY\", \"YYYY-MM\" oder \"YYYY-MM-DD\", passend zum Alter, das die Geschichte der Figur gibt; nur, wenn Prämisse, Story-Bibel oder Notizen des Autors ein Datum oder Jahr nennen, von dem aus man rechnen kann; sonst leerer String, nie eines erfinden)";
 
     public override string WriterInnerLife =>
         """
@@ -105,7 +105,7 @@ public partial class GermanPrompts
         "Füge es dort ein, wo es am besten passt, als erlebten Moment in der Stimme des Kapitels, und passe die Stellen darum herum an. Erwähne es nicht bloß.";
 
     public override string BookChatBriefFields =>
-        "mustInclude (die vereinbarten Details, eins pro Zeile), innerLine (was die Perspektivfigur will, fürchtet, sich einredet, wofür sie sich entscheidet, was es kostet), keepOut (was hier nicht vorkommen darf), storyDate (wann es beginnt: YYYY, YYYY-MM oder YYYY-MM-DD).";
+        "mustInclude (die vereinbarten Details, eins pro Zeile), innerLine (was die Perspektivfigur will, fürchtet, sich einredet, wofür sie sich entscheidet, was es kostet), keepOut (was hier nicht vorkommen darf), storyDate (wann es beginnt: YYYY, YYYY-MM oder YYYY-MM-DD; nur, wenn das Buch oder der Autor Daten nennt, nie erfunden).";
 
     public override string BookChatAddDetailHelp =>
         "\"chapter\" (oder \"section\", wenn das Kapitel noch nicht klar ist); \"text\" = ein oder mehrere Details für die Vorgaben, eins pro Zeile, in den Worten des Autors. Sie kommen zur Liste dazu, nichts wird ersetzt.";
