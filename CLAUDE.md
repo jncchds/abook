@@ -11,10 +11,8 @@ dotnet build                          # build all projects
 dotnet run --project src/ABook.Api    # start API (listens on http://localhost:5193)
 ```
 
-The solution leaves the test project out — a bare `dotnet test` at the root runs nothing:
-
 ```bash
-dotnet test src/ABook.Tests/ABook.Tests.csproj
+dotnet test                           # all tests (src/ABook.Tests)
 ```
 
 ### Frontend (run from `src/abook-ui/`)
@@ -94,7 +92,7 @@ React is built at image-build time and served from `wwwroot/` — there is no se
 
 **Interactive books (book chat)** — `Book.Mode` is Autonomous (pipeline) or Interactive. Interactive books are written in a chat: `BookChatAgent` replies with JSON (message, conflicts, actions), `BookChatActions.Normalize` turns actions into `ChatProposal`s, and nothing changes until the author applies them via `ProposalExecutor` → `BookContentService` (which returns before/after renderings for undo). Written chapters never move (unwritten ones may be inserted, moved or removed anywhere). The premise and Story Bible lock when writing starts (`StoryBibleLockedAt`); only the author unlocks them. Keep the chat context bounded: digest + rolling `ChatMemory` + last few messages — never resend the whole history. See AGENTS.md "Interactive books".
 
-**Chapter brief** — `MustInclude` (one detail per line, through `ChapterBrief`), `InnerLine`, `KeepOut`, `StoryDate` on sections, chapters and versions: what the Writer must follow and the checker verifies item by item. The Writer never sees the book chat, so anything agreed there must land in the plan (`add_detail`). See AGENTS.md "Chapter brief, inner life and series continuity".
+**Chapter brief** — `MustInclude` (one detail per line, through `ChapterBrief`), `InnerLine`, `KeepOut`, `StoryDate` on sections, chapters and versions: what the Writer must follow and the checker verifies item by item. A line starting with `~ ` is the planner's idea, the rest are the author's: store lists with `ChapterBrief.Clean`, which keeps the mark. The Writer never sees the book chat, so anything agreed there must land in the plan (`add_detail`). See AGENTS.md "Chapter brief, inner life and series continuity".
 
 **Telegram bot** — `src/ABook.Api/Telegram/`, off unless `TELEGRAM_BOT_TOKEN` is set (`ABOOK_HOSTNAME` = webhook, else long polling). Access is the bound chat/topic (`TelegramBinding.Level`), never an abook account; bindings come only from one-time codes made in Book Settings. `FanOutBookNotifier` (the registered `IBookNotifier`) feeds `TelegramEventSink` after SignalR; `TelegramDispatcher` runs one paced `BindingWorker` per binding; `TelegramUpdateHandler` handles updates. Plain messages are never treated as answers — only explicit replies to a question message, buttons and commands (Interactive books: plain text = book-chat message). See AGENTS.md "Telegram bot". Linked accounts (`AppUser.TelegramUserId`) manage their books in the private chat through **cards** (`Telegram/Cards/`: one message edited in place, state in `TelegramCard`, reply-to-edit, drafts saved through `BookContentService`) — see AGENTS.md "Telegram accounts and book management cards".
 

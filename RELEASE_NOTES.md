@@ -10,6 +10,12 @@
 - feat(continuity): **birth dates and story dates** — ages are worked out and given to the writer and the checker. Dates are optional: the planner and the book chat fill them in only when the book or your notes give a date to count from
 - feat(notes): **voice samples** — a new note kind for how the narration should sound in a range of chapters
 - feat(series): a book based on another brings its characters, locations and open plot threads along (can be turned off), the writer knows how the previous book ended, and passages from earlier books are labelled with their title
+- feat(plan): **plan review before writing** — before an Autonomous book's first chapter is written, one LLM call reads all outlines together for rushed changes of heart, repeated scenes, forgotten threads and dates that don't fit, corrects outlines where it can and reports the rest. On by default, can be turned off in Book Settings
+- feat(plan): a brief shows which details are **the planner's ideas** (`~`) and which are yours; the checker is stricter on yours
+- feat(chat): the check after a revision also looks at whether what the revision was asked for is done
+- fix(chat): **a new section is no longer offered for breakdown when the chat plans its chapters itself** — the chat lists the chapters or suggests the breakdown, never both, and an open breakdown card is withdrawn once the section gets chapters
+- feat(telegram): **choose the file format when connecting a chat**, on the web and on the 🔗 Chats card, with a default per user in Settings → Telegram. New chats now get HTML unless you choose another; connected chats keep their format
+- chore: `dotnet test` at the repository root runs the tests
 - feat(writer): the default prompts ask for motives and feelings to lead the action, and the checker flags changes of heart nothing explains
 
 ## v0.8.0 — 2026-12-18

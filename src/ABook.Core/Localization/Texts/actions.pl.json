@@ -60,6 +60,7 @@
     "moveSectionAfter": "Przenieś część {n} za część {to}",
     "sectionWrittenRemove": "Część {n} ma napisane rozdziały — usuwać można tylko części bez napisanego tekstu.",
     "sectionAllWritten": "wszystkie rozdziały części {n} są napisane — popraw je zamiast tego.",
+    "breakdownHasChapters": "odpowiedź wymienia już rozdziały części {n}, więc nie jest dodatkowo dzielona.",
     "sectionNeedsBreakdown": "Część {n} zaplanowano na kilka rozdziałów ({count}), a ma jeden — najpierw ją podziel (break_down_section) albo zaplanuj na 1 rozdział (update_section_plan z „chapters” = 1).",
     "writeSectionOne": "Napisz część {n} (rozdział {chapter})",
     "writeSectionMany": "Napisz część {n}: rozdziały {chapters}, po jednym",

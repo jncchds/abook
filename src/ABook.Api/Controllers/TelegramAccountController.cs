@@ -1,6 +1,7 @@
 using System.Security.Claims;
 using ABook.Api.Telegram;
 using ABook.Core.Interfaces;
+using ABook.Core.Models;
 using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
 
@@ -24,6 +25,7 @@ public class TelegramAccountController(
             Ready = bot.IsReady,
             bot.Problem,
             BotUsername = bot.Username,
+            FileFormat = TelegramFileFormats.For(user),
             Linked = user.TelegramUserId is null ? null : new { Username = user.TelegramUsername, LinkedAt = user.TelegramLinkedAt },
         });
     }
@@ -37,6 +39,19 @@ public class TelegramAccountController(
         return Ok(new { code.Link, Command = $"/start {code.StartParameter}", code.ExpiresAt });
     }
 
+    /// <summary>The file format chats connected from now on start with. Chats already connected keep theirs.</summary>
+    [HttpPut("format")]
+    public async Task<IActionResult> SetFileFormat([FromBody] TelegramFormatRequest req)
+    {
+        if (TelegramFileFormats.Find(req.FileFormat) is not { } format)
+            return BadRequest(new { message = Texts.T("api.telegram.fileFormat") });
+        var user = await users.GetByIdAsync(CurrentUserId);
+        if (user is null) return NotFound();
+        user.TelegramFileFormat = format;
+        await users.UpdateAsync(user);
+        return Ok(new { fileFormat = format });
+    }
+
     [HttpDelete]
     public async Task<IActionResult> Unlink()
     {
@@ -48,3 +63,5 @@ public class TelegramAccountController(
 
     private int CurrentUserId => int.Parse(User.FindFirstValue(ClaimTypes.NameIdentifier)!);
 }
+
+public record TelegramFormatRequest(string? FileFormat);

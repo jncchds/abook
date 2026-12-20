@@ -42,6 +42,8 @@ public sealed class CardState
     /// whose access they use (checked again on every press). Null for the owner's own cards.
     /// </summary>
     public int? BindingId { get; set; }
+    /// <summary>🔗 Chats: the file format picked for the chat the next code connects; null = the owner's default.</summary>
+    public string? FileFormat { get; set; }
 
     private static readonly JsonSerializerOptions Json = new() { PropertyNamingPolicy = JsonNamingPolicy.CamelCase };
     public string Serialize() => JsonSerializer.Serialize(this, Json);
@@ -108,6 +110,7 @@ public static class CardFields
         new("chapters", "Target sections", FieldKind.Number, LabelKey: "targetChapters"),
         new("mode", "Mode", FieldKind.Choice, Modes),
         new("illustrations", "Illustrations", FieldKind.Choice, OnOff),
+        new("planReview", "Plan review before writing", FieldKind.Choice, OnOff),
     ];
 
     public static readonly IReadOnlyList<CardField> Bible =
@@ -199,6 +202,7 @@ public static class CardFields
         ["chapters"] = b.TargetChapterCount > 0 ? b.TargetChapterCount.ToString() : "",
         ["mode"] = b.Mode.ToString(),
         ["illustrations"] = b.IllustrationsEnabled ? "on" : "off",
+        ["planReview"] = b.PlanReviewEnabled ? "on" : "off",
     };
 
     /// <summary>

@@ -702,6 +702,9 @@ public partial class GermanPrompts : PromptTemplates
               Um einen neuen Teil mit bereits bekannten Kapiteln hinzuzufügen: add_section mit dem Plan des ganzen Teils, dann
               direkt danach add_chapter mit "section" = der Nummer des neuen Teils für jedes seiner Kapitel, in Reihenfolge —
               das erste davon wird das eigene Kapitel des Teils, führe also alle auf.
+              Wähle bei einem Teil mit mehreren Kapiteln einen Weg und gehe ihn in derselben Antwort: Wurden seine Kapitel
+              besprochen, führe sie selbst auf; lässt der Autor sie offen, schlage break_down_section vor. Willst du sie erst
+              besprechen, tu keins von beiden und sag es. Nie beides, und keine Aufteilung eines Teils, dessen Kapitel du geplant hast.
               write_section schreibt alle noch nicht geschriebenen Kapitel eines Teils, eines nach dem anderen. Teile mit geschriebenen
               Kapiteln werden nie verschoben oder entfernt.
             - Ein Kapitel wird aus seinem Exposé geschrieben: Um ein neues Kapitel zu schreiben, schlage add_chapter mit seinem Exposé vor und, wenn der

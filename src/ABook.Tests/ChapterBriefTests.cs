@@ -63,7 +63,7 @@ public class ChapterBriefTests
     {
         var section = new Section { MustInclude = "- The scarf\n- The letter burns", KeepOut = "the baby", StoryDate = "2011-09" };
         List<Chapter> parts = [new() { MustInclude = "- The scarf" }, new() { MustInclude = "- Rain" }];
-        Assert.Equal(["The letter burns"], PlannerAgent.PlaceRest(section, parts));
+        Assert.Equal([new BriefItem("The letter burns")], PlannerAgent.PlaceRest(section, parts));
         Assert.Equal("- Rain\n- The letter burns", parts[1].MustInclude);
         Assert.Equal("2011-09", parts[0].StoryDate);
         Assert.Equal("", parts[1].StoryDate);
@@ -74,7 +74,7 @@ public class ChapterBriefTests
     public void Checker_TurnsGapsOfTheBriefIntoBlockingRewrites_AndDoubtsAQuoteThatIsNotThere()
     {
         var result = ContinuityCheckerAgent.WithBrief(new CheckerResult(false, [], ""),
-            ["He laughs first", "The scarf", "The letter burns", "Rain"],
+            [new("He laughs first"), new("The scarf"), new("The letter burns"), new("Rain")],
             [
                 new("He laughs first", "present", "He laughed, “first of all”"),
                 new("the scarf.", "Weak", "a scarf"),
@@ -94,8 +94,59 @@ public class ChapterBriefTests
     }
 
     [Fact]
+    public void Checker_IsMoreRelaxedAboutThePlannersDetails_ThanAboutTheAuthors()
+    {
+        var result = ContinuityCheckerAgent.WithBrief(new CheckerResult(false, [], ""),
+            ChapterBrief.Lines("- The scarf\n~ Rain\n~ The bell"),
+            [new("The scarf", "weak", ""), new("Rain", "weak", ""), new("The bell", "missing", "")], "text");
+
+        Assert.Equal([false, true, false], result.Issues.Select(i => i.IsMinor));
+        Assert.Equal(1, ContinuityCheckerAgent.FormatCheckerReport(result).Split("Rain (planner").Length - 1);
+    }
+
+    [Fact]
+    public void Marks_SayWhoseADetailIs_AndSurviveListEdits()
+    {
+        Assert.Equal([new("Rain", true), new("~3 days later"), new("The bell", true)], ChapterBrief.Lines("~ Rain\n- ~3 days later\n- ~ The bell"));
+        Assert.Equal("~ Rain\n- The scarf", ChapterBrief.Append("~ Rain", "The scarf"));
+        // The author gives a detail the planner had already thought of: it is the author's from now on.
+        Assert.Equal("- Rain", ChapterBrief.Append("~ Rain", "- rain"));
+        Assert.Equal("- Rain", ChapterBrief.Append("- Rain", "~ rain"));
+        Assert.Equal("~ Rain", ChapterBrief.Without("~ Rain\n- The scarf", "the scarf"));
+        Assert.Equal("- The red scarf, kept\n~ Rain", ChapterBrief.FromPlanner("- The red scarf, kept\n- Rain", "- The red scarf\n~ Rain"));
+        // The chat writes the whole list back without the marks it never saw.
+        Assert.Equal("~ Rain\n- The scarf", ChapterBrief.KeepMarks("- Rain.\n- The scarf", "~ Rain").Replace("Rain.", "Rain"));
+    }
+
+    [Fact]
+    public void Plan_MarksWhatThePlannerAdds()
+    {
+        var planned = new Section { Number = 1, MustInclude = "- The scarf\n- Rain" };
+        var fresh = new Section { Number = 2, MustInclude = "- The bell" };
+        PlannerAgent.KeepBriefs([planned, fresh], [new Section { Number = 1, MustInclude = "- The scarf\n- The letter" }]);
+        Assert.Equal("- The scarf\n~ Rain\n- The letter", planned.MustInclude);
+        Assert.Equal("~ The bell", fresh.MustInclude);
+        Assert.DoesNotContain("~", Prompts.Current.BriefBlock(planned.MustInclude, "", ""));
+    }
+
+    [Fact]
+    public void CheckAfterARevision_LooksAtWhatItWasAskedToFix()
+    {
+        static ChatProposal P(string type, int chapter, string? instructions, ChatProposalStatus status = ChatProposalStatus.Applied) => new()
+        {
+            Type = type, Status = status,
+            PayloadJson = new ChatActionPayload(type, chapter, null, null, [], instructions, null, null, null).ToJson(),
+        };
+        ChatProposal[] batch = [P(BookChatActions.ReviseChapter, 7, "Show why she lies. "), P(BookChatActions.ReviseChapter, 8, "Other"),
+                                P(BookChatActions.ReviseChapter, 7, "Not done", ChatProposalStatus.Failed), P(BookChatActions.WriteChapter, 9, "Short")];
+        Assert.Equal("Show why she lies.", ProposalExecutor.RevisionGoals(batch, 7));
+        Assert.Null(ProposalExecutor.RevisionGoals(batch, 9));
+        Assert.Contains("Show why she lies.", Prompts.Current.CheckerAlsoCheck("Show why she lies."));
+    }
+
+    [Fact]
     public void Checker_WithoutAnAnswerOnTheBrief_InventsNoIssue() =>
-        Assert.False(ContinuityCheckerAgent.WithBrief(new CheckerResult(false, [], ""), ["Rain"], [], "text").HasIssues);
+        Assert.False(ContinuityCheckerAgent.WithBrief(new CheckerResult(false, [], ""), [new("Rain")], [], "text").HasIssues);
 
     [Fact]
     public void Summary_ReadsInnerStateAndRelationships_AsTextOrList()

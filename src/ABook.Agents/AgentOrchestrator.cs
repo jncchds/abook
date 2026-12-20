@@ -156,6 +156,20 @@ public class AgentOrchestrator : IAgentOrchestrator
     }
 
     /// <summary>
+    /// The review of the whole plan, right before the first chapter is written (<see cref="Book.PlanReviewEnabled"/>). Once
+    /// writing has begun the plan is committed to, so a resumed book is not reviewed again.
+    /// </summary>
+    private async Task ReviewPlanIfEnabledAsync(int bookId, CancellationToken ct)
+    {
+        ct.ThrowIfCancellationRequested();
+        if ((await _repo.GetByIdAsync(bookId))?.PlanReviewEnabled != true) return;
+        if ((await _repo.GetChaptersAsync(bookId)).Any(c => c.Status != ChapterStatus.Outlined || !string.IsNullOrWhiteSpace(c.Content))) return;
+        await _state.ReportStepAsync(_notifier, bookId, AgentRole.ContinuityChecker, null);
+        await _notifier.NotifyWorkflowProgressAsync(bookId, Texts.T("agents.planReview.running"), false, ct);
+        await _continuity.ReviewPlanAsync(bookId, ct);
+    }
+
+    /// <summary>
     /// One chapter of an Autonomous book, written (or rewritten from its outline) the way Write Book writes it:
     /// pre-check → write → check → fixes → Done. The same cycle as a section write, for this chapter only.
     /// </summary>
@@ -250,6 +264,7 @@ public class AgentOrchestrator : IAgentOrchestrator
                 Texts.T("agents.planningOutlined", new { count = chapters.Count }), false, c);
 
             await BreakDownPlannedSectionsAsync(bookId, c);
+            await ReviewPlanIfEnabledAsync(bookId, c);
 
             // Reload: the breakdown may have added chapters.
             foreach (var chapter in (await _repo.GetChaptersAsync(bookId)).ToList())
@@ -289,6 +304,7 @@ public class AgentOrchestrator : IAgentOrchestrator
 
             await _notifier.NotifyWorkflowProgressAsync(bookId, Texts.T("agents.continuingWorkflow"), false, c);
             await BreakDownPlannedSectionsAsync(bookId, c);
+            await ReviewPlanIfEnabledAsync(bookId, c);
             // Loaded after the breakdown, which may have added chapters.
             var allChapters = (await _repo.GetChaptersAsync(bookId)).ToList();
 

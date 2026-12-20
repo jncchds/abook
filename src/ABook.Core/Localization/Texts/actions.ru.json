@@ -60,6 +60,7 @@
     "moveSectionAfter": "Переместить часть {n} после части {to}",
     "sectionWrittenRemove": "В части {n} есть написанные главы — убирать можно только части без написанного.",
     "sectionAllWritten": "все главы части {n} написаны — пересматривайте их.",
+    "breakdownHasChapters": "ответ уже перечисляет главы части {n}, поэтому делить её не нужно.",
     "sectionNeedsBreakdown": "Часть {n} запланирована на несколько глав ({count}), но в ней одна — сначала разделите её (break_down_section) или спланируйте на 1 главу (update_section_plan с «chapters» = 1).",
     "writeSectionOne": "Написать часть {n} (глава {chapter})",
     "writeSectionMany": "Написать часть {n}: главы {chapters}, по одной",

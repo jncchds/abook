@@ -32,6 +32,11 @@ public class Book
     /// default; turned on in Book Settings or by applying the chat's own <c>set_part_requests</c> suggestion.
     /// </summary>
     public bool ChatPartRequestsEnabled { get; set; }
+    /// <summary>
+    /// Autonomous books: before the first chapter is written, one LLM call reviews all outlines together (rushed changes of
+    /// heart, repeated scenes, forgotten threads, dates that don't fit) and fixes them where it can. On by default.
+    /// </summary>
+    public bool PlanReviewEnabled { get; set; } = true;
 
     // ── Art direction: written once per book by the illustration planner, editable, and added word for
     //    word to every image at render time so all portraits and scenes share one style. ─────────────

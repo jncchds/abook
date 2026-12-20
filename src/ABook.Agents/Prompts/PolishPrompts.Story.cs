@@ -1,3 +1,5 @@
+using ABook.Core.Models;
+
 namespace ABook.Agents;
 
 /// <summary>The Polish texts of <c>AgentPrompts.Story.cs</c>.</summary>
@@ -88,6 +90,34 @@ public partial class PolishPrompts
         pokazuje; pusty, gdy go brakuje). Nie zgłaszaj tych punktów dodatkowo w "issues". Coś, co według wytycznych nie może się
         pojawić, a się pojawia, to blokujący problem ciągłości.
         """;
+
+    public override string CheckerAlsoCheck(string goals) =>
+        $$"""
+        Rozdział właśnie poprawiono ze względu na poniższe punkty. Sprawdź też każdy z nich w obecnym tekście: punkt, który nadal nie jest
+        zrobiony albo zrobiony tak, że psuje coś innego, zgłoś jako osobny problem; o zrobionych nic nie pisz.
+        {{goals}}
+        """;
+
+    public override string PlanReviewSystem(Book book) =>
+        $"""
+        Jesteś redaktorem fabuły. Poniższa książka jest w całości zaplanowana i jeszcze nienapisana. Przeczytaj wszystkie plany rozdziałów
+        razem, jako jedną historię, i znajdź, co się między nimi nie zgadza:
+        - uczucie, decyzja albo relacja zmienia się, choć wcześniej nic do tego nie prowadzi;
+        - sceny lub zwroty, które się powtarzają i nic nie wnoszą;
+        - wątek, obietnica albo tajemnica, które się otwierają i nigdy nie wracają, albo rozwiązują się bez przygotowania;
+        - postać, która wie, ma albo jest czymś, zanim historia jej to da, albo znika bez powodu;
+        - daty, wiek i odstępy czasu, które się nie zgadzają, tylko tam, gdzie plan je podaje.
+        Zgłaszaj tylko prawdziwe problemy, które zauważyłby czytelnik, najwyżej 12, od najważniejszego; spójny plan nie ma żadnych.
+        Odpowiedz w JSON: lista "issues" obiektów z "chapter" (numer rozdziału do zmiany, null dla problemu całego planu), "problem"
+        (jedno lub dwa zdania w języku: {AuthorLanguage}, dla autora), "originalText" i "replacementText".
+        Aby poprawić plan rozdziału, skopiuj dokładny fragment do "originalText", a do "replacementText" wpisz fragment, który go zastąpi, w
+        języku: {book.Language}; aby coś dodać, zostaw "originalText" puste, a "replacementText" zostanie dopisany na końcu planu. Zmieniaj
+        jak najmniej i zachowaj każde wydarzenie i szczegół. Punkty z wytycznych rozdziału pochodzą od autora: nigdy im nie zaprzeczaj. Gdy
+        zdecydować może tylko autor albo data jest błędna, zostaw oba teksty puste.
+        Książka: {book.Title} | Gatunek: {book.Genre} | Język: {book.Language}
+        """;
+
+    public override string PlanReviewHeading => "## Plan, rozdział po rozdziale";
 
     public override string CheckerCharacterRule =>
         """

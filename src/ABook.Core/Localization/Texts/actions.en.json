@@ -60,6 +60,7 @@
     "moveSectionAfter": "Move Section {n} after Section {to}",
     "sectionWrittenRemove": "Section {n} has written chapters — only sections with nothing written can be removed.",
     "sectionAllWritten": "every chapter of Section {n} is written — revise them instead.",
+    "breakdownHasChapters": "the reply already lists the chapters of Section {n}, so it is not broken down as well.",
     "sectionNeedsBreakdown": "Section {n} is planned for {count} chapters but has one — break it down first (break_down_section), or plan it for 1 chapter (update_section_plan with \"chapters\" = 1).",
     "writeSectionOne": "Write Section {n} (Chapter {chapter})",
     "writeSectionMany": "Write Section {n}: Chapters {chapters}, one at a time",

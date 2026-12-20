@@ -77,8 +77,11 @@ public record CheckerResult(
     public IReadOnlyList<BriefCheck> Brief { get; init; } = [];
 }
 
-/// <summary>Whether one agreed detail of the brief is in the chapter, with the passage that shows it.</summary>
-public sealed record BriefCheck(string Item, string Status, string Evidence)
+/// <summary>
+/// Whether one agreed detail of the brief is in the chapter, with the passage that shows it. <paramref name="Planned"/>: the
+/// planner's idea rather than the author's.
+/// </summary>
+public sealed record BriefCheck(string Item, string Status, string Evidence, bool Planned = false)
 {
     public const string Present = "present";
     public const string Weak = "weak";

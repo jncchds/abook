@@ -33,6 +33,17 @@
       "other": "Planowanie ukończone — zaplanowano {count} rozdziału."
     },
     "finalCheck": "Końcowa kontrola spójności…",
+    "planReview": {
+      "running": "Przegląd całego planu przed pisaniem…",
+      "clean": "✅ Przegląd planu: plany rozdziałów do siebie pasują.",
+      "found": "🧭 Przegląd planu przed pisaniem — znalezione problemy: {count}, rozdziały z poprawionym planem: {changed}. Aby cofnąć poprawkę, przewiń książkę albo zmień plan.",
+      "chapter": "Rozdział {n} „{title}”",
+      "yours": "(bez zmian — zobacz sam)",
+      "added": "Dodano do planu: „{text}”",
+      "replaced": "W planie zamiast „{before}” jest teraz „{after}”",
+      "failed": "⚠️ Przegląd planu się nie udał ({detail}); pisanie trwa bez niego.",
+      "unreadable": "w odpowiedzi nie było listy problemów"
+    },
     "noChaptersToContinue": "Brak rozdziałów do kontynuowania. Najpierw uruchom planistę.",
     "continuingWorkflow": "Kontynuuję proces…",
     "runningCheck": "Sprawdzam spójność…",
@@ -279,6 +290,7 @@
         "many": "{type} ({count} problemów)",
         "other": "{type} ({count} problemu)"
       },
+      "briefPlanned": "pomysł planisty",
       "briefStatus": {
         "weak": "ledwie wspomniane",
         "missing": "brakuje",

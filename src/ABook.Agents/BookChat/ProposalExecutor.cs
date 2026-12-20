@@ -190,6 +190,7 @@ public class ProposalExecutor(
         foreach (var p in sectionWrites) prose.AddRange(await ExpandSectionWriteAsync(bookId, p, prose, ct));
 
         // Offered before the prose runs, so these offers don't hold up the chapters queued below.
+        await WithdrawBreakdownsAsync(bookId, proposals, ct);
         await OfferNextStepsAsync(bookId, quick, prose);
         await OfferNoteRangesAsync(bookId, quick);
 
@@ -232,7 +233,7 @@ public class ProposalExecutor(
         }
 
         foreach (var (chapterId, check) in changed)
-            await FollowUpAsync(bookId, chapterId, check, ct);
+            await FollowUpAsync(bookId, chapterId, check, ct, RevisionGoals(prose, chapterId));
 
         // Steps run last, so they see this batch's changes. A chapter whose prose changed above was already checked
         // (when written or revised) and, unless fixes held it back, summarized by its follow-up — not run twice.
@@ -330,8 +331,9 @@ public class ProposalExecutor(
     /// <summary>
     /// The obvious next step after an outline is settled, offered as a card without asking the chat model: write a
     /// chapter whose outline was added or changed and that has no prose yet (write the section when several chapters of
-    /// one section were outlined), revise a written one to its new outline, or break a new section planned for several
-    /// chapters down. Skipped when this batch already changed that chapter's prose or a card for it is still open.
+    /// one section were outlined), or revise a written one to its new outline. A new section planned for several chapters
+    /// gets no offer: the chat either lists its chapters or suggests break_down_section itself, as agreed with the author.
+    /// Skipped when this batch already changed that chapter's prose or a card for it is still open.
     /// </summary>
     private async Task OfferNextStepsAsync(int bookId, IReadOnlyList<ChatProposal> quick, IReadOnlyList<ChatProposal> prose)
     {
@@ -362,19 +364,13 @@ public class ProposalExecutor(
         var lines = new List<string>();
         var allChapters = (await repo.GetChaptersAsync(bookId)).ToList();
 
-        // A new section: break it down when it is planned for several chapters, otherwise write its chapter.
+        // A new section of one chapter: write it. One that still holds only the plan of several chapters is not ready to write.
         foreach (var (added, sectionId) in addedSections)
         {
             if (open.Any(o => o.DependsOnProposalId == added.Id) || OpenForSection(sectionId)) continue;
             if (await repo.GetSectionAsync(bookId, sectionId) is not { IsArchived: false } section) continue;
             var own = allChapters.Where(c => c.SectionId == sectionId).ToList();
-            if (own.Count == 1 && section.PlannedChapters > 1 && own[0].Content.Trim().Length == 0)
-            {
-                actions.Add(Raw(BookChatActions.BreakDownSection, Texts.T("chat.breakDownLabel", new { n = section.Number, count = section.PlannedChapters }),
-                    section: section.Number));
-                lines.Add(Texts.T("chat.breakDownLine", new { n = section.Number, title = section.Title, count = section.PlannedChapters }));
-            }
-            else if (own.Count > 0) outlined.Add((added, own[0].Id));
+            if (own.Count > 1 || (own.Count == 1 && section.PlannedChapters <= 1)) outlined.Add((added, own[0].Id));
         }
 
         var candidates = new List<(ChatProposal Proposal, Chapter Chapter)>();
@@ -416,6 +412,33 @@ public class ProposalExecutor(
             }
         }
         if (actions.Count > 0) await chat.ProposeAsync(bookId, "➡️ " + string.Join("\n\n", lines), actions);
+    }
+
+    /// <summary>
+    /// The chapters this batch added to a section, or the plans it gave them, take the place of the breakdown suggested
+    /// for that section: an open break_down_section card is withdrawn, so applying it later cannot replace what was agreed.
+    /// </summary>
+    private async Task WithdrawBreakdownsAsync(int bookId, IReadOnlyList<ChatProposal> batch, CancellationToken ct)
+    {
+        var planned = batch.Where(p => p.Status == ChatProposalStatus.Applied
+                                       && p.Type is (BookChatActions.AddChapter or BookChatActions.UpdateChapterOutline))
+            .Select(p => TargetIdOrZero(p, "chapter:")).Where(id => id > 0).ToHashSet();
+        if (planned.Count == 0) return;
+        var sections = (await repo.GetChaptersAsync(bookId)).Where(c => planned.Contains(c.Id)).Select(c => c.SectionId).OfType<int>().ToHashSet();
+        var inBatch = batch.Select(p => p.Id).ToHashSet();
+        var open = (await repo.GetProposalsByStatusAsync(bookId, ChatProposalStatus.Pending))
+            .Concat(await repo.GetProposalsByStatusAsync(bookId, ChatProposalStatus.Failed))
+            .Where(p => p.Type == BookChatActions.BreakDownSection && !inBatch.Contains(p.Id)).ToList();
+        foreach (var p in open)
+        {
+            var sectionId = ChatActionPayload.FromJson(p.PayloadJson).SectionId
+                ?? (p.DependsOnProposalId is int id && await repo.GetProposalAsync(bookId, id) is { } added ? TargetIdOrZero(added, "section:") : 0);
+            if (!sections.Contains(sectionId)) continue;
+            p.Status = ChatProposalStatus.Superseded;
+            p.ResultNote = Texts.T("chat.breakdownWithdrawn");
+            await repo.UpdateProposalAsync(p);
+            await notifier.NotifyBookChatAsync(bookId, p.MessageId, ct);
+        }
     }
 
     private static int TargetIdOrZero(ChatProposal p, string prefix) =>
@@ -620,7 +643,8 @@ public class ProposalExecutor(
                 return (change, null);
             }
             case BookChatActions.UpdateSectionPlan:
-                return (await content.UpdateSectionPlanAsync(bookId, a.SectionId!.Value, a.Changes), null);
+                return (await content.UpdateSectionPlanAsync(bookId, a.SectionId!.Value,
+                    KeepMarks(a.Changes, (await repo.GetSectionAsync(bookId, a.SectionId!.Value))?.MustInclude)), null);
             case BookChatActions.MoveSection:
             {
                 var sections = (await repo.GetSectionsAsync(bookId)).ToList();
@@ -661,7 +685,8 @@ public class ProposalExecutor(
                 return (await content.UpdateChapterOutlineAsync(bookId, chapterId, a.Changes), null);
             }
             case BookChatActions.UpdateChapterOutline:
-                return (await content.UpdateChapterOutlineAsync(bookId, a.ChapterId!.Value, a.Changes), null);
+                return (await content.UpdateChapterOutlineAsync(bookId, a.ChapterId!.Value,
+                    KeepMarks(a.Changes, (await repo.GetChapterAsync(bookId, a.ChapterId!.Value))?.MustInclude)), null);
             case BookChatActions.AddDetail:
             {
                 int? chapterId = a.SectionId is not null ? null : a.ChapterId ?? await AddedChapterIdAsync(bookId, p);
@@ -774,6 +799,12 @@ public class ProposalExecutor(
             ?? throw new InvalidOperationException(Texts.T("chat.sectionNotAdded"));
     }
 
+    /// <summary>The changes with the planner's details still marked as the planner's (<see cref="ChapterBrief.KeepMarks"/>).</summary>
+    private static Dictionary<string, string> KeepMarks(Dictionary<string, string> changes, string? before) =>
+        changes.TryGetValue(BookContentRender.MustIncludeField, out var list)
+            ? new(changes) { [BookContentRender.MustIncludeField] = ChapterBrief.KeepMarks(list, before) }
+            : changes;
+
     /// <summary>The section a breakdown needs, added by the proposal it depends on.</summary>
     private async Task<int> AddedSectionIdAsync(int bookId, ChatProposal p)
     {
@@ -805,6 +836,16 @@ public class ProposalExecutor(
 
     private static int WordCount(string text) => text.Split((char[]?)null, StringSplitOptions.RemoveEmptyEntries).Length;
 
+    /// <summary>What this batch's revisions of the chapter were asked to fix: the check after them looks whether they did. Null without one.</summary>
+    internal static string? RevisionGoals(IEnumerable<ChatProposal> prose, int chapterId)
+    {
+        var goals = prose.Where(p => p.Type == BookChatActions.ReviseChapter && p.Status == ChatProposalStatus.Applied)
+            .Select(p => ChatActionPayload.FromJson(p.PayloadJson))
+            .Where(a => a.ChapterId == chapterId && !string.IsNullOrWhiteSpace(a.Instructions))
+            .Select(a => a.Instructions!.Trim()).ToList();
+        return goals.Count == 0 ? null : string.Join("\n\n", goals);
+    }
+
     /// <summary>
     /// After a chapter's prose changed: check it (written or revised chapters only), summarize it, and post what was
     /// found as proposals — patches and a revision for the checker's issues, and the characters and plot-thread
@@ -813,7 +854,7 @@ public class ProposalExecutor(
     /// (<see cref="SummarizeSettledAsync"/>). Each step that fails is reported and skipped — a failed summary with a
     /// summarize_chapter card to run it again; the prose is already saved.
     /// </summary>
-    private async Task FollowUpAsync(int bookId, int chapterId, bool check, CancellationToken ct)
+    private async Task FollowUpAsync(int bookId, int chapterId, bool check, CancellationToken ct, string? alsoCheck = null)
     {
         var chapter = await repo.GetChapterAsync(bookId, chapterId);
         if (chapter is null || chapter.IsArchived || chapter.Content.Length == 0) return;
@@ -822,7 +863,7 @@ public class ProposalExecutor(
 
         if (check)
         {
-            try { lines.Add(await CheckIntoAsync(bookId, chapter, actions, ct)); }
+            try { lines.Add(await CheckIntoAsync(bookId, chapter, actions, ct, alsoCheck)); }
             catch (OperationCanceledException) when (ct.IsCancellationRequested) { throw; }
             catch (Exception ex)
             {
@@ -977,10 +1018,10 @@ public class ProposalExecutor(
     }
 
     /// <summary>Runs the continuity check on the chapter and adds patches and a revision for what it found. Returns the result line.</summary>
-    private async Task<string> CheckIntoAsync(int bookId, Chapter chapter, List<RawChatAction> actions, CancellationToken ct)
+    private async Task<string> CheckIntoAsync(int bookId, Chapter chapter, List<RawChatAction> actions, CancellationToken ct, string? alsoCheck = null)
     {
         await state.ReportStepAsync(notifier, bookId, AgentRole.ContinuityChecker, chapter.Id);
-        var result = await checker.CheckAsync(bookId, chapter.Id, ct);
+        var result = await checker.CheckAsync(bookId, chapter.Id, ct, alsoCheck);
         var found = result.HasIssues ? EditorAgent.SelectPatches(result) : [];
         var rewrites = result.HasIssues ? EditorAgent.SelectRewrites(result) : [];
         // A patch whose text is not in the chapter as quoted would be dropped when its card is made: it goes to the

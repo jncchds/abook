@@ -531,7 +531,7 @@ public class ContentMcpTools : McpToolBase
             PovCharacter = povCharacter ?? string.Empty,
             ForeshadowingNotes = foreshadowingNotes ?? string.Empty,
             PayoffNotes = payoffNotes ?? string.Empty,
-            MustInclude = ChapterBrief.Text(ChapterBrief.Items(mustInclude)),
+            MustInclude = ChapterBrief.Clean(mustInclude),
             InnerLine = innerLine?.Trim() ?? string.Empty,
             KeepOut = keepOut?.Trim() ?? string.Empty,
             StoryDate = storyDate?.Trim() ?? string.Empty,
@@ -744,7 +744,7 @@ public class ContentMcpTools : McpToolBase
         if (povCharacter != null) chapter.PovCharacter = povCharacter;
         if (foreshadowingNotes != null) chapter.ForeshadowingNotes = foreshadowingNotes;
         if (payoffNotes != null) chapter.PayoffNotes = payoffNotes;
-        if (mustInclude != null) chapter.MustInclude = ChapterBrief.Text(ChapterBrief.Items(mustInclude));
+        if (mustInclude != null) chapter.MustInclude = ChapterBrief.Clean(mustInclude);
         if (innerLine != null) chapter.InnerLine = innerLine.Trim();
         if (keepOut != null) chapter.KeepOut = keepOut.Trim();
         if (storyDate != null) chapter.StoryDate = storyDate.Trim();

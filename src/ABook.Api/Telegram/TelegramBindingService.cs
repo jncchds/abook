@@ -25,15 +25,17 @@ public sealed partial class TelegramBindingService(
 
     public sealed record BindCode(string Code, DateTime ExpiresAt);
 
-    public async Task<BindCode> CreateCodeAsync(int bookId, TelegramAccessLevel level, int? userId)
+    /// <param name="format">The file format the chat gets; null = the default of the user making the code.</param>
+    public async Task<BindCode> CreateCodeAsync(int bookId, TelegramAccessLevel level, int? userId, string? format = null)
     {
+        format = TelegramFileFormats.Find(format) ?? TelegramFileFormats.For(userId is int id ? await users.GetByIdAsync(id) : null);
         await tg.DeleteStaleBindCodesAsync(DateTime.UtcNow.AddDays(-1));
         // Start parameters allow A-Z, a-z, 0-9, _ and - (up to 64 characters).
         var code = Convert.ToBase64String(RandomNumberGenerator.GetBytes(18)).Replace('+', '-').Replace('/', '_');
         var expires = DateTime.UtcNow + CodeLifetime;
         await tg.AddBindCodeAsync(new TelegramBindCode
         {
-            CodeHash = HashCode(code), BookId = bookId, Level = level, CreatedByUserId = userId, ExpiresAt = expires,
+            CodeHash = HashCode(code), BookId = bookId, Level = level, FileFormat = format, CreatedByUserId = userId, ExpiresAt = expires,
         });
         return new BindCode(code, expires);
     }
@@ -81,6 +83,7 @@ public sealed partial class TelegramBindingService(
                 ChatTitle = Clip(title, 300),
                 // Channel posts have no sender to answer or control anything.
                 Level = chat.Type == "channel" ? TelegramAccessLevel.Read : found.Level,
+                FileFormat = TelegramFileFormats.Find(found.FileFormat) ?? TelegramFileFormats.Default,
                 CreatedByUserId = found.CreatedByUserId,
             });
         }

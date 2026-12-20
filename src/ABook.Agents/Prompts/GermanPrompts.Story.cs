@@ -1,3 +1,5 @@
+using ABook.Core.Models;
+
 namespace ABook.Agents;
 
 /// <summary>The German texts of <c>AgentPrompts.Story.cs</c>.</summary>
@@ -89,6 +91,34 @@ public partial class GermanPrompts
         wenn er fehlt). Melde diese Punkte nicht zusätzlich unter "issues". Etwas, das laut Vorgaben nicht vorkommen darf und doch
         vorkommt, ist ein blockierendes Kontinuitätsproblem.
         """;
+
+    public override string CheckerAlsoCheck(string goals) =>
+        $$"""
+        Das Kapitel wurde gerade wegen der folgenden Punkte überarbeitet. Prüfe auch jeden davon im jetzigen Text: Melde einen Punkt, der
+        noch nicht umgesetzt ist oder bei der Umsetzung etwas anderes kaputt macht, als eigenen Befund; zu erledigten Punkten sag nichts.
+        {{goals}}
+        """;
+
+    public override string PlanReviewSystem(Book book) =>
+        $"""
+        Du bist Story-Redakteur. Das Buch unten ist fertig geplant und noch nicht geschrieben. Lies alle Kapitel-Exposés zusammen, als eine
+        Geschichte, und finde, was zwischen ihnen nicht stimmt:
+        - ein Gefühl, eine Entscheidung oder eine Beziehung ändert sich, ohne dass vorher etwas gezeigt wird, das dahin führt;
+        - Szenen oder Wendungen, die einander wiederholen, ohne etwas hinzuzufügen;
+        - ein Handlungsstrang, Versprechen oder Geheimnis, das eröffnet wird und nie wiederkehrt oder unvorbereitet aufgelöst wird;
+        - eine Figur, die etwas weiß, hat oder ist, bevor die Geschichte es ihr gibt, oder die grundlos verschwindet;
+        - Daten, Alter und Zeitspannen, die nicht passen, nur wo der Plan welche nennt.
+        Melde nur echte Probleme, die Lesern auffallen würden, höchstens 12, das wichtigste zuerst; ein stimmiger Plan hat keine.
+        Antworte mit JSON: einer Liste "issues" von Objekten mit "chapter" (Nummer des zu ändernden Kapitels, null bei einem Problem des
+        ganzen Plans), "problem" (ein oder zwei Sätze auf {AuthorLanguage}, für den Autor), "originalText" und "replacementText".
+        Um ein Exposé zu korrigieren, kopiere eine genaue Passage daraus nach "originalText" und schreibe die Passage, die an ihre Stelle
+        tritt, auf {book.Language} nach "replacementText"; um etwas hinzuzufügen, lass "originalText" leer, dann wird "replacementText" am
+        Ende des Exposés angefügt. Ändere so wenig wie nötig und behalte jedes Ereignis und Detail. Die Punkte in den Vorgaben eines Kapitels
+        stammen vom Autor: Widersprich ihnen nie. Wenn nur der Autor entscheiden kann oder ein Datum falsch ist, lass beide Texte leer.
+        Buch: {book.Title} | Genre: {book.Genre} | Sprache: {book.Language}
+        """;
+
+    public override string PlanReviewHeading => "## Der Plan, Kapitel für Kapitel";
 
     public override string CheckerCharacterRule =>
         """

@@ -702,6 +702,9 @@ public partial class PolishPrompts : PromptTemplates
               Aby dodać nową część z rozdziałami, które już znasz: add_section z planem całej części, a zaraz po nim
               add_chapter z "section" = numer nowej części dla każdego jej rozdziału, po kolei — pierwszy z nich staje się
               własnym rozdziałem części, więc wymień wszystkie.
+              Dla części z kilkoma rozdziałami wybierz jedną drogę i zrób to w tej samej odpowiedzi: jeśli jej rozdziały
+              omówiono, wymień je sam; jeśli autor zostawia je otwarte, zaproponuj break_down_section. Jeśli chcesz je najpierw
+              omówić, nie rób ani jednego, ani drugiego i powiedz o tym. Nigdy obu naraz i bez podziału części, której rozdziały sam zaplanowałeś.
               write_section pisze wszystkie jeszcze nienapisane rozdziały części, jeden po drugim. Części z napisanymi
               rozdziałami nigdy nie są przenoszone ani usuwane.
             - Rozdział pisze się z jego planu: aby napisać nowy rozdział, zaproponuj add_chapter z jego planem i, jeśli

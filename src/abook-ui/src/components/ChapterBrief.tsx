@@ -38,7 +38,9 @@ export function BriefView({ plan }: { plan: PlanBrief }) {
   return (
     <details className="item-more" open>
       <summary>{t('brief.title')}</summary>
-      {items.length > 0 && <><p><em>{t('brief.mustInclude')}:</em></p><ul>{items.map((l, i) => <li key={i}>{l}</li>)}</ul></>}
+      {items.length > 0 && <><p><em>{t('brief.mustInclude')}:</em></p><ul>{items.map((l, i) => l.startsWith('~ ')
+        ? <li key={i}>{l.slice(2)} <span className="hint">({t('brief.planned')})</span></li>
+        : <li key={i}>{l}</li>)}</ul></>}
       {plan.innerLine && <p className="pre-line"><em>{t('brief.innerLine')}:</em> {plan.innerLine}</p>}
       {plan.keepOut && <p className="pre-line"><em>{t('brief.keepOut')}:</em> {plan.keepOut}</p>}
     </details>

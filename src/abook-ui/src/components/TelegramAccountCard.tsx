@@ -1,8 +1,9 @@
 import { useCallback, useEffect, useState } from 'react'
-import type { TelegramAccountState } from '../api'
-import { createTelegramAccountCode, getTelegramAccount, unlinkTelegramAccount } from '../api'
+import type { TelegramAccountState, TelegramFileFormat } from '../api'
+import { createTelegramAccountCode, getTelegramAccount, setTelegramFileFormat, unlinkTelegramAccount } from '../api'
 import { copyText } from '../utils/clipboard'
 import CopyField from './CopyField'
+import FileFormatSelect from './FileFormatSelect'
 import { Rich, formatDate, formatTime, useT } from '../i18n'
 
 function errorText(err: unknown, fallback: string): string {
@@ -50,6 +51,14 @@ export default function TelegramAccountCard() {
     try { await unlinkTelegramAccount(); load() } catch (err) { setError(errorText(err, t('telegramAccount.unlinkFailed'))) }
   }
 
+  const changeFormat = async (fileFormat: TelegramFileFormat) => {
+    setError('')
+    try {
+      const r = await setTelegramFileFormat(fileFormat)
+      setState(s => s && { ...s, fileFormat: r.data.fileFormat })
+    } catch (err) { setError(errorText(err, t('telegram.saveFailed'))) }
+  }
+
   const copy = async (key: string, text: string) => {
     if (await copyText(text)) {
       setCopied(key)
@@ -94,6 +103,11 @@ export default function TelegramAccountCard() {
           <button type="button" onClick={() => void makeLink()} disabled={!state.ready}>🔗 {t('telegramAccount.linkAccount')}</button>
         </div>
       )}
+      <label>
+        {t('telegramAccount.fileFormat')}
+        <FileFormatSelect value={state.fileFormat} onChange={f => void changeFormat(f)} />
+        <span className="hint">{t('telegramAccount.fileFormatHint')}</span>
+      </label>
     </div>
   )
 }

@@ -68,6 +68,7 @@ public partial class AppDbContext : DbContext
             // One Telegram account per abook user and the other way round (nulls — not linked — don't count).
             u.HasIndex(x => x.TelegramUserId).IsUnique();
             u.Property(x => x.TelegramUsername).HasMaxLength(100);
+            u.Property(x => x.TelegramFileFormat).HasMaxLength(10);
             u.Property(x => x.Language).HasMaxLength(10);
             u.Property(x => x.PasswordHash).IsRequired();
             u.HasOne(x => x.DefaultPreset)
@@ -88,6 +89,7 @@ public partial class AppDbContext : DbContext
             b.Property(x => x.IllustrationsEnabled).HasDefaultValue(false);
             b.Property(x => x.ShowSectionsInOutput).HasDefaultValue(false);
             b.Property(x => x.ChatPartRequestsEnabled).HasDefaultValue(false);
+            b.Property(x => x.PlanReviewEnabled).HasDefaultValue(true).HasSentinel(true);
             b.Property(x => x.Mode).HasConversion<string>().HasMaxLength(20);
             b.Property(x => x.ChatMemory).HasDefaultValue(string.Empty);
             b.HasMany(x => x.Chapters).WithOne(x => x.Book).HasForeignKey(x => x.BookId).OnDelete(DeleteBehavior.Cascade);
@@ -549,7 +551,7 @@ public partial class AppDbContext : DbContext
             b.Property(x => x.ChatType).HasMaxLength(20);
             b.Property(x => x.ChatTitle).HasMaxLength(300);
             b.Property(x => x.Level).HasConversion<string>().HasMaxLength(20);
-            b.Property(x => x.FileFormat).HasMaxLength(10).HasDefaultValue("epub");
+            b.Property(x => x.FileFormat).HasMaxLength(10).HasDefaultValue(TelegramFileFormats.Default);
             b.Property(x => x.LiveDrafts).HasDefaultValue(true);
             b.Property(x => x.RevokedReason).HasMaxLength(300);
             b.HasOne(x => x.Book)
@@ -571,6 +573,7 @@ public partial class AppDbContext : DbContext
         {
             c.HasKey(x => x.Id);
             c.Property(x => x.CodeHash).HasMaxLength(64).IsRequired();
+            c.Property(x => x.FileFormat).HasMaxLength(10);
             c.Property(x => x.Level).HasConversion<string>().HasMaxLength(20);
             c.HasIndex(x => x.CodeHash).IsUnique();
             c.HasOne(x => x.Book)

@@ -2,6 +2,7 @@ import { useCallback, useEffect, useRef, useState } from 'react'
 import type { TelegramAccessLevel, TelegramBinding, TelegramCode, TelegramFileFormat, TelegramState } from '../api'
 import { createTelegramCode, getTelegram, revokeTelegramBinding, updateTelegramBinding } from '../api'
 import ToggleField from './ToggleField'
+import FileFormatSelect from './FileFormatSelect'
 import { copyText } from '../utils/clipboard'
 import CopyField from './CopyField'
 import { Rich, formatDate, formatTime, useT } from '../i18n'
@@ -25,6 +26,8 @@ export default function TelegramCard({ bookId }: { bookId: number }) {
   const t = useT()
   const [state, setState] = useState<TelegramState | null>(null)
   const [level, setLevel] = useState<TelegramAccessLevel>('Participate')
+  // Null until picked: the user's default.
+  const [format, setFormat] = useState<TelegramFileFormat | null>(null)
   const [code, setCode] = useState<TelegramCode | null>(null)
   const [error, setError] = useState('')
   const [copied, setCopied] = useState<string | null>(null)
@@ -59,7 +62,7 @@ export default function TelegramCard({ bookId }: { bookId: number }) {
   const makeCode = async () => {
     setError('')
     try {
-      const r = await createTelegramCode(bookId, level)
+      const r = await createTelegramCode(bookId, level, format ?? state?.defaultFileFormat ?? 'html')
       codeBaseline.current = new Set((state?.bindings ?? []).map(b => b.id))
       setCode(r.data)
       setCopied(null)
@@ -125,6 +128,11 @@ export default function TelegramCard({ bookId }: { bookId: number }) {
             {LEVELS.map(l => <option key={l} value={l}>{t(`telegram.level.${l}`)} — {t(`telegram.levelHint.${l}`)}</option>)}
           </select>
         </label>
+        <label>
+          {t('telegram.files')}
+          <FileFormatSelect value={format ?? state.defaultFileFormat} onChange={setFormat} />
+          <span className="hint">{t('telegram.filesHint')}</span>
+        </label>
         {level === 'Control' && (
           <p className="hint telegram-warning">
             ⚠️ {t('telegram.controlWarning')}
@@ -176,11 +184,7 @@ export default function TelegramCard({ bookId }: { bookId: number }) {
                   </label>
                   <label>
                     {t('telegram.files')}
-                    <select value={b.fileFormat} onChange={e => void update(b, { fileFormat: e.target.value as TelegramFileFormat })}>
-                      <option value="epub">EPUB</option>
-                      <option value="fb2">FB2</option>
-                      <option value="html">HTML</option>
-                    </select>
+                    <FileFormatSelect value={b.fileFormat} onChange={fileFormat => void update(b, { fileFormat })} />
                   </label>
                 </div>
                 {b.level === 'Control' && b.chatType !== 'private' && b.chatType !== 'channel' && (

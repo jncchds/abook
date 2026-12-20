@@ -270,12 +270,15 @@ public sealed partial class TelegramCardService
             sb.Append("<ul>");
             foreach (var b in followed)
                 sb.Append("<li>").Append(H(Clip(b.ChatTitle, 80))).Append(" · <i>").Append(b.Level).Append("</i> · ")
+                  .Append(L(ctx, b.FileFormat.ToUpperInvariant(), "chatfmt", b.Id)).Append(" · ")
                   .Append(L(ctx, Texts.T("cards.r.disconnect"), "unbind", b.Id)).Append("</li>");
             sb.Append("</ul>");
         }
         sb.Append($"<p><i>{Texts.T("cards.r.connectHint")}</i></p>");
+        var format = ctx.State.FileFormat ?? TelegramFileFormats.For(ctx.Owner);
         return (sb.ToString(),
         [
+            [.. TelegramFileFormats.All.Select(f => B(ctx, (f == format ? "✅ " : "") + f.ToUpperInvariant(), "fmt", f))],
             [B(ctx, Texts.T("cards.r.codeRead"), "code", nameof(TelegramAccessLevel.Read)), B(ctx, Texts.T("cards.r.codeParticipate"), "code", nameof(TelegramAccessLevel.Participate)),
              B(ctx, Texts.T("cards.r.codeControl"), "code", nameof(TelegramAccessLevel.Control))],
             [B(ctx, Texts.T("cards.r.book"), "view", "main")],

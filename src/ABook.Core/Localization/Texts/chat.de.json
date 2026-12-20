@@ -47,8 +47,7 @@
       "other": "{count} Kapitel von Teil {n} eingereiht — siehe die Nachricht unten."
     },
     "stopped": "Vor dem Ende angehalten.",
-    "breakDownLabel": "Teil {n} in {count} Kapitel aufteilen",
-    "breakDownLine": "Teil {n} „{title}“ ist für {count} Kapitel geplant — teile ihn auf, wenn du so weit bist.",
+    "breakdownWithdrawn": "Die Kapitel des Teils wurden stattdessen im Chat geplant.",
     "writeSectionLabel": "Teil {n} schreiben: {title}",
     "writeSectionLine": "Die Kapitel von Teil {n} „{title}“ sind geplant — schreibe sie nacheinander, wenn du so weit bist.",
     "chapterName": "Kapitel {n}: {title}",

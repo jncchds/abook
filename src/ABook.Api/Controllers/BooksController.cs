@@ -101,6 +101,7 @@ public class BooksController : ControllerBase
             book.IllustratorSystemPrompt = baseBook.IllustratorSystemPrompt;
             book.IllustrationsEnabled = baseBook.IllustrationsEnabled;
             book.ChatPartRequestsEnabled = baseBook.ChatPartRequestsEnabled;
+            book.PlanReviewEnabled = baseBook.PlanReviewEnabled;
         }
 
         var created = await _repo.AddAsync(book);
@@ -151,6 +152,7 @@ public class BooksController : ControllerBase
         if (req.IllustrationsEnabled is bool illustrate) book.IllustrationsEnabled = illustrate;
         if (req.ShowSectionsInOutput is bool showSections) book.ShowSectionsInOutput = showSections;
         if (req.ChatPartRequestsEnabled is bool partRequests) book.ChatPartRequestsEnabled = partRequests;
+        if (req.PlanReviewEnabled is bool planReview) book.PlanReviewEnabled = planReview;
         await _repo.UpdateAsync(book);
         await content.RecordBookEditAsync(before, book, EditSources.UserEdit);
         return Ok(book);
@@ -333,5 +335,6 @@ public record UpdateBookRequest(
     string? IllustratorSystemPrompt = null,
     bool? IllustrationsEnabled = null,
     bool? ShowSectionsInOutput = null,
-    bool? ChatPartRequestsEnabled = null);
+    bool? ChatPartRequestsEnabled = null,
+    bool? PlanReviewEnabled = null);
 

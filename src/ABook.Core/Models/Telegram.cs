@@ -34,6 +34,27 @@ public enum TelegramLinkKind
     ChatProposals,
 }
 
+/// <summary>The formats chapter and book files are sent in.</summary>
+public static class TelegramFileFormats
+{
+    public const string Default = "html";
+    public static readonly IReadOnlyList<string> All = ["html", "epub", "fb2"];
+
+    /// <summary>The format as stored, or null when it is none of <see cref="All"/>.</summary>
+    public static string? Find(string? format) =>
+        All.FirstOrDefault(f => f.Equals(format?.Trim(), StringComparison.OrdinalIgnoreCase));
+
+    /// <summary>What the user's new chats get: their own default, else <see cref="Default"/>.</summary>
+    public static string For(AppUser? user) => Find(user?.TelegramFileFormat) ?? Default;
+
+    /// <summary>The one after <paramref name="format"/>, for a button that goes through them.</summary>
+    public static string Next(string format)
+    {
+        var i = All.ToList().IndexOf(format);
+        return All[(i + 1) % All.Count];
+    }
+}
+
 /// <summary>
 /// A Telegram chat — or one topic of it — tied to a book. Whoever can post there gets <see cref="Level"/>
 /// on the book; there are no abook accounts on the Telegram side. Created only from a one-time
@@ -54,7 +75,7 @@ public class TelegramBinding
     /// <summary>Control actions need Telegram admin rights in the chat (checked with getChatMember).</summary>
     public bool ControlAdminsOnly { get; set; }
     /// <summary>Format of chapter and book files: <c>epub</c>, <c>fb2</c> or <c>html</c>.</summary>
-    public string FileFormat { get; set; } = "epub";
+    public string FileFormat { get; set; } = TelegramFileFormats.Default;
     /// <summary>Private chats only: show the text being written as a live draft.</summary>
     public bool LiveDrafts { get; set; } = true;
     /// <summary>The pinned status card, edited in place.</summary>
@@ -82,6 +103,8 @@ public class TelegramBindCode
     public string CodeHash { get; set; } = string.Empty;
     public int BookId { get; set; }
     public TelegramAccessLevel Level { get; set; } = TelegramAccessLevel.Participate;
+    /// <summary>The file format the bound chat gets (<see cref="TelegramBinding.FileFormat"/>); null on a code made before there was a choice.</summary>
+    public string? FileFormat { get; set; }
     public int? CreatedByUserId { get; set; }
     public DateTime CreatedAt { get; set; }
     public DateTime ExpiresAt { get; set; }

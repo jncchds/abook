@@ -25,6 +25,7 @@ export default function BookSettings() {
     illustrationsEnabled: false,
     showSectionsInOutput: false,
     chatPartRequestsEnabled: false,
+    planReviewEnabled: true,
     storyBibleSystemPrompt: '', charactersSystemPrompt: '',
     plotThreadsSystemPrompt: '', chapterOutlinesSystemPrompt: '',
     writerSystemPrompt: '', editorSystemPrompt: '', continuityCheckerSystemPrompt: '',
@@ -72,6 +73,7 @@ export default function BookSettings() {
         illustrationsEnabled: r.data.illustrationsEnabled ?? false,
         showSectionsInOutput: r.data.showSectionsInOutput ?? false,
         chatPartRequestsEnabled: r.data.chatPartRequestsEnabled ?? false,
+        planReviewEnabled: r.data.planReviewEnabled ?? true,
         storyBibleSystemPrompt: r.data.storyBibleSystemPrompt ?? '',
         charactersSystemPrompt: r.data.charactersSystemPrompt ?? '',
         plotThreadsSystemPrompt: r.data.plotThreadsSystemPrompt ?? '',
@@ -118,6 +120,7 @@ export default function BookSettings() {
         illustrationsEnabled: bookForm.illustrationsEnabled,
         showSectionsInOutput: bookForm.showSectionsInOutput,
         chatPartRequestsEnabled: bookForm.chatPartRequestsEnabled,
+        planReviewEnabled: bookForm.planReviewEnabled,
         storyBibleSystemPrompt: bookForm.storyBibleSystemPrompt || undefined,
         charactersSystemPrompt: bookForm.charactersSystemPrompt || undefined,
         plotThreadsSystemPrompt: bookForm.plotThreadsSystemPrompt || undefined,
@@ -449,6 +452,14 @@ export default function BookSettings() {
               label={t('bookSettings.showSections')}
               hint={t('bookSettings.showSectionsHint')}
             />
+            {bookForm.mode === 'Autonomous' && (
+              <ToggleField
+                checked={bookForm.planReviewEnabled}
+                onChange={v => setBookForm(f => ({ ...f, planReviewEnabled: v }))}
+                label={t('bookSettings.planReview')}
+                hint={t('bookSettings.planReviewHint')}
+              />
+            )}
             {bookForm.mode === 'Interactive' && (
               <ToggleField
                 checked={bookForm.chatPartRequestsEnabled}

@@ -190,11 +190,11 @@ public class PlannerAgent : AgentBase
 
     /// <summary>A section breakdown before it is saved: the section, its active chapters now, and the planned chapters in order.</summary>
     /// <param name="Unplaced">Agreed details of the section the planner gave to no chapter: they were added to the last one.</param>
-    public sealed record BreakdownPlan(Section Section, List<Chapter> Current, List<Chapter> Parts, IReadOnlyList<string> Unplaced);
+    public sealed record BreakdownPlan(Section Section, List<Chapter> Current, List<Chapter> Parts, IReadOnlyList<BriefItem> Unplaced);
 
     /// <summary>Tells the author which details ended up in the last chapter because the planner placed them nowhere.</summary>
     public static string UnplacedNote(BreakdownPlan plan) =>
-        Texts.T("agents.unplacedDetails", new { n = plan.Section.Number, items = ChapterBrief.Text(plan.Unplaced) });
+        Texts.T("agents.unplacedDetails", new { n = plan.Section.Number, items = ChapterBrief.Text(plan.Unplaced.Select(i => i.Text)) });
 
     /// <summary>
     /// The LLM call of <see cref="BreakDownSectionAsync"/> without saving anything: the planned chapters (title, outline,
@@ -241,6 +241,7 @@ public class PlannerAgent : AgentBase
         if (failure is not null) Rethrow(failure);
 
         var parts = ParseOutlineItems(bookId, NumberedBreakdown(raw), null).Select(i => i.Chapter).ToList();
+        foreach (var p in parts) p.MustInclude = ChapterBrief.FromPlanner(p.MustInclude, section.MustInclude);
         if (chapterCount is int n && parts.Count > n) parts = parts.Take(n).ToList();
         return new BreakdownPlan(section, current, parts, PlaceRest(section, parts));
     }
@@ -250,7 +251,7 @@ public class PlannerAgent : AgentBase
     /// and are returned, so the author can move them. The first chapter starts when the section does, and what must stay out
     /// of the section stays out of every chapter.
     /// </summary>
-    internal static IReadOnlyList<string> PlaceRest(Section section, IReadOnlyList<Chapter> parts)
+    internal static IReadOnlyList<BriefItem> PlaceRest(Section section, IReadOnlyList<Chapter> parts)
     {
         if (parts.Count == 0) return [];
         if (parts[0].StoryDate.Length == 0) parts[0].StoryDate = section.StoryDate;
@@ -315,13 +316,15 @@ public class PlannerAgent : AgentBase
 
     /// <summary>
     /// A re-plan adds to the author's brief, it never takes from it: agreed details the planner left out of a section are
-    /// put back, and an inner line, keep-out or date it left empty stays as it was.
+    /// put back, and an inner line, keep-out or date it left empty stays as it was. What the planner adds is marked as its own.
     /// </summary>
     internal static void KeepBriefs(IEnumerable<Section> planned, IReadOnlyList<Section> existing)
     {
         foreach (var p in planned)
         {
-            if (existing.FirstOrDefault(s => s.Number == p.Number) is not { } old) continue;
+            var old = existing.FirstOrDefault(s => s.Number == p.Number);
+            p.MustInclude = ChapterBrief.FromPlanner(p.MustInclude, old?.MustInclude);
+            if (old is null) continue;
             p.MustInclude = ChapterBrief.Append(p.MustInclude, ChapterBrief.Text(ChapterBrief.Unplaced(old.MustInclude, [p.MustInclude])));
             if (p.InnerLine.Length == 0) p.InnerLine = old.InnerLine;
             if (p.KeepOut.Length == 0) p.KeepOut = old.KeepOut;

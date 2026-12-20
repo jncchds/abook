@@ -51,8 +51,7 @@
       "other": "W kolejce {count} rozdziału części {n} — zobacz wiadomość poniżej."
     },
     "stopped": "Zatrzymano przed ukończeniem.",
-    "breakDownLabel": "Podziel część {n} na rozdziały ({count})",
-    "breakDownLine": "Część {n} „{title}” zaplanowano na kilka rozdziałów ({count}) — podziel ją, gdy będziesz gotów.",
+    "breakdownWithdrawn": "Rozdziały tej części zaplanowano zamiast tego na czacie.",
     "writeSectionLabel": "Napisz część {n}: {title}",
     "writeSectionLine": "Rozdziały części {n} „{title}” są zaplanowane — pisz je jeden po drugim, gdy będziesz gotów.",
     "chapterName": "Rozdział {n}: {title}",

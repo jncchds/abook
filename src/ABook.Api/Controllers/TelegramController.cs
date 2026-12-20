@@ -19,14 +19,13 @@ namespace ABook.Api.Controllers;
 [Authorize]
 public class TelegramController(
     IBookRepository repo,
+    IUserRepository users,
     ITelegramRepository tg,
     TelegramOptions options,
     TelegramBotState bot,
     TelegramBindingService bindings,
     TelegramDispatcher dispatcher) : ControllerBase
 {
-    private static readonly string[] Formats = ["epub", "fb2", "html"];
-
     [HttpGet]
     public async Task<IActionResult> Get(int bookId)
     {
@@ -41,6 +40,7 @@ public class TelegramController(
             BotUsername = bot.Username,
             PrivateTopics = bot.TopicsInPrivateChats,
             Webhook = options.UseWebhook,
+            DefaultFileFormat = TelegramFileFormats.For(CurrentUserId is int userId ? await users.GetByIdAsync(userId) : null),
             Bindings = list.Select(View),
         });
     }
@@ -53,7 +53,10 @@ public class TelegramController(
         if (!options.Enabled) return Conflict(new { message = Texts.T("api.telegram.off") });
         if (!bot.IsReady) return Conflict(new { message = bot.Problem ?? Texts.T("api.telegram.starting") });
 
-        var code = await bindings.CreateCodeAsync(bookId, req.Level ?? TelegramAccessLevel.Participate, CurrentUserId);
+        if (req.FileFormat is not null && TelegramFileFormats.Find(req.FileFormat) is null)
+            return BadRequest(new { message = Texts.T("api.telegram.fileFormat") });
+
+        var code = await bindings.CreateCodeAsync(bookId, req.Level ?? TelegramAccessLevel.Participate, CurrentUserId, req.FileFormat);
         return Ok(new
         {
             code.Code,
@@ -73,9 +76,8 @@ public class TelegramController(
         if (req.ControlAdminsOnly is { } adminsOnly) binding!.ControlAdminsOnly = adminsOnly;
         if (req.FileFormat is { } format)
         {
-            format = format.ToLowerInvariant();
-            if (!Formats.Contains(format)) return BadRequest(new { message = Texts.T("api.telegram.fileFormat") });
-            binding!.FileFormat = format;
+            if (TelegramFileFormats.Find(format) is not { } known) return BadRequest(new { message = Texts.T("api.telegram.fileFormat") });
+            binding!.FileFormat = known;
         }
         if (req.LiveDrafts is { } drafts) binding!.LiveDrafts = drafts;
         await tg.UpdateBindingAsync(binding!);
@@ -141,5 +143,5 @@ public class TelegramWebhookController(TelegramOptions options, TelegramBotServi
     }
 }
 
-public record TelegramCodeRequest(TelegramAccessLevel? Level);
+public record TelegramCodeRequest(TelegramAccessLevel? Level, string? FileFormat = null);
 public record TelegramBindingUpdateRequest(TelegramAccessLevel? Level, bool? ControlAdminsOnly, string? FileFormat, bool? LiveDrafts);

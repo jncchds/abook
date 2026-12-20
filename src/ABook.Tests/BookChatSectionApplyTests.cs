@@ -234,7 +234,7 @@ public class BookChatSectionApplyTests
                 .OrderBy(c => c.SortOrder).Select(c => $"{c.Number}.{c.Title}"))));
 
     [Fact]
-    public async Task AddSection_AtTheEnd_OffersItsBreakdown_AndUndoRemovesIt()
+    public async Task AddSection_AtTheEnd_LeavesItsChaptersToTheChat_AndUndoRemovesIt()
     {
         var h = Create();
         h.Store.AddSection("One", ("One", "Prose."));
@@ -248,13 +248,52 @@ public class BookChatSectionApplyTests
         Assert.Equal((3, "They run."), (section.PlannedChapters, section.Outline));
         Assert.Equal($"section:{section.Id}", p.Target);
         Assert.Contains("\"chapters\": \"3\"", p.PreviewAfter);
-        // The next step offered for a section planned for several chapters is its breakdown.
-        var offer = h.Store.Proposals.Single(o => o.Type == BookChatActions.BreakDownSection);
-        Assert.Equal(section.Id, ChatActionPayload.FromJson(offer.PayloadJson).SectionId);
+        // The chat decides who plans its chapters: nothing is offered for it.
+        Assert.Same(p, Assert.Single(h.Store.Proposals));
 
         await h.Executor.UndoAsync(1, p.Id, CancellationToken.None);
         Assert.Equal(ChatProposalStatus.Undone, p.Status);
         Assert.Equal("S1:1.One", Order(h.Store));
+    }
+
+    [Fact]
+    public async Task ChaptersPlannedInTheChat_WithdrawTheOpenBreakdownOfTheirSection_Only()
+    {
+        var h = Create();
+        h.Store.AddSection("Flight", ("Flight", ""));
+        h.Store.AddSection("Sea", ("Sea", ""));
+        ChatProposal Open(int section)
+        {
+            var s = h.Store.Sections[section - 1];
+            var p = new ChatProposal { Id = 900 + section, BookId = 1, MessageId = 1, Type = BookChatActions.BreakDownSection, Label = "Break",
+                                       PayloadJson = new ChatActionPayload(BookChatActions.BreakDownSection, null, null, null, [], null, null, null, null,
+                                           SectionId: s.Id, SectionNumber: section).ToJson() };
+            h.Store.Proposals.Add(p);
+            return p;
+        }
+        var flight = Open(1);
+        var sea = Open(2);
+
+        await ProposeAndApplyAsync(h, A(BookChatActions.AddChapter, section: 1, changes: [("title", "The road"), ("outline", "They run on.")]));
+
+        Assert.Equal(ChatProposalStatus.Superseded, flight.Status);
+        Assert.Equal(ChatProposalStatus.Pending, sea.Status);
+    }
+
+    [Fact]
+    public void Reply_ThatListsASectionsChapters_DoesNotAlsoBreakItDown()
+    {
+        var (actions, dropped) = BookChatActions.Normalize(
+        [
+            A(BookChatActions.AddSection, changes: [("title", "Flight"), ("outline", "They run."), ("chapters", "2")]),
+            A(BookChatActions.BreakDownSection, section: 1),
+            A(BookChatActions.AddChapter, section: 1, changes: [("title", "One"), ("outline", "a")]),
+            A(BookChatActions.AddChapter, section: 1, changes: [("title", "Two"), ("outline", "b")]),
+        ], new BookChatState(false, [], [], []));
+
+        Assert.DoesNotContain(actions, a => a.Payload.Type == BookChatActions.BreakDownSection);
+        Assert.Single(dropped);
+        Assert.Equal(3, actions.Count);
     }
 
     [Fact]

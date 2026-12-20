@@ -27,6 +27,17 @@
       "other": "Planung abgeschlossen — {count} Kapitel geplant."
     },
     "finalCheck": "Abschließende Kontinuitätsprüfung…",
+    "planReview": {
+      "running": "Der ganze Plan wird vor dem Schreiben geprüft…",
+      "clean": "✅ Planprüfung: Die Exposés passen zusammen.",
+      "found": "🧭 Planprüfung vor dem Schreiben — gefundene Probleme: {count}, Kapitel mit korrigiertem Exposé: {changed}. Um eine Korrektur zurückzunehmen, spule zurück oder bearbeite das Exposé.",
+      "chapter": "Kapitel {n} „{title}“",
+      "yours": "(nicht geändert — sieh es dir an)",
+      "added": "Zum Exposé hinzugefügt: „{text}“",
+      "replaced": "Im Exposé steht statt „{before}“ jetzt „{after}“",
+      "failed": "⚠️ Die Planprüfung hat nicht funktioniert ({detail}); es wird ohne sie geschrieben.",
+      "unreadable": "die Antwort enthielt keine Liste von Problemen"
+    },
     "noChaptersToContinue": "Keine Kapitel zum Fortsetzen. Starte zuerst den Planer.",
     "continuingWorkflow": "Setze den Workflow fort…",
     "runningCheck": "Prüfe die Kontinuität…",
@@ -227,6 +238,7 @@
         "one": "{type} ({count} Problem)",
         "other": "{type} ({count} Probleme)"
       },
+      "briefPlanned": "Idee des Planers",
       "briefStatus": {
         "weak": "nur gestreift",
         "missing": "fehlt",

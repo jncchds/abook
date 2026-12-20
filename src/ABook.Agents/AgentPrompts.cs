@@ -1427,6 +1427,9 @@ public partial class PromptTemplates
               To add a new section with chapters you already know: add_section with the plan of the whole section, then
               add_chapter with "section" = the new section's number for each of its chapters, in order, right after it — the
               first of them becomes the section's own chapter, so list them all.
+              For a section of several chapters, choose one way and do it in the same reply: when its chapters were talked
+              through, list them yourself; when the author leaves them open, suggest break_down_section. When you want to
+              discuss them first, do neither and say so. Never both, and no breakdown of a section whose chapters you planned.
               write_section writes every chapter of a section not written yet, one after another. Sections with written
               chapters are never moved or removed.
             - A chapter is written from its outline: to write a new chapter, propose add_chapter with its outline and, if the

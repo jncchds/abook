@@ -474,7 +474,7 @@ public class BookContentService : AgentBase
         chapter.PlotThreadsJson = BookContentRender.NameListJson(Get("plotThreads"));
         chapter.ForeshadowingNotes = Get("foreshadowingNotes");
         chapter.PayoffNotes = Get("payoffNotes");
-        chapter.MustInclude = ChapterBrief.Text(ChapterBrief.Items(Get(BookContentRender.MustIncludeField)));
+        chapter.MustInclude = ChapterBrief.Clean(Get(BookContentRender.MustIncludeField));
         chapter.InnerLine = Get("innerLine");
         chapter.KeepOut = Get("keepOut");
         chapter.StoryDate = Get("storyDate");
@@ -538,8 +538,9 @@ public class BookContentService : AgentBase
     {
         var chapter = await LoadActiveChapterAsync(bookId, chapterId);
         var added = NewDetails(chapter.MustInclude, details);
-        if (added.Length > 0)
-            await UpdateChapterOutlineAsync(bookId, chapterId, MustInclude(ChapterBrief.Append(chapter.MustInclude, added)));
+        var brief = ChapterBrief.Append(chapter.MustInclude, details);
+        if (brief != ChapterBrief.Clean(chapter.MustInclude))
+            await UpdateChapterOutlineAsync(bookId, chapterId, MustInclude(brief));
         return new ContentChange(
             Texts.T(added.Length > 0 ? "content.detailAdded" : "content.detailKnown", new { n = chapter.Number }), "", added, chapterId);
     }
@@ -556,8 +557,9 @@ public class BookContentService : AgentBase
     {
         var section = await LoadActiveSectionAsync(bookId, sectionId);
         var added = NewDetails(section.MustInclude, details);
-        if (added.Length > 0)
-            await UpdateSectionPlanAsync(bookId, sectionId, MustInclude(ChapterBrief.Append(section.MustInclude, added)));
+        var brief = ChapterBrief.Append(section.MustInclude, details);
+        if (brief != ChapterBrief.Clean(section.MustInclude))
+            await UpdateSectionPlanAsync(bookId, sectionId, MustInclude(brief));
         return new ContentChange(
             Texts.T(added.Length > 0 ? "content.sectionDetailAdded" : "content.sectionDetailKnown", new { n = section.Number }), "", added, SectionId: sectionId);
     }
@@ -572,7 +574,7 @@ public class BookContentService : AgentBase
     private static Dictionary<string, string> MustInclude(string text) => new() { [BookContentRender.MustIncludeField] = text };
 
     private static string NewDetails(string current, string details) =>
-        ChapterBrief.Without(ChapterBrief.Text(ChapterBrief.Items(details)), current);
+        ChapterBrief.Without(details, current);
 
     /// <summary>
     /// Archives a chapter (it keeps its place; the chapters after it are renumbered): any chapter not written yet, and

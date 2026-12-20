@@ -9,7 +9,7 @@ namespace ABook.Agents;
 /// <summary>An outline check: the contradictions found (null when none) and the outline rewritten to resolve them.</summary>
 public sealed record OutlineCheck(string? Issues, string? FixedOutline);
 
-public class ContinuityCheckerAgent : AgentBase
+public partial class ContinuityCheckerAgent : AgentBase
 {
     public ContinuityCheckerAgent(
         IBookRepository repo,
@@ -34,19 +34,7 @@ public class ContinuityCheckerAgent : AgentBase
         var chapter = await Repo.GetChapterAsync(bookId, chapterId)
             ?? throw new InvalidOperationException($"Chapter {chapterId} not found.");
         var originalOutline = chapter.Outline;
-        // A section of one chapter sharing its plan takes the fix too (else the writer would get the old outline as
-        // the section's plan).
-        var section = chapter.SectionId is int sid ? await Repo.GetSectionAsync(bookId, sid) : null;
-        var sectionFollows = section is not null && section.HasPlanOf(chapter)
-            && (await Repo.GetChaptersAsync(bookId)).Count(c => c.SectionId == section.Id) == 1;
-        chapter.Outline = fixedOutline;
-        await Repo.UpdateChapterAsync(chapter);
-        if (sectionFollows)
-        {
-            section!.Outline = fixedOutline;
-            await Repo.UpdateSectionAsync(section);
-        }
-        await Notifier.NotifyChapterUpdatedAsync(bookId, chapterId, ct);
+        await SaveOutlineAsync(bookId, chapterId, fixedOutline, ct);
 
         // Persist a SystemNote so the correction is visible in the chat panel
         await Repo.AddMessageAsync(new AgentMessage
@@ -58,6 +46,26 @@ public class ContinuityCheckerAgent : AgentBase
             Content = Texts.T("agents.outlineAutoCorrected", new { n = chapter.Number, issues = check.Issues, outline = originalOutline }),
             IsResolved = true
         });
+    }
+
+    /// <summary>Saves an unwritten chapter's corrected outline; a section of one chapter sharing its plan takes it too.</summary>
+    private async Task SaveOutlineAsync(int bookId, int chapterId, string outline, CancellationToken ct)
+    {
+        var chapter = await Repo.GetChapterAsync(bookId, chapterId)
+            ?? throw new InvalidOperationException($"Chapter {chapterId} not found.");
+        // A section of one chapter sharing its plan takes the fix too (else the writer would get the old outline as
+        // the section's plan).
+        var section = chapter.SectionId is int sid ? await Repo.GetSectionAsync(bookId, sid) : null;
+        var sectionFollows = section is not null && section.HasPlanOf(chapter)
+            && (await Repo.GetChaptersAsync(bookId)).Count(c => c.SectionId == section.Id) == 1;
+        chapter.Outline = outline;
+        await Repo.UpdateChapterAsync(chapter);
+        if (sectionFollows)
+        {
+            section!.Outline = outline;
+            await Repo.UpdateSectionAsync(section);
+        }
+        await Notifier.NotifyChapterUpdatedAsync(bookId, chapterId, ct);
     }
 
     /// <summary>
@@ -121,7 +129,8 @@ public class ContinuityCheckerAgent : AgentBase
     /// Returns a structured <see cref="CheckerResult"/> so the Editor can fix precise issues.
     /// The result is also saved as a formatted SystemNote for the chat panel.
     /// </summary>
-    public async Task<CheckerResult> CheckAsync(int bookId, int? chapterId = null, CancellationToken ct = default)
+    /// <param name="alsoCheck">What the chapter was just revised for; the check also reports whatever of it is still not done.</param>
+    public async Task<CheckerResult> CheckAsync(int bookId, int? chapterId = null, CancellationToken ct = default, string? alsoCheck = null)
     {
         var book = await Repo.GetByIdWithActiveDetailsAsync(bookId)
             ?? throw new InvalidOperationException($"Book {bookId} not found.");
@@ -175,7 +184,7 @@ public class ContinuityCheckerAgent : AgentBase
         structuredContext += await SeriesBlockAsync(bookId, ct);
         // A chapter is also checked against the state it starts from, the story's time and its own brief. These go with the
         // request, not the system prompt, so a book with its own checker prompt gets them too.
-        var briefItems = currentChapter is null ? [] : ChapterBrief.Items(currentChapter.MustInclude);
+        var briefItems = currentChapter is null ? [] : ChapterBrief.Lines(currentChapter.MustInclude);
         if (currentChapter != null)
         {
             structuredContext += await StoryStateBlockAsync(bookId, currentChapter)
@@ -184,6 +193,7 @@ public class ContinuityCheckerAgent : AgentBase
                                  + Prompts.Current.BriefBlock(currentChapter);
             if (currentChapter.MustInclude.Trim().Length + currentChapter.KeepOut.Trim().Length > 0)
                 structuredContext += "\n" + Prompts.Current.CheckerBriefRule + "\n";
+            if (!string.IsNullOrWhiteSpace(alsoCheck)) structuredContext += "\n" + Prompts.Current.CheckerAlsoCheck(alsoCheck.Trim()) + "\n";
         }
 
         // The wordings this chapter shares with the rest of the book, counted: repetitions to vary.
@@ -261,10 +271,11 @@ public class ContinuityCheckerAgent : AgentBase
 
     /// <summary>
     /// Adds how the chapter covers its brief: one entry per agreed detail (matched by its text, else by its place in the
-    /// answer), and a blocking rewrite issue for each detail that is missing or only touched on. A detail the model calls
+    /// answer), and a rewrite issue for each detail that is missing or only touched on — blocking, except that a detail of the
+    /// planner's only has to be there somehow (touched on is minor for it). A detail the model calls
     /// present counts only as touched on when its quote is not in the chapter; one it did not answer for is left unchecked.
     /// </summary>
-    internal static CheckerResult WithBrief(CheckerResult result, IReadOnlyList<string> items, IReadOnlyList<BriefCheck> answers, string content)
+    internal static CheckerResult WithBrief(CheckerResult result, IReadOnlyList<BriefItem> items, IReadOnlyList<BriefCheck> answers, string content)
     {
         if (items.Count == 0 || answers.Count == 0) return result;
         static string Key(string s) => new(s.ToLowerInvariant().Where(char.IsLetterOrDigit).ToArray());
@@ -272,18 +283,19 @@ public class ContinuityCheckerAgent : AgentBase
         var checks = new List<BriefCheck>();
         for (var i = 0; i < items.Count; i++)
         {
-            var answer = answers.FirstOrDefault(a => Key(a.Item).Length > 0 && Key(a.Item) == Key(items[i]))
+            var answer = answers.FirstOrDefault(a => Key(a.Item).Length > 0 && Key(a.Item) == Key(items[i].Text))
                          ?? (answers.Count == items.Count ? answers[i] : null);
             var status = answer?.Status.Trim().ToLowerInvariant();
             if (status is not (BriefCheck.Present or BriefCheck.Weak or BriefCheck.Missing)) continue;
             if (status == BriefCheck.Present && (Key(answer!.Evidence).Length == 0 || !text.Contains(Key(answer.Evidence))))
                 status = BriefCheck.Unconfirmed;
-            checks.Add(new BriefCheck(items[i], status, answer!.Evidence));
+            checks.Add(new BriefCheck(items[i].Text, status, answer!.Evidence, items[i].Planned));
         }
         var gaps = checks.Where(c => c.Status is BriefCheck.Missing or BriefCheck.Weak).Select(c =>
         {
             var problem = c.Status == BriefCheck.Missing ? Prompts.Current.BriefMissing(c.Item) : Prompts.Current.BriefWeak(c.Item);
-            return new CheckerIssue("rewrite", problem, "", "", "", SuggestedRewrite: Prompts.Current.BriefFixHint);
+            return new CheckerIssue("rewrite", problem, "", "", "", SuggestedRewrite: Prompts.Current.BriefFixHint,
+                Severity: c.Planned && c.Status == BriefCheck.Weak ? CheckerIssue.Minor : CheckerIssue.Blocking);
         }).ToArray();
         return result with { HasIssues = result.HasIssues || gaps.Length > 0, Issues = [.. result.Issues, .. gaps], Brief = checks };
     }
@@ -302,7 +314,7 @@ public class ContinuityCheckerAgent : AgentBase
             sb.AppendLine("\n### " + Texts.T("agents.checker.brief",
                 new { done = result.Brief.Count(b => b.Status is BriefCheck.Present or BriefCheck.Unconfirmed), count = result.Brief.Count }));
             foreach (var b in result.Brief)
-                sb.AppendLine($"- {b.Mark} {b.Item}" +
+                sb.AppendLine($"- {b.Mark} {b.Item}" + (b.Planned ? $" ({Texts.T("agents.checker.briefPlanned")})" : "") +
                               (b.Status == BriefCheck.Present ? "" : $" — {Texts.T($"agents.checker.briefStatus.{b.Status}")}"));
         }
 

@@ -634,6 +634,10 @@ public static partial class BookChatActions
                 case UpdateSectionPlan or MoveSection or ArchiveSection or WriteSection or BreakDownSection:
                 {
                     if (a.Section is not int number) return Texts.T("actions.noSectionNumber");
+                    // Either the reply lists the section's chapters or the planner divides it: both would replace each other.
+                    if (a.Type == BreakDownSection && raw.Any(r => r.Type == AddChapter && r.Section == number
+                                                                   && (r.Option is null || a.Option is null || r.Option == a.Option)))
+                        return Texts.T("actions.breakdownHasChapters", new { n = number });
                     var section = sections.FirstOrDefault(s => s.Number == number);
                     if (section is null)
                     {

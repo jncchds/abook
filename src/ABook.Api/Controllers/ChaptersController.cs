@@ -63,7 +63,7 @@ public class ChaptersController : ControllerBase
             SectionId = req.SectionId,
             Title = req.Title,
             Outline = req.Outline,
-            MustInclude = ChapterBrief.Text(ChapterBrief.Items(req.MustInclude)),
+            MustInclude = ChapterBrief.Clean(req.MustInclude),
             InnerLine = req.InnerLine?.Trim() ?? "",
             KeepOut = req.KeepOut?.Trim() ?? "",
             StoryDate = req.StoryDate?.Trim() ?? "",
@@ -165,7 +165,7 @@ public class ChaptersController : ControllerBase
         var contentCleared = string.IsNullOrEmpty(req.Content) && !string.IsNullOrEmpty(chapter.Content);
         var contentChanged = req.Content != chapter.Content && !string.IsNullOrEmpty(req.Content);
         // The brief and the date are kept when the request leaves them out.
-        var mustInclude = req.MustInclude is null ? chapter.MustInclude : ChapterBrief.Text(ChapterBrief.Items(req.MustInclude));
+        var mustInclude = req.MustInclude is null ? chapter.MustInclude : ChapterBrief.Clean(req.MustInclude);
         var innerLine = req.InnerLine?.Trim() ?? chapter.InnerLine;
         var keepOut = req.KeepOut?.Trim() ?? chapter.KeepOut;
         var storyDate = req.StoryDate?.Trim() ?? chapter.StoryDate;

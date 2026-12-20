@@ -47,8 +47,7 @@
       "other": "Queued {count} chapters of Section {n} — see the message below."
     },
     "stopped": "Stopped before it finished.",
-    "breakDownLabel": "Break Section {n} down into {count} chapters",
-    "breakDownLine": "Section {n} \"{title}\" is planned for {count} chapters — break it down into them when you are ready.",
+    "breakdownWithdrawn": "The section's chapters were planned in the chat instead.",
     "writeSectionLabel": "Write Section {n}: {title}",
     "writeSectionLine": "The chapters of Section {n} \"{title}\" are planned — write them one after another when you are ready.",
     "chapterName": "Chapter {n}: {title}",

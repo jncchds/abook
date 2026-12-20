@@ -60,6 +60,7 @@
     "moveSectionAfter": "Teil {n} hinter Teil {to} verschieben",
     "sectionWrittenRemove": "Teil {n} hat geschriebene Kapitel — entfernen lassen sich nur Teile ohne Geschriebenes.",
     "sectionAllWritten": "alle Kapitel von Teil {n} sind geschrieben — überarbeite sie stattdessen.",
+    "breakdownHasChapters": "die Antwort führt die Kapitel von Teil {n} schon auf, daher wird er nicht zusätzlich aufgeteilt.",
     "sectionNeedsBreakdown": "Teil {n} ist für {count} Kapitel geplant, hat aber eins — teile ihn zuerst auf (break_down_section) oder plane ihn für 1 Kapitel (update_section_plan mit „chapters“ = 1).",
     "writeSectionOne": "Teil {n} schreiben (Kapitel {chapter})",
     "writeSectionMany": "Teil {n} schreiben: Kapitel {chapters}, eins nach dem anderen",

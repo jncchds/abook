@@ -27,6 +27,17 @@
       "other": "Planning complete — {count} chapters outlined."
     },
     "finalCheck": "Running final continuity check…",
+    "planReview": {
+      "running": "Reviewing the whole plan before writing…",
+      "clean": "✅ Plan review: the outlines fit together.",
+      "found": "🧭 Plan review before writing — problems found: {count}, chapters with a corrected outline: {changed}. To undo a correction, rewind or edit the outline.",
+      "chapter": "Chapter {n} “{title}”",
+      "yours": "(not changed — have a look)",
+      "added": "Added to the outline: “{text}”",
+      "replaced": "In the outline, “{before}” is now “{after}”",
+      "failed": "⚠️ The plan review did not work ({detail}); writing goes on without it.",
+      "unreadable": "the answer had no list of issues"
+    },
     "noChaptersToContinue": "No chapters to continue. Run the planner first.",
     "continuingWorkflow": "Continuing workflow…",
     "runningCheck": "Running continuity check…",
@@ -227,6 +238,7 @@
         "one": "{type} ({count} issue)",
         "other": "{type} ({count} issues)"
       },
+      "briefPlanned": "planner's idea",
       "briefStatus": {
         "weak": "only touched on",
         "missing": "missing",

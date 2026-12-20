@@ -381,6 +381,11 @@ public sealed partial class TelegramCardService(
             }
             case "code":   // 🔗 a one-time code that connects a chat at this level
                 return await SendConnectCodeAsync(ctx, arg);
+            case "fmt":    // the file format of the chat the next code connects
+                s.FileFormat = TelegramFileFormats.Find(arg);
+                return null;
+            case "chatfmt":   // the next file format for a connected chat
+                return await NextFormatAsync(ctx, int.Parse(arg));
             case "unbind":
                 return await DisconnectAsync(ctx, int.Parse(arg));
         }
@@ -457,6 +462,7 @@ public sealed partial class TelegramCardService(
         if (d.TryGetValue("genre", out var genre)) book.Genre = genre;
         if (d.TryGetValue("language", out var language)) book.Language = ABook.Core.Localization.SupportedLanguages.NormalizeBookLanguage(language);
         if (d.TryGetValue("illustrations", out var ill)) book.IllustrationsEnabled = ill == "on";
+        if (d.TryGetValue("planReview", out var review)) book.PlanReviewEnabled = review == "on";
         book.Mode = mode;
         book.TargetChapterCount = Math.Max(0, target);
         await repo.UpdateAsync(book);
@@ -824,7 +830,7 @@ public sealed partial class TelegramCardService(
         var chapter = await repo.GetChapterAsync(ctx.Book!.Id, chapterId);
         if (chapter is null || string.IsNullOrWhiteSpace(chapter.Content)) { ctx.State.Note = Texts.T("cards.svc.noText"); return null; }
         var binding = (await tg.GetActiveBindingsInChatAsync(ctx.Card.ChatId)).FirstOrDefault(b => b.BookId == ctx.Book.Id);
-        var (bytes, contentType, fileName) = await exporter.ExportChapterAsync(ctx.Book.Id, chapterId, binding?.FileFormat ?? "epub");
+        var (bytes, contentType, fileName) = await exporter.ExportChapterAsync(ctx.Book.Id, chapterId, binding?.FileFormat ?? TelegramFileFormats.For(ctx.Owner));
         await api.SendDocumentAsync(ctx.Card.ChatId, ctx.Card.ThreadId, fileName, bytes, contentType,
             Texts.T("cards.svc.fileCaption", new { n = chapter.Number, title = H(Clip(chapter.Title, 150)) }) + "\n" +
             Texts.T("cards.r.words", new { count = CountWords(chapter.Content) }), ctx.Card.MessageId);
@@ -840,9 +846,11 @@ public sealed partial class TelegramCardService(
     {
         if (!ctx.IsOwner) return Texts.T("cards.svc.ownerChats");
         if (!Enum.TryParse<TelegramAccessLevel>(levelName, out var level) || !Enum.IsDefined(level)) return null;
-        var code = await bindings.CreateCodeAsync(ctx.Book!.Id, level, ctx.Owner.Id);
+        var format = ctx.State.FileFormat ?? TelegramFileFormats.For(ctx.Owner);
+        var code = await bindings.CreateCodeAsync(ctx.Book!.Id, level, ctx.Owner.Id, format);
         var sb = new StringBuilder("<h4>").Append(Texts.T("cards.svc.connectTitle", new { title = H(Clip(ctx.Book.Title, 80)), level })).Append("</h4>")
-            .Append("<p>").Append(Texts.T("cards.svc.connectOnce", new { level = H(LevelText(level)) })).Append("</p><ul>");
+            .Append("<p>").Append(Texts.T("cards.svc.connectOnce", new { level = H(LevelText(level)) })).Append(' ')
+            .Append(Texts.T("cards.svc.connectFormat", new { format = format.ToUpperInvariant() })).Append("</p><ul>");
         if (bot.PrivateLink(code.Code) is { } privateLink)
             sb.Append("<li><a href=\"").Append(H(privateLink)).Append("\">").Append(Texts.T("cards.svc.connectPrivate")).Append("</a>").Append(Texts.T("cards.svc.connectPrivateHint")).Append("</li>");
         if (bot.GroupLink(code.Code) is { } groupLink)
@@ -851,6 +859,18 @@ public sealed partial class TelegramCardService(
         await TelegramRich.SendAsync(api, ctx.Card.ChatId, ctx.Card.ThreadId, sb.ToString(), replyTo: ctx.Card.MessageId);
         ctx.State.Note = Texts.T("cards.svc.codeBelow");
         return Texts.T("cards.svc.codeSent");
+    }
+
+    /// <summary>Switches a connected chat to the next file format (owner only).</summary>
+    private async Task<string?> NextFormatAsync(Ctx ctx, int bindingId)
+    {
+        if (!ctx.IsOwner) return Texts.T("cards.svc.ownerChats");
+        var binding = await tg.GetBindingAsync(bindingId);
+        if (binding is not { IsActive: true } || binding.BookId != ctx.Book!.Id) return Texts.T("cards.svc.chatGone");
+        binding.FileFormat = TelegramFileFormats.Next(binding.FileFormat);
+        await tg.UpdateBindingAsync(binding);
+        dispatcher.Reload(binding.Id);
+        return null;
     }
 
     /// <summary>Disconnects one of the chats that follow the book (owner only), like /unbind there.</summary>

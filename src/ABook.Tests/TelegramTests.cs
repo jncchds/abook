@@ -254,6 +254,17 @@ public class TelegramSuggestionPickTests
 
 public class TelegramBindCodeTests
 {
+    [Fact]
+    public void FileFormat_IsTheUsersDefault_ElseHtml()
+    {
+        Assert.Equal("html", TelegramFileFormats.For(null));
+        Assert.Equal("html", TelegramFileFormats.For(new AppUser()));
+        Assert.Equal("fb2", TelegramFileFormats.For(new AppUser { TelegramFileFormat = "fb2" }));
+        Assert.Equal("epub", TelegramFileFormats.Find(" EPUB "));
+        Assert.Null(TelegramFileFormats.Find("pdf"));
+        Assert.Equal(["epub", "fb2", "html"], new[] { "html", "epub", "fb2" }.Select(TelegramFileFormats.Next));
+    }
+
     [Theory]
     [InlineData("AbCdEfGhIjKlMnOpQrStUvWx", true)]
     [InlineData("short", false)]

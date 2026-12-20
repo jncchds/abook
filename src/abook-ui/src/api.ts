@@ -128,6 +128,8 @@ export interface Book {
   showSectionsInOutput?: boolean
   /** Interactive books: the book chat may first ask for the parts of the book it needs in full, then answer. */
   chatPartRequestsEnabled?: boolean
+  /** Autonomous books: one LLM call reviews the whole plan before the first chapter is written. */
+  planReviewEnabled?: boolean
   /** Art direction, added word for word to every image so they share one style. */
   illustrationStyle?: string | null
   illustrationPortraitFraming?: string | null
@@ -1173,6 +1175,8 @@ export interface TelegramState {
   /** Topic mode in private chats is on: each book gets its own topic. */
   privateTopics: boolean
   webhook: boolean
+  /** What the signed-in user's new chats get unless another format is picked. */
+  defaultFileFormat: TelegramFileFormat
   bindings: TelegramBinding[]
 }
 
@@ -1185,8 +1189,8 @@ export interface TelegramCode {
 }
 
 export const getTelegram = (bookId: number) => api.get<TelegramState>(`/books/${bookId}/telegram`)
-export const createTelegramCode = (bookId: number, level: TelegramAccessLevel) =>
-  api.post<TelegramCode>(`/books/${bookId}/telegram/codes`, { level })
+export const createTelegramCode = (bookId: number, level: TelegramAccessLevel, fileFormat: TelegramFileFormat) =>
+  api.post<TelegramCode>(`/books/${bookId}/telegram/codes`, { level, fileFormat })
 export const updateTelegramBinding = (bookId: number, id: number,
   data: Partial<Pick<TelegramBinding, 'level' | 'controlAdminsOnly' | 'fileFormat' | 'liveDrafts'>>) =>
   api.put<TelegramBinding>(`/books/${bookId}/telegram/bindings/${id}`, data)
@@ -1238,9 +1242,14 @@ export interface TelegramAccountState {
   problem: string | null
   botUsername: string | null
   linked: { username: string | null; linkedAt: string | null } | null
+  /** What new chats get (HTML unless the user chose another). */
+  fileFormat: TelegramFileFormat
 }
 
 export const getTelegramAccount = () => api.get<TelegramAccountState>('/telegram/account')
 export const createTelegramAccountCode = () =>
   api.post<{ link: string | null; command: string; expiresAt: string }>('/telegram/account/code')
+/** The file format chats connected from now on start with. */
+export const setTelegramFileFormat = (fileFormat: TelegramFileFormat) =>
+  api.put<{ fileFormat: TelegramFileFormat }>('/telegram/account/format', { fileFormat })
 export const unlinkTelegramAccount = () => api.delete('/telegram/account')

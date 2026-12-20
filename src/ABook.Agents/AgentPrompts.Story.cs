@@ -141,6 +141,50 @@ public partial class PromptTemplates
         is a blocking continuity issue.
         """;
 
+    /// <summary>What a chapter was just revised for, for the check that follows.</summary>
+    public virtual string CheckerAlsoCheck(string goals) =>
+        $$"""
+        The chapter was just revised for the points below. Also check each of them in the text as it is now: report one that is still
+        not done, or done so that it breaks something else, as an issue of its own; say nothing about the ones that are done.
+        {{goals}}
+        """;
+
+    /// <summary>The review of the whole plan before writing (its answer: <c>PlanReviewSchema</c>).</summary>
+    public virtual string PlanReviewSystem(Book book) =>
+        $"""
+        You are a story editor. The book below is fully planned and not written yet. Read all its chapter outlines together, as one
+        story, and find what goes wrong between them:
+        - a feeling, decision or relationship that changes with nothing shown before it that leads there;
+        - scenes or turns that repeat each other without adding anything;
+        - a thread, promise or secret that is opened and never comes back, or is resolved without having been prepared;
+        - a character who knows, has or is something before the story gives it to them, or who vanishes without a reason;
+        - dates, ages and time spans that do not fit, only where the plan gives any.
+        Report only real problems a reader would notice, at most 12, the most important first; a plan that holds together has none.
+        Answer with JSON: an "issues" list of objects with "chapter" (the number of the chapter to change, null for a problem of the
+        whole plan), "problem" (one or two sentences in {AuthorLanguage}, for the author), "originalText" and "replacementText".
+        To fix an outline, copy one exact passage of it into "originalText" and write the passage that takes its place, in
+        {book.Language}, into "replacementText"; to add something, leave "originalText" empty and "replacementText" is added at the end
+        of the outline. Change as little as needed and keep every event and detail. The points under a chapter's brief are the
+        author's: never contradict them. When only the author can decide, or a date is wrong, leave both texts empty.
+        Book: {book.Title} | Genre: {book.Genre} | Language: {book.Language}
+        """;
+
+    public virtual string PlanReviewHeading => "## The plan, chapter by chapter";
+
+    /// <summary>Every outline with its brief and date, after the canon they are planned from.</summary>
+    public string PlanReviewUser(IReadOnlyList<Chapter> chapters, string context)
+    {
+        var sb = new StringBuilder(context.TrimEnd()).Append("\n\n").AppendLine(PlanReviewHeading);
+        foreach (var c in chapters)
+        {
+            sb.AppendLine($"\n### {Chapter(c.Number)}: {c.Title}");
+            if (c.StoryDate.Trim().Length > 0) sb.AppendLine(StoryDateText(c.StoryDate.Trim()));
+            sb.AppendLine(c.Outline.Trim());
+            if (BriefBlock(c).Trim() is { Length: > 0 } brief) sb.AppendLine(brief);
+        }
+        return sb.ToString();
+    }
+
     /// <summary>What else the checker looks at when the book records who the characters are by now.</summary>
     public virtual string CheckerCharacterRule =>
         """
