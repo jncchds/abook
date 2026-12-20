@@ -100,6 +100,7 @@
     "renderPortraitOf": "portret: {name}",
     "aCharacter": "postać",
     "renderChapter": "Rozdział {n}",
+    "fewerSections": "⚠️ Planista zaplanował części: {count} z {target}, o które prosisz, i uważa plan za kompletny. Aby dodać kolejne, uruchom ponownie planowanie książki albo dodaj części sam.",
     "outlinesCutOff": "Odpowiedź urwała się przed końcem listy planów (model prawdopodobnie osiągnął limit tokenów).",
     "outlinesContinue": "Plany zostały ucięte; kontynuuję od części {n}…",
     "unplacedDetails": "Te uzgodnione szczegóły części {n} nie trafiły przy podziale do żadnego rozdziału, więc są w wytycznych ostatniego. Przenieś je, jeśli pasują gdzie indziej:\n\n{items}",

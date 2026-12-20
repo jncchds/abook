@@ -14,6 +14,7 @@
 - feat(plan): a brief shows which details are **the planner's ideas** (`~`) and which are yours; the checker is stricter on yours
 - feat(chat): the check after a revision also looks at whether what the revision was asked for is done
 - fix(chat): **a new section is no longer offered for breakdown when the chat plans its chapters itself** — the chat lists the chapters or suggests the breakdown, never both, and an open breakdown card is withdrawn once the section gets chapters
+- fix(plan): **a plan the model ended too early is no longer taken as finished** — when it has fewer sections than the book's target, the planner is asked for the rest, and you are told if it still comes up short
 - feat(telegram): **choose the file format when connecting a chat**, on the web and on the 🔗 Chats card, with a default per user in Settings → Telegram. New chats now get HTML unless you choose another; connected chats keep their format
 - chore: `dotnet test` at the repository root runs the tests
 - feat(writer): the default prompts ask for motives and feelings to lead the action, and the checker flags changes of heart nothing explains

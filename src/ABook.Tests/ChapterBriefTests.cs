@@ -39,6 +39,27 @@ public class ChapterBriefTests
         Assert.Equal("- one\n- two", PlannerAgent.ParseSectionOutlines(1, raw)[1].MustInclude);
     }
 
+    [Theory]
+    [InlineData("2011-09-01), ", "2011-09-01")]
+    [InlineData("\"2011-09\"", "2011-09")]
+    [InlineData(" 2011 ", "2011")]
+    [InlineData("early autumn", "early autumn")]
+    [InlineData("2011-2015", "2011-2015")]
+    [InlineData("(2011-13)", "(2011-13)")]
+    [InlineData(null, "")]
+    public void Dates_LoseTheStrayMarksAModelAdds_AndNothingElse(string? text, string date) => Assert.Equal(date, StoryDates.Clean(text));
+
+    [Fact]
+    public void Plan_IsShort_WhenNeitherItsSectionsNorTheirChaptersReachTheTarget()
+    {
+        static Section S(int chapters) => new() { PlannedChapters = chapters };
+        Assert.True(PlannerAgent.IsShort([S(1)], 3));
+        Assert.False(PlannerAgent.IsShort([S(1), S(2)], 3));
+        Assert.False(PlannerAgent.IsShort([S(1), S(1), S(1)], 3));
+        Assert.False(PlannerAgent.IsShort([S(1)], 0));
+        Assert.False(PlannerAgent.IsShort([], 3));
+    }
+
     [Fact]
     public void Continuation_AddsOnlyTheMissingSections_AndEndsOnNothingUsable()
     {

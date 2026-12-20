@@ -12,6 +12,16 @@ public static partial class StoryDates
     [GeneratedRegex(@"^\s*(\d{1,4})(?:-(\d{1,2}))?(?:-(\d{1,2}))?\s*$")]
     private static partial Regex Pattern();
 
+    [GeneratedRegex(@"^\W*(\d{4}(?:-\d{1,2}){0,2})\W*$")]
+    private static partial Regex Wrapped();
+
+    /// <summary>A date as a model wrote it: stray brackets, quotes and commas around it are dropped; other text stays as it is.</summary>
+    public static string Clean(string? text)
+    {
+        var t = (text ?? "").Trim();
+        return Range(t) is null && Wrapped().Match(t) is { Success: true } m && Range(m.Groups[1].Value) is not null ? m.Groups[1].Value : t;
+    }
+
     /// <summary>The first and last day the text can mean; null when it is not a date in the known form.</summary>
     public static (DateOnly First, DateOnly Last)? Range(string? text)
     {

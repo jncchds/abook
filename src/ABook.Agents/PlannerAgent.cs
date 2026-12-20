@@ -68,6 +68,20 @@ public class PlannerAgent : AgentBase
         var complete = failure is null && parseError is null && PartialJson.SalvageArrayJson(chapterRaw).Complete;
         if (failure is null && parseError is null && !complete)
             (complete, failure) = await ContinueOutlinesAsync(client, config, messages, bookId, chapters, skipped, ct);
+        // A model can also close the array too early: one section of three reads as a finished plan. It is asked for the rest
+        // ("[]" when it meant it), and what there is stays the plan if that brings nothing.
+        else if (failure is null && parseError is null && IsShort(chapters, book.TargetChapterCount))
+        {
+            for (var attempt = 0; attempt < MaxContinuations && failure is null && IsShort(chapters, book.TargetChapterCount); attempt++)
+            {
+                var before = chapters.Count;
+                (_, failure) = await ContinueOutlinesAsync(client, config, messages, bookId, chapters, skipped, ct);
+                if (chapters.Count == before) break;
+            }
+            if (failure is null && IsShort(chapters, book.TargetChapterCount))
+                await ReportNoteAsync(bookId, null, AgentRole.ChaptersAgent,
+                    Texts.T("agents.fewerSections", new { count = chapters.Count, target = book.TargetChapterCount }), ct);
+        }
         if (failure is null && parseError is null && !complete)
         {
             parseError = new FormatException(
@@ -128,6 +142,10 @@ public class PlannerAgent : AgentBase
     }
 
     private const int MaxContinuations = 8;
+
+    /// <summary>Fewer sections than the book's target, and their chapters don't make up for it either.</summary>
+    internal static bool IsShort(IReadOnlyList<Section> sections, int target) =>
+        sections.Count > 0 && Math.Max(sections.Count, sections.Sum(s => Math.Max(1, s.PlannedChapters))) < target;
 
     /// <summary>The outlines of a continuation that are not there yet; none when it holds nothing usable ("[]" = the plan was done).</summary>
     internal static List<Section> NewOutlines(int bookId, string raw, IReadOnlyList<Section> have, List<string>? skipped = null)
@@ -423,7 +441,7 @@ public class PlannerAgent : AgentBase
                     MustInclude = Details("mustInclude"),
                     InnerLine = Get("innerLine").Trim(),
                     KeepOut = Get("keepOut").Trim(),
-                    StoryDate = Get("storyDate").Trim(),
+                    StoryDate = StoryDates.Clean(Get("storyDate")),
                     Status = ChapterStatus.Outlined
                 }, Math.Max(LenientJson.Int(el, "chapters") ?? 1, 1)));
             }

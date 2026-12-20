@@ -90,6 +90,7 @@
     "renderPortraitOf": "Porträt von {name}",
     "aCharacter": "einer Figur",
     "renderChapter": "Kapitel {n}",
+    "fewerSections": "⚠️ Der Planer hat {count} der gewünschten {target} Teile geplant und hält den Plan für vollständig. Für mehr starte **Buch planen** erneut oder füge selbst Teile hinzu.",
     "outlinesCutOff": "Die Antwort brach ab, bevor die Exposé-Liste geschlossen war (das Modell hat wohl sein Token-Limit erreicht).",
     "outlinesContinue": "Die Exposés wurden abgeschnitten; weiter ab Teil {n}…",
     "unplacedDetails": "Diese vereinbarten Details von Teil {n} kamen bei der Aufteilung in kein Kapitel; sie stehen jetzt in den Vorgaben des letzten Kapitels. Verschiebe sie, falls sie woanders hingehören:\n\n{items}",

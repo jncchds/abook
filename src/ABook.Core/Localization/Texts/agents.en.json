@@ -90,6 +90,7 @@
     "renderPortraitOf": "portrait of {name}",
     "aCharacter": "a character",
     "renderChapter": "Chapter {n}",
+    "fewerSections": "⚠️ The planner outlined {count} of the {target} sections you asked for and says the plan is complete. To add more, run **Plan Book** again or add sections yourself.",
     "outlinesCutOff": "The response was cut off before the outline list was closed (the model likely hit its token limit).",
     "outlinesContinue": "The outlines were cut off; continuing from Section {n}…",
     "unplacedDetails": "These agreed details of Section {n} fitted no chapter in the new breakdown, so they went to the brief of its last chapter. Move them if they belong elsewhere:\n\n{items}",

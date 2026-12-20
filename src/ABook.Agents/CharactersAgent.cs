@@ -230,7 +230,7 @@ public class CharactersAgent : AgentBase
                     BookId = bookId,
                     Name = name,
                     Role = role,
-                    BirthDate = Get("birthDate").Trim(),
+                    BirthDate = StoryDates.Clean(Get("birthDate")),
                     PhysicalDescription = Get("physicalDescription"),
                     Personality = Get("personality"),
                     Backstory = Get("backstory"),
