@@ -173,19 +173,19 @@ public class AgentOrchestrator : IAgentOrchestrator
     /// One chapter of an Autonomous book, written (or rewritten from its outline) the way Write Book writes it:
     /// pre-check → write → check → fixes → Done. The same cycle as a section write, for this chapter only.
     /// </summary>
-    public Task StartWritingAsync(int bookId, int chapterId, CancellationToken ct = default) =>
+    public Task StartWritingAsync(int bookId, int chapterId, CancellationToken ct = default, string? authorInstructions = null) =>
         ExecuteAgentRunAsync(bookId, AgentRole.Writer, chapterId, ct, async c =>
         {
             var chapter = await _repo.GetChapterAsync(bookId, chapterId)
                 ?? throw new InvalidOperationException($"Chapter {chapterId} not found.");
-            await ProcessChapterAsync(bookId, chapter, c);
+            await ProcessChapterAsync(bookId, chapter, c, authorInstructions: authorInstructions);
         });
 
-    public Task StartEditingAsync(int bookId, int chapterId, CancellationToken ct = default) =>
+    public Task StartEditingAsync(int bookId, int chapterId, CancellationToken ct = default, string? authorInstructions = null) =>
         ExecuteAgentRunAsync(bookId, AgentRole.Editor, chapterId, ct,
             async c =>
             {
-                await _editor.EditAsync(bookId, chapterId, c);
+                await _editor.EditAsync(bookId, chapterId, c, humanAttentionPoints: authorInstructions);
                 await CheckRewrittenAsync(bookId, chapterId, goals: null, finalizeStatus: true, c);
             });
 
@@ -509,7 +509,8 @@ public class AgentOrchestrator : IAgentOrchestrator
     /// </summary>
     private async Task ProcessChapterAsync(
         int bookId, Chapter chapter, CancellationToken ct,
-        ChapterStatus? resumeFromStatus = null)
+        ChapterStatus? resumeFromStatus = null,
+        string? authorInstructions = null)
     {
         bool needsWrite = resumeFromStatus is null
             || resumeFromStatus == ChapterStatus.Outlined
@@ -527,7 +528,7 @@ public class AgentOrchestrator : IAgentOrchestrator
             await _state.ReportStepAsync(_notifier, bookId, AgentRole.Writer, chapter.Id);
             await _notifier.NotifyWorkflowProgressAsync(bookId,
                 $"Writing Chapter {chapter.Number}: {chapter.Title}…", false, ct);
-            await _writer.WriteAsync(bookId, chapter.Id, ct);
+            await _writer.WriteAsync(bookId, chapter.Id, ct, authorInstructions);
             ct.ThrowIfCancellationRequested();
         }
 

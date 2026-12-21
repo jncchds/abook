@@ -9,6 +9,9 @@ namespace ABook.Agents;
 public sealed record ContentChange(string Note, string Before, string After, int? ChapterId = null, int? ClarificationId = null, int? SectionId = null,
     int? StoryChangeId = null);
 
+public sealed record ChapterTextPatch(string Old, string Replacement);
+public sealed record PatchChapterResult(Chapter Chapter, IReadOnlyList<ChapterTextPatch> Applied);
+
 /// <summary>Thrown when an Interactive book's locked premise or Story Bible would be changed.</summary>
 public class StoryBibleLockedException() : InvalidOperationException(Texts.T("content.locked"));
 
@@ -679,6 +682,127 @@ public class BookContentService : AgentBase
             : wasNumber == moved.Number ? Texts.T("content.chapterStays", new { n = moved.Number })
             : Texts.T("content.chapterMoved", new { from = wasNumber, n = moved.Number });
         return new ContentChange(note, before, BookContentRender.Render(moved), chapterId);
+    }
+
+    /// <summary>Replaces exact text occurrences in a chapter. Every old text must occur exactly once.</summary>
+    public async Task<PatchChapterResult> PatchChapterAsync(
+        int bookId, int chapterId, IReadOnlyList<ChapterTextPatch> patches,
+        string createdBy = "user", CancellationToken ct = default)
+    {
+        EnsureNoActiveRun(bookId);
+        var chapter = await LoadActiveChapterAsync(bookId, chapterId);
+        var original = chapter.Content ?? string.Empty;
+        var matches = new List<(int Offset, ChapterTextPatch Patch)>();
+
+        foreach (var patch in patches)
+        {
+            if (string.IsNullOrEmpty(patch.Old))
+                throw new InvalidOperationException(Texts.T("api.patch.oldRequired"));
+
+            var first = original.IndexOf(patch.Old, StringComparison.Ordinal);
+            var second = first < 0 ? -1 : original.IndexOf(patch.Old, first + patch.Old.Length, StringComparison.Ordinal);
+            if (first < 0)
+                throw new InvalidOperationException(Texts.T("api.patch.notFound", new { old = patch.Old }));
+            if (second >= 0)
+                throw new InvalidOperationException(Texts.T("api.patch.notUnique", new { old = patch.Old }));
+            matches.Add((first, patch));
+        }
+
+        var orderedMatches = matches.OrderBy(x => x.Offset).ToList();
+        for (var i = 1; i < orderedMatches.Count; i++)
+        {
+            var previous = orderedMatches[i - 1];
+            var current = orderedMatches[i];
+            if (previous.Offset + previous.Patch.Old.Length > current.Offset)
+                throw new InvalidOperationException(Texts.T("api.patch.overlap"));
+        }
+
+        var content = original;
+        foreach (var (offset, patch) in orderedMatches.OrderByDescending(x => x.Offset))
+            content = content.Remove(offset, patch.Old.Length).Insert(offset, patch.Replacement ?? string.Empty);
+
+        if (content == original)
+            return new PatchChapterResult(chapter, []);
+
+        var saved = await Repo.AddChapterVersionAsync(new ChapterVersion
+        {
+            ChapterId = chapterId,
+            BookId = bookId,
+            Title = chapter.Title,
+            Outline = chapter.Outline,
+            Content = content,
+            Status = chapter.Status,
+            PovCharacter = chapter.PovCharacter,
+            CharactersInvolvedJson = chapter.CharactersInvolvedJson,
+            PlotThreadsJson = chapter.PlotThreadsJson,
+            ForeshadowingNotes = chapter.ForeshadowingNotes,
+            PayoffNotes = chapter.PayoffNotes,
+            MustInclude = chapter.MustInclude,
+            InnerLine = chapter.InnerLine,
+            KeepOut = chapter.KeepOut,
+            StoryDate = chapter.StoryDate,
+            CreatedBy = createdBy,
+        });
+
+        try { await IndexChapterAsync(bookId, chapterId, saved.Id, ct); }
+        catch (OperationCanceledException) { throw; }
+        catch (Exception ex) { Logger.LogWarning(ex, "[Book {BookId}] Failed to index patched chapter.", bookId); }
+        await Notifier.NotifyChapterUpdatedAsync(bookId, chapterId, ct);
+        var updated = (await Repo.GetChapterAsync(bookId, chapterId))!;
+        return new PatchChapterResult(updated, patches);
+    }
+
+    /// <summary>Appends the second chapter's prose and outline to the first, then archives the second.</summary>
+    public async Task<(Chapter First, Chapter Second)> MergeChapterAsync(
+        int bookId, int firstChapterId, int secondChapterId, string createdBy = "merge", CancellationToken ct = default)
+    {
+        EnsureNoActiveRun(bookId);
+        var first = await LoadActiveChapterAsync(bookId, firstChapterId);
+        var second = await LoadActiveChapterAsync(bookId, secondChapterId);
+        var active = ChapterOrdering.InOrder((await Repo.GetChaptersAsync(bookId)).Where(c => !c.IsArchived)).ToList();
+        var firstIndex = active.FindIndex(c => c.Id == first.Id);
+        var secondIndex = active.FindIndex(c => c.Id == second.Id);
+        if (firstIndex < 0 || secondIndex != firstIndex + 1)
+            throw new InvalidOperationException(Texts.T("api.merge.adjacent"));
+
+        var prose = string.IsNullOrWhiteSpace(first.Content)
+            ? (second.Content ?? string.Empty).TrimStart()
+            : string.IsNullOrWhiteSpace(second.Content)
+                ? first.Content
+                : first.Content.TrimEnd() + "\n\n" + second.Content.TrimStart();
+        var outline = string.IsNullOrWhiteSpace(first.Outline)
+            ? (second.Outline ?? string.Empty).Trim()
+            : string.IsNullOrWhiteSpace(second.Outline)
+                ? first.Outline
+                : first.Outline.TrimEnd() + "\n\n" + second.Outline.TrimStart();
+
+        var saved = await Repo.AddChapterVersionAsync(new ChapterVersion
+        {
+            ChapterId = first.Id,
+            BookId = bookId,
+            Title = first.Title,
+            Outline = outline,
+            Content = prose,
+            Status = first.Status,
+            PovCharacter = first.PovCharacter,
+            CharactersInvolvedJson = first.CharactersInvolvedJson,
+            PlotThreadsJson = first.PlotThreadsJson,
+            ForeshadowingNotes = first.ForeshadowingNotes,
+            PayoffNotes = first.PayoffNotes,
+            MustInclude = first.MustInclude,
+            InnerLine = first.InnerLine,
+            KeepOut = first.KeepOut,
+            StoryDate = first.StoryDate,
+            CreatedBy = createdBy,
+        });
+        await Repo.ArchiveChapterAsync(bookId, second.Id);
+        try { await VectorStore.DeleteChapterChunksAsync(bookId, second.Id, ct); } catch { /* non-fatal */ }
+        try { await IndexChapterAsync(bookId, first.Id, saved.Id, ct); } catch (OperationCanceledException) { throw; } catch { /* non-fatal */ }
+        await Notifier.NotifyChapterUpdatedAsync(bookId, first.Id, ct);
+        await Notifier.NotifyChapterUpdatedAsync(bookId, second.Id, ct);
+        var updatedFirst = (await Repo.GetChapterAsync(bookId, first.Id))!;
+        var updatedSecond = (await Repo.GetChapterAsync(bookId, second.Id))!;
+        return (updatedFirst, updatedSecond);
     }
 
     /// <summary>

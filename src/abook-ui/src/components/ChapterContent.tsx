@@ -8,11 +8,15 @@ interface Props {
   /** The chapter's scene illustrations; each is shown after the paragraph at its paragraphIndex. */
   illustrations?: Illustration[]
   renderFigure: (illustration: Illustration) => ReactNode
+  editable?: boolean
+  onParagraphEdit?: (index: number, paragraph: string) => void
 }
 
 /** Chapter prose with its illustrations placed after the paragraphs they illustrate. */
-export default function ChapterContent({ content, illustrations = [], renderFigure }: Props) {
-  if (illustrations.length === 0) return <ReactMarkdown>{content}</ReactMarkdown>
+export default function ChapterContent({ content, illustrations = [], renderFigure, editable = false, onParagraphEdit }: Props) {
+  if (illustrations.length === 0) {
+    if (!editable) return <ReactMarkdown>{content}</ReactMarkdown>
+  }
 
   const paragraphs = splitParagraphs(content)
   const byParagraph = new Map<number, Illustration[]>()
@@ -25,7 +29,13 @@ export default function ChapterContent({ content, illustrations = [], renderFigu
     <>
       {paragraphs.map((p, i) => (
         <Fragment key={i}>
-          <ReactMarkdown>{p}</ReactMarkdown>
+          {editable && onParagraphEdit ? (
+            <div className="chapter-paragraph" role="button" tabIndex={0}
+              onClick={() => onParagraphEdit(i, p)}
+              onKeyDown={e => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); onParagraphEdit(i, p) } }}>
+              <ReactMarkdown>{p}</ReactMarkdown>
+            </div>
+          ) : <ReactMarkdown>{p}</ReactMarkdown>}
           {byParagraph.get(i)?.map(ill => <Fragment key={ill.id}>{renderFigure(ill)}</Fragment>)}
         </Fragment>
       ))}
