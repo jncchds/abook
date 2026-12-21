@@ -1,6 +1,6 @@
 import { useNavigate } from 'react-router-dom'
 import type { Chapter } from '../api'
-import { archiveChapter, clearChapterContent, restoreChapter } from '../api'
+import { archiveChapter, clearChapterContent, restoreChapter, mergeChapter, inBookOrder } from '../api'
 import { useBookContext } from '../contexts/BookContext'
 import type { useChapterStructure } from '../hooks/useChapterStructure'
 import ActionMenu from './ActionMenu'
@@ -57,6 +57,12 @@ export default function ChapterActions({ chapter, structure, onEdit, onHistory, 
     await structure.change(() => archiveChapter(bookId, chapter.id))
     onArchived?.()
   }
+  const nextChapter = inBookOrder(book.chapters ?? []).find(c => !c.isArchived && c.sortOrder > chapter.sortOrder)
+  const mergeWithNext = async () => {
+    if (!nextChapter) return
+    if (!confirm(t('chapterMenu.mergeConfirm', { title: chapter.title, nextTitle: nextChapter.title }))) return
+    await structure.change(() => mergeChapter(bookId, chapter.id, nextChapter.id))
+  }
 
   if (chapter.isArchived) {
     const groups: MenuGroups = [
@@ -101,6 +107,7 @@ export default function ChapterActions({ chapter, structure, onEdit, onHistory, 
       canEdit && { label: `✎ ${t('chapterMenu.editTextOutline')}`, onClick: () => onEdit ? onEdit() : navigate(`${page}?edit=1`) },
       { label: `📜 ${t('chapterMenu.versionHistory')}`, onClick: () => onHistory ? onHistory() : navigate(`${page}?history=1`) },
       canEdit && { label: `✂ ${t('chapterMenu.split')}`, title: t('chapterMenu.splitHint'), onClick: () => navigate(`${page}?split=1`) },
+      canEdit && nextChapter && { label: `⧉ ${t('chapterMenu.mergeWithNext')}`, title: t('chapterMenu.mergeWithNextHint'), onClick: mergeWithNext },
     ],
     canEdit ? [
       { label: `↑ ${t('chapterMenu.moveUp')}`, disabled: busy || !structure.canMoveChapter(chapter, -1), onClick: () => structure.handleMoveChapter(chapter, -1),

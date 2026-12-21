@@ -475,6 +475,9 @@ the- **Agent error logging & UI notifications**: `IBookNotifier` gains `NotifyAg
 
 ## Implementation Notes (Technical Gotchas)
 
+- **Targeted chapter edits** — `BookContentService.PatchChapterAsync` validates every exact old string occurs once and applies replacements atomically in reverse offset order; it saves a `ChapterVersion`, re-indexes the chapter, notifies the UI, and leaves the chapter unchanged if any match fails. `patch_chapter` is available over MCP and `POST /api/books/{bookId}/chapters/{chapterId}/patch`; `merge_chapters` / `POST .../{chapterId}/merge` only merge adjacent active chapters, combine outline/prose, and archive the second.
+- **Autonomous edit instructions** — `write_chapter` and `edit_chapter` pass optional instructions through `ChapterRunService` to `AgentOrchestrator`; Autonomous writes use `WriterAgent.authorInstructions`, and Autonomous edits use `EditorAgent.humanAttentionPoints`.
+
 - **EF Core / Npgsql**: Use `10.0.*` versions; both stable as of April 2026
 - **`ABook.Agents` pins `Microsoft.EntityFrameworkCore.Relational 10.0.*`** (removing it gives an MSB3277 version-conflict warning with the Npgsql/EF packages)
 - **pgvector / Npgsql**: `Pgvector.EntityFrameworkCore 0.*` + `Npgsql.EntityFrameworkCore.PostgreSQL 10.0.*`; call `options.UseNpgsql(cs, o => o.UseVector())` + `using Pgvector.EntityFrameworkCore`; requires direct `PackageReference` to `Pgvector.EntityFrameworkCore` in both `ABook.Infrastructure` and `ABook.Api`

@@ -153,6 +153,45 @@ public class ChaptersController : ControllerBase
         catch (InvalidOperationException ex) { return BadRequest(new { message = ex.Message }); }
     }
 
+    /// <summary>Applies exact-match text replacements atomically and saves a normal chapter version.</summary>
+    [HttpPost("{chapterId:int}/patch")]
+    public async Task<IActionResult> Patch(int bookId, int chapterId, [FromBody] PatchChapterRequest req,
+        [FromServices] ABook.Agents.BookContentService content)
+    {
+        var ownershipError = await ControllerExtensions.RequireBookOwnershipAsync(this, bookId, _repo);
+        if (ownershipError is not null) return ownershipError;
+        if (req.Patches is null || req.Patches.Count == 0)
+            return BadRequest(new { message = "Provide at least one patch." });
+        try
+        {
+            var result = await content.PatchChapterAsync(bookId, chapterId,
+                req.Patches.Select(p => new ABook.Agents.ChapterTextPatch(p.Old, p.Replacement)).ToList(),
+                "user");
+            TellTelegram(bookId, chapterId);
+            return Ok(new { chapter = result.Chapter, applied = result.Applied.Count });
+        }
+        catch (ABook.Agents.BookContentService.BookBusyException ex) { return Conflict(new { message = ex.Message }); }
+        catch (InvalidOperationException ex) { return BadRequest(new { message = ex.Message }); }
+    }
+
+    /// <summary>Merges the next adjacent chapter into this one and archives the next chapter.</summary>
+    [HttpPost("{chapterId:int}/merge")]
+    public async Task<IActionResult> Merge(int bookId, int chapterId, [FromBody] MergeChapterRequest req,
+        [FromServices] ABook.Agents.BookContentService content)
+    {
+        var ownershipError = await ControllerExtensions.RequireBookOwnershipAsync(this, bookId, _repo);
+        if (ownershipError is not null) return ownershipError;
+        try
+        {
+            var (first, second) = await content.MergeChapterAsync(bookId, chapterId, req.SecondChapterId, "user");
+            TellTelegram(bookId, first.Id);
+            TellTelegram(bookId, second.Id);
+            return Ok(new { first, second });
+        }
+        catch (ABook.Agents.BookContentService.BookBusyException ex) { return Conflict(new { message = ex.Message }); }
+        catch (InvalidOperationException ex) { return BadRequest(new { message = ex.Message }); }
+    }
+
     [HttpPut("{chapterId:int}")]
     public async Task<IActionResult> Update(int bookId, int chapterId, [FromBody] UpdateChapterRequest req)
     {
@@ -296,5 +335,8 @@ public record CreateChapterRequest(int Number, string Title, string Outline, int
 public record MoveToSectionRequest(int SectionId, int? AfterChapterId);
 public record MoveChapterRequest(int? AfterChapterId, bool AtStart = false);
 public record SplitChapterRequest(string FirstOutline, string SecondTitle, string SecondOutline);
+public record ChapterTextPatchRequest(string Old, string Replacement);
+public record PatchChapterRequest(List<ChapterTextPatchRequest> Patches);
+public record MergeChapterRequest(int SecondChapterId);
 public record UpdateChapterRequest(string Title, string Outline, string Content, ChapterStatus Status,
     string? MustInclude = null, string? InnerLine = null, string? KeepOut = null, string? StoryDate = null);

@@ -1,7 +1,8 @@
 # Release Notes
 
-## v0.8.1 — 2026-12-20
+## v0.8.1 — 2026-12-21
 
+- feat(chapters): targeted exact-match chapter patches, adjacent chapter merge, paragraph in-place editing, and edit/write instructions for Autonomous chapters
 - feat(plan): **chapter briefs** — chapters and sections have a list of details the text must include, the character's inner line, what to keep out, and a date in the story. The writer gets them as binding; the checker reports each detail as present, only touched on or missing, and missing ones are rewritten in (Autonomous) or proposed as a revision (book chat). Edit them on the web, in Telegram, over REST and MCP
 - feat(plan): **outlines have no length limit** and are planned scene by scene; a plan cut off by the model's token limit is continued instead of lost. Breaking a section down keeps every agreed detail and says which ones it could not place
 - feat(chat): the book chat writes the details you discuss into the chapter's brief (**Chapter brief** cards) instead of leaving them in the conversation

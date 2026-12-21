@@ -514,6 +514,12 @@ export const nameList = (json: string) => {
 /** Splits a chapter by its outline; both halves go back to Outlined to be written again. */
 export const splitChapter = (bookId: number, chapterId: number, data: { firstOutline: string; secondTitle: string; secondOutline: string }) =>
   api.post<{ first: Chapter; second: Chapter }>(`/books/${bookId}/chapters/${chapterId}/split`, data)
+/** Applies exact-match prose replacements to a chapter and saves a normal version. */
+export const patchChapter = (bookId: number, chapterId: number, patches: { old: string; replacement: string }[]) =>
+  api.post<{ chapter: Chapter; applied: number }>(`/books/${bookId}/chapters/${chapterId}/patch`, { patches })
+/** Appends the adjacent second chapter into the first and archives the second. */
+export const mergeChapter = (bookId: number, chapterId: number, secondChapterId: number) =>
+  api.post<{ first: Chapter; second: Chapter }>(`/books/${bookId}/chapters/${chapterId}/merge`, { secondChapterId })
 /** Chapters in book order (place, then id). */
 export const inBookOrder = (chapters: Chapter[]) =>
   [...chapters].sort((a, b) => (a.sortOrder ?? 0) - (b.sortOrder ?? 0) || a.id - b.id)
