@@ -744,7 +744,8 @@ public class BookContentService : AgentBase
             CreatedBy = createdBy,
         });
 
-        try { await IndexChapterAsync(bookId, chapterId, saved.Id, ct); }
+        var (_, config) = await GetChatClientAsync(bookId);
+        try { await IndexChapterAsync(bookId, chapterId, saved.Id, config!, ct); }
         catch (OperationCanceledException) { throw; }
         catch (Exception ex) { Logger.LogWarning(ex, "[Book {BookId}] Failed to index patched chapter.", bookId); }
         await Notifier.NotifyChapterUpdatedAsync(bookId, chapterId, ct);
@@ -797,7 +798,8 @@ public class BookContentService : AgentBase
         });
         await Repo.ArchiveChapterAsync(bookId, second.Id);
         try { await VectorStore.DeleteChapterChunksAsync(bookId, second.Id, ct); } catch { /* non-fatal */ }
-        try { await IndexChapterAsync(bookId, first.Id, saved.Id, ct); } catch (OperationCanceledException) { throw; } catch { /* non-fatal */ }
+        var (_, config) = await GetChatClientAsync(bookId);
+        try { await IndexChapterAsync(bookId, first.Id, saved.Id, config!, ct); } catch (OperationCanceledException) { throw; } catch { /* non-fatal */ }
         await Notifier.NotifyChapterUpdatedAsync(bookId, first.Id, ct);
         await Notifier.NotifyChapterUpdatedAsync(bookId, second.Id, ct);
         var updatedFirst = (await Repo.GetChapterAsync(bookId, first.Id))!;
