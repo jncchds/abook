@@ -164,6 +164,7 @@ const en = {
     journey: 'Inner life and relationships, chapter by chapter',
   },
   chapterView: {
+    paragraphChanged: 'The chapter changed meanwhile and this paragraph can no longer be found. Copy your text and start again.',
     activateConfirm: 'Activate this version? It will replace the current chapter content.',
     history: 'Chapter {n} History',
     active: 'active',
@@ -600,6 +601,9 @@ const en = {
     editTextOutline: 'Edit text and outline',
     split: 'Split in two',
     splitHint: 'Split this chapter in two by its outline',
+    mergeWithNext: 'Merge with next',
+    mergeWithNextHint: 'Append the next chapter and archive it',
+    mergeConfirm: 'Merge "{title}" with "{nextTitle}"? The second chapter will be archived.',
     newSectionAfter: 'New section after',
     newSectionAfterHint: 'Add a new section (with one chapter) after this one',
     chapterInSection: 'Chapter in this section',

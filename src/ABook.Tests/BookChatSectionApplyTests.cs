@@ -118,6 +118,7 @@ public class BookChatSectionApplyTests
                         Renumber();
                         return args![0];
                     case nameof(IBookRepository.GetActiveChapterVersionIdsAsync): return (IReadOnlyDictionary<int, int>)new Dictionary<int, int>();
+                    case nameof(IBookRepository.GetUnembeddedVersionIdsAsync): return (IReadOnlyDictionary<int, int>)new Dictionary<int, int>();
                     case nameof(IBookRepository.GetSectionsAsync):
                         return (IReadOnlyList<Section>)Sections.Where(s => (bool)args![1]! || !s.IsArchived).OrderBy(s => s.SortOrder).ToList();
                     case nameof(IBookRepository.GetSectionAsync): return Sections.FirstOrDefault(s => s.Id == (int)args![1]!);

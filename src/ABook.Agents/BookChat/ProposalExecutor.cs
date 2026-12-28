@@ -726,6 +726,7 @@ public class ProposalExecutor(
             case BookChatActions.WriteChapter:
             {
                 var chapterId = a.ChapterId ?? await AddedChapterIdAsync(bookId, p);
+                await summarizer.CatchUpBeforeAsync(bookId, chapterId, ct);
                 p.Target = BookContentService.ProseTarget(chapterId);
                 return (await ChangeProseAsync(bookId, p, chapterId, async () =>
                 {

@@ -141,6 +141,10 @@ public class PgvectorVectorStoreService : IVectorStoreService
         await context.ChapterEmbeddings
             .Where(e => e.BookId == bookId && e.ChapterId == chapterId)
             .ExecuteDeleteAsync(ct);
+        // Restored or activated later, its versions are embedded again.
+        await context.ChapterVersions
+            .Where(v => v.BookId == bookId && v.ChapterId == chapterId && v.HasEmbeddings)
+            .ExecuteUpdateAsync(s => s.SetProperty(v => v.HasEmbeddings, false), ct);
     }
 
     public async Task DeleteVersionChunksAsync(int bookId, int chapterVersionId, CancellationToken ct = default)

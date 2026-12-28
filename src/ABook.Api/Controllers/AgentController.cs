@@ -61,7 +61,7 @@ public class AgentController : ControllerBase
 
     /// <summary>
     /// ✍️ Write (or rewrite) one chapter — Interactive books in the book chat, Autonomous books through Write Book's
-    /// cycle (see <see cref="ChapterRunService"/>). Optional <c>{message}</c> = instructions for the writer (Interactive).
+    /// cycle (see <see cref="ChapterRunService"/>). Optional <c>{message}</c> = instructions for this write or rewrite (both modes).
     /// </summary>
     [HttpPost("write/{chapterId:int}")]
     public Task<IActionResult> Write(int bookId, int chapterId, [FromBody] BookChatSendRequest? req) =>
@@ -85,7 +85,7 @@ public class AgentController : ControllerBase
     public Task<IActionResult> BreakDown(int bookId, int sectionId, [FromQuery] int? chapters = null) =>
         RunAsync(bookId, () => _runs.BreakDownSectionAsync(bookId, sectionId, chapters));
 
-    /// <summary>🖋 Edit prose of a written chapter. Optional <c>{message}</c> = what to change (Interactive; else a polish).</summary>
+    /// <summary>🖋 Edit prose of a written chapter. Optional <c>{message}</c> = what to change (both modes; else a polish).</summary>
     [HttpPost("edit/{chapterId:int}")]
     public Task<IActionResult> Edit(int bookId, int chapterId, [FromBody] BookChatSendRequest? req) =>
         RunAsync(bookId, () => _runs.EditChapterAsync(bookId, chapterId, req?.Message));

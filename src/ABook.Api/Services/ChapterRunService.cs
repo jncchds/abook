@@ -13,11 +13,11 @@ namespace ABook.Api.Services;
 /// </summary>
 public class ChapterRunService(IServiceScopeFactory scopeFactory, AgentRunnerService runner, BookChatService chat)
 {
-    /// <param name="instructions">For the writer — Interactive books only (the chat's write_chapter carries them).</param>
+    /// <param name="instructions">For this write or rewrite in both modes.</param>
     public Task<BookChatOutcome> WriteChapterAsync(int bookId, int chapterId, string? instructions = null) =>
         ChapterAsync(bookId, chapterId, (book, _) => book.Mode == BookMode.Interactive
             ? chat.WriteChapterAsync(bookId, chapterId, instructions)
-            : Start(AgentRole.Writer, bookId, chapterId, (o, c) => o.StartWritingAsync(bookId, chapterId, c)));
+            : Start(AgentRole.Writer, bookId, chapterId, (o, c) => o.StartWritingAsync(bookId, chapterId, c, instructions)));
 
     /// <summary>
     /// 🧹 Clear a written chapter back to its outline (both modes): a new empty version — the old prose stays in its
@@ -60,7 +60,7 @@ public class ChapterRunService(IServiceScopeFactory scopeFactory, AgentRunnerSer
                 return Refused(Texts.T("api.notWrittenFirst", new { n = chapter.Number }));
             return book.Mode == BookMode.Interactive
                 ? chat.EditChapterAsync(bookId, chapterId, instructions)
-                : Start(AgentRole.Editor, bookId, chapterId, (o, c) => o.StartEditingAsync(bookId, chapterId, c));
+                : Start(AgentRole.Editor, bookId, chapterId, (o, c) => o.StartEditingAsync(bookId, chapterId, c, instructions));
         });
 
     /// <summary>

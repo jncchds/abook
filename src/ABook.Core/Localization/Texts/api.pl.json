@@ -21,6 +21,16 @@
     "rewindNothing": "Książka jest już taka jak wtedy — nie ma czego cofać.",
     "interactiveOnlyChat": "To książka interaktywna: planuje się ją i pisze w czacie książki. Aby użyć automatycznego procesu, zmień jej tryb w ustawieniach książki.",
     "chapterOrSection": "Podaj chapterId albo sectionId, nie oba.",
+    "patch": {
+      "none": "Podaj co najmniej jedną zmianę.",
+      "incomplete": "Zmiana {n} wymaga starego tekstu i jego zamiennika. Nic nie zapisano.",
+      "notFound": "Zmiana {n}: tekstu „{old}” nie ma w rozdziale. Nic nie zapisano.",
+      "notUnique": "Zmiana {n}: tekst „{old}” występuje w rozdziale więcej niż raz; podaj dłuższy fragment. Nic nie zapisano.",
+      "overlap": "Zmiany {a} i {b} nachodzą na siebie. Nic nie zapisano."
+    },
+    "merge": {
+      "adjacent": "Połączyć można tylko rozdział z następnym bezpośrednio po nim."
+    },
     "chat": {
       "empty": "Wiadomość jest pusta.",
       "noOpenSuggestions": "Ta odpowiedź nie ma otwartych propozycji do poprawienia.",

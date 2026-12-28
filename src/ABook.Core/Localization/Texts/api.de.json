@@ -21,6 +21,16 @@
     "rewindNothing": "Das Buch ist bereits so wie damals — nichts zurückzuspulen.",
     "interactiveOnlyChat": "Dies ist ein interaktives Buch: Es wird im Buch-Chat geplant und geschrieben. Ändere seinen Modus in den Bucheinstellungen, um den automatischen Ablauf zu nutzen.",
     "chapterOrSection": "Gib chapterId oder sectionId an, nicht beides.",
+    "patch": {
+      "none": "Gib mindestens eine Änderung an.",
+      "incomplete": "Änderung {n} braucht den alten Text und seinen Ersatz. Nichts wurde gespeichert.",
+      "notFound": "Änderung {n}: „{old}“ steht nicht im Kapitel. Nichts wurde gespeichert.",
+      "notUnique": "Änderung {n}: „{old}“ kommt im Kapitel mehrmals vor; gib mehr vom umgebenden Text an. Nichts wurde gespeichert.",
+      "overlap": "Die Änderungen {a} und {b} überschneiden sich. Nichts wurde gespeichert."
+    },
+    "merge": {
+      "adjacent": "Nur ein Kapitel und das direkt folgende lassen sich zusammenführen."
+    },
     "chat": {
       "empty": "Die Nachricht ist leer.",
       "noOpenSuggestions": "Diese Antwort hat keine offenen Vorschläge zum Überarbeiten.",

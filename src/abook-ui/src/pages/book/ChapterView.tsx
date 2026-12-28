@@ -3,7 +3,7 @@ import { useNavigate, useParams, useSearchParams } from 'react-router-dom'
 import ReactMarkdown from 'react-markdown'
 import axios from 'axios'
 import { useBookContext } from '../../contexts/BookContext'
-import { updateChapter, getChapterVersions, getChapterVersion, activateChapterVersion, getChapters, splitChapter, inBookOrder } from '../../api'
+import { updateChapter, getChapterVersions, getChapterVersion, activateChapterVersion, getChapters, splitChapter, patchChapter, inBookOrder } from '../../api'
 import type { ChapterVersionMeta, ChapterVersionFull, PlanBrief } from '../../api'
 import { chapterStatusColor } from '../../utils/chapterStatus'
 import ChapterContent from '../../components/ChapterContent'
@@ -12,7 +12,7 @@ import ChapterActions from '../../components/ChapterActions'
 import { BriefFields, BriefView, StoryPoint, StoryTime } from '../../components/ChapterBrief'
 import PlannedChaptersField from '../../components/PlannedChaptersField'
 import { useChapterStructure } from '../../hooks/useChapterStructure'
-import { splitParagraphs } from '../../utils/paragraphs'
+import { paragraphPatch, splitParagraphs } from '../../utils/paragraphs'
 import { Rich, enumLabel, formatDateTime, formatNumber, useT } from '../../i18n'
 
 const EMPTY_BRIEF: PlanBrief = { mustInclude: '', innerLine: '', keepOut: '', storyDate: '' }
@@ -174,6 +174,13 @@ export default function ChapterView() {
     }
   }
 
+  const saveParagraph = async (index: number, original: string, text: string) => {
+    const patch = paragraphPatch(chapter.content, index, original, text)
+    if (!patch) throw new Error(t('chapterView.paragraphChanged'))
+    const r = await patchChapter(bookId, chapter.id, [patch])
+    setBook(prev => prev ? { ...prev, chapters: (prev.chapters ?? []).map(c => c.id === r.data.chapter.id ? r.data.chapter : c) } : prev)
+  }
+
   // A chapter alone in its section stands for the section: its planned chapter count is shown and edited here.
   const section = structure.sectionOf(chapter)
   const ownSection = section && !chapter.isArchived && structure.chapterCount(section) === 1 ? section : null
@@ -303,8 +310,10 @@ export default function ChapterView() {
               <ReactMarkdown>{streamBuffer}</ReactMarkdown>
             ) : chapter.content ? (
               <ChapterContent
+                key={chapter.id}
                 content={chapter.content}
                 illustrations={scenes}
+                onParagraphSave={canEdit && !isRunning && !chapter.isArchived ? saveParagraph : undefined}
                 renderFigure={ill => (
                   <IllustrationFigure
                     bookId={bookId}

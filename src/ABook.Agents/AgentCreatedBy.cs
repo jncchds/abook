@@ -14,4 +14,6 @@ public static class AgentCreatedBy
     public const string Telegram = "telegram";
     /// <summary>The chapter was split in two: this version holds the first half's outline, with the prose cleared.</summary>
     public const string Split = "split";
+    /// <summary>The next chapter was joined onto this one. Not a manual source: it never amends the version before the merge.</summary>
+    public const string Merge = "merge";
 }

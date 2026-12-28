@@ -68,6 +68,7 @@
     "checksPassed": "Prüfungen von Kapitel {n} bestanden.",
     "minorReported": {"one":"Kapitel {n}: {count} kleineres Problem steht im Prüfbericht und wird nicht automatisch behoben.","other":"Kapitel {n}: {count} kleinere Probleme stehen im Prüfbericht und werden nicht automatisch behoben."},
     "creativeRewrite": "Kreative Überarbeitung von Kapitel {n}…",
+    "catchUp": "Kapitel {n} wurde bearbeitet: Zusammenfassung und Suchpassagen werden aktualisiert…",
     "recheck": "Kapitel {n} wird nach der Überarbeitung erneut geprüft…",
     "recheckLeft": "Kapitel {n}: nach der Überarbeitung offene Probleme: {count}. Siehe Prüfbericht.",
     "skipClarifications": "Planung: Überspringe Klarstellungen (als abgeschlossen markiert).",

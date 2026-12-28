@@ -751,7 +751,8 @@ public abstract class AgentBase
         return raw;
     }
 
-    protected Task IndexChapterAsync(int bookId, int chapterId, int chapterVersionId, LlmConfiguration config, CancellationToken ct) =>
+    protected Task IndexChapterAsync(int bookId, int chapterId, int chapterVersionId, LlmConfiguration config, CancellationToken ct,
+        bool onlyIfMissing = false) =>
         ChapterIndexer.IndexVersionAsync(
             Repo, LlmFactory, VectorStore, config, bookId, chapterId, chapterVersionId,
             (embeddedChars, ex) => RecordUsageAsync(
@@ -761,7 +762,7 @@ public abstract class AgentBase
                     ? null
                     : DescribeFailure(ex, ex is OperationCanceledException && ct.IsCancellationRequested, config.TimeoutMs),
                 ct),
-            ct);
+            ct, onlyIfMissing);
 
     // ── Thinking / Reasoning helpers ────────────────────────────────────────────
 

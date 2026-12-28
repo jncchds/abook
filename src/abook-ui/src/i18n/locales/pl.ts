@@ -165,6 +165,7 @@ const pl: Messages = {
     journey: 'Życie wewnętrzne i relacje, rozdział po rozdziale',
   },
   chapterView: {
+    paragraphChanged: 'Rozdział zmienił się w międzyczasie i nie można znaleźć tego akapitu. Skopiuj swój tekst i zacznij od nowa.',
     activateConfirm: 'Aktywować tę wersję? Zastąpi obecną treść rozdziału.',
     history: 'Historia rozdziału {n}',
     active: 'aktywna',
@@ -609,6 +610,9 @@ const pl: Messages = {
     editTextOutline: 'Edytuj tekst i plan',
     split: 'Podziel na dwa',
     splitHint: 'Podziel ten rozdział na dwa według jego planu',
+    mergeWithNext: 'Połącz z następnym',
+    mergeWithNextHint: 'Dołącz następny rozdział i archiwizuj go',
+    mergeConfirm: 'Połączyć "{title}" z "{nextTitle}"? Drugi rozdział zostanie zarchiwizowany.',
     newSectionAfter: 'Nowa część po',
     newSectionAfterHint: 'Dodaj nową część (z jednym rozdziałem) po tej',
     chapterInSection: 'Rozdział w tej części',

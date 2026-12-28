@@ -8,6 +8,8 @@ using System.Text.Json;
 
 namespace ABook.Api.Mcp;
 
+public record ChapterPatchInput(string? Old, string? Replacement);
+
 /// <summary>MCP tools for managing book content: clarifications, story bible, characters, plot threads, and chapters.</summary>
 public class ContentMcpTools : McpToolBase
 {
@@ -15,15 +17,20 @@ public class ContentMcpTools : McpToolBase
     private readonly ABook.Api.Services.ClarificationService _clarifications;
     private readonly ABook.Api.Telegram.TelegramEventSink _telegram;
     private readonly ABook.Agents.BookContentService _content;
+    private readonly IChapterIndexQueue _indexQueue;
+    private readonly IVectorStoreService _vectorStore;
 
     public ContentMcpTools(IBookRepository repo, ABook.Api.Services.ClarificationService clarifications, IHttpContextAccessor http,
-        ABook.Api.Telegram.TelegramEventSink telegram, ABook.Agents.BookContentService content)
+        ABook.Api.Telegram.TelegramEventSink telegram, ABook.Agents.BookContentService content,
+        IChapterIndexQueue indexQueue, IVectorStoreService vectorStore)
         : base(http)
     {
         _repo = repo;
         _clarifications = clarifications;
         _telegram = telegram;
         _content = content;
+        _indexQueue = indexQueue;
+        _vectorStore = vectorStore;
     }
 
 
@@ -716,6 +723,54 @@ public class ContentMcpTools : McpToolBase
         catch (InvalidOperationException ex) { throw new McpException(ex.Message); }
     }
 
+    [McpServerTool(Name = "patch_chapter")]
+    [Description("Apply exact-match find-and-replace edits to a chapter's prose. Every old string must match exactly once; if any edit fails, no edit is saved. The result is saved as a normal chapter version.")]
+    public async Task<string> PatchChapter(
+        [Description("The book ID.")] int bookId,
+        [Description("The chapter ID.")] int chapterId,
+        [Description("Exact replacements: each item has old and replacement strings.")] List<ChapterPatchInput?> patches)
+    {
+        await GetOwnedBookAsync(bookId, _repo);
+        try
+        {
+            var result = await _content.PatchChapterAsync(bookId, chapterId,
+                patches.Select(p => new ABook.Agents.ChapterTextPatch(p?.Old, p?.Replacement)).ToList(),
+                "mcp");
+            if (result.VersionId is int versionId) _indexQueue.QueueIndex(bookId, chapterId, versionId);
+            _telegram.Post(new ABook.Api.Telegram.TgChapterEvent(bookId, chapterId));
+            return JsonSerializer.Serialize(new
+            {
+                result.Chapter.Id,
+                result.Chapter.Number,
+                result.Applied,
+            }, JsonOptions);
+        }
+        catch (InvalidOperationException ex) { throw new McpException(ex.Message); }
+    }
+
+    [McpServerTool(Name = "merge_chapters")]
+    [Description("Merge one chapter into the adjacent chapter after it: append the second chapter's prose, outline, brief and summary to the first's, and archive the second chapter. The two chapters must be adjacent.")]
+    public async Task<string> MergeChapters(
+        [Description("The book ID.")] int bookId,
+        [Description("The first chapter ID to keep.")] int firstChapterId,
+        [Description("The adjacent second chapter ID to append and archive.")] int secondChapterId)
+    {
+        await GetOwnedBookAsync(bookId, _repo);
+        try
+        {
+            var (first, second, versionId) = await _content.MergeChapterAsync(bookId, firstChapterId, secondChapterId);
+            if (versionId is int id) _indexQueue.QueueIndex(bookId, first.Id, id);
+            _telegram.Post(new ABook.Api.Telegram.TgChapterEvent(bookId, first.Id));
+            _telegram.Post(new ABook.Api.Telegram.TgChapterEvent(bookId, second.Id));
+            return JsonSerializer.Serialize(new
+            {
+                First = new { first.Id, first.Number, first.Title },
+                Second = new { second.Id, second.Number, second.Title, second.IsArchived },
+            }, JsonOptions);
+        }
+        catch (InvalidOperationException ex) { throw new McpException(ex.Message); }
+    }
+
     [McpServerTool(Name = "update_chapter")]
     [Description("Update a chapter's metadata or content. Provide only fields you want to change. You can set the full chapter content (markdown prose) here if writing manually.")]
     public async Task<string> UpdateChapter(
@@ -738,24 +793,34 @@ public class ContentMcpTools : McpToolBase
             ?? throw new McpException($"Chapter {chapterId} not found in book {bookId}.");
         if (chapter.IsArchived)
             throw new McpException($"Chapter {chapterId} is archived and cannot be modified. Restore it first.");
-        if (title != null) chapter.Title = title;
-        if (outline != null) chapter.Outline = outline;
-        if (content != null) chapter.Content = content;
-        if (povCharacter != null) chapter.PovCharacter = povCharacter;
-        if (foreshadowingNotes != null) chapter.ForeshadowingNotes = foreshadowingNotes;
-        if (payoffNotes != null) chapter.PayoffNotes = payoffNotes;
-        if (mustInclude != null) chapter.MustInclude = ChapterBrief.Clean(mustInclude);
-        if (innerLine != null) chapter.InnerLine = innerLine.Trim();
-        if (keepOut != null) chapter.KeepOut = keepOut.Trim();
-        if (storyDate != null) chapter.StoryDate = storyDate.Trim();
-        if (status != null)
+        var newStatus = chapter.Status;
+        if (status != null && (!Enum.TryParse(status, ignoreCase: true, out newStatus) || !Enum.IsDefined(newStatus)))
+            throw new McpException($"Invalid status '{status}'. Valid values: Outlined, Writing, Review, Editing, Done.");
+        // A version, like every other edit: the old text stays in the history, and the new one is embedded and (before
+        // the next chapter is written) summarized.
+        var before = chapter.Content;
+        var saved = await _repo.AddChapterVersionAsync(new ChapterVersion
         {
-            if (!Enum.TryParse<ChapterStatus>(status, ignoreCase: true, out var statusEnum))
-                throw new McpException($"Invalid status '{status}'. Valid values: Outlined, Writing, Review, Editing, Done.");
-            chapter.Status = statusEnum;
-        }
-        chapter.UpdatedAt = DateTime.UtcNow;
-        await _repo.UpdateChapterAsync(chapter);
+            ChapterId = chapterId, BookId = bookId,
+            Title = title ?? chapter.Title,
+            Outline = outline ?? chapter.Outline,
+            Content = content ?? chapter.Content,
+            Status = newStatus,
+            PovCharacter = povCharacter ?? chapter.PovCharacter,
+            CharactersInvolvedJson = chapter.CharactersInvolvedJson,
+            PlotThreadsJson = chapter.PlotThreadsJson,
+            ForeshadowingNotes = foreshadowingNotes ?? chapter.ForeshadowingNotes,
+            PayoffNotes = payoffNotes ?? chapter.PayoffNotes,
+            MustInclude = mustInclude is null ? chapter.MustInclude : ChapterBrief.Clean(mustInclude),
+            InnerLine = innerLine?.Trim() ?? chapter.InnerLine,
+            KeepOut = keepOut?.Trim() ?? chapter.KeepOut,
+            StoryDate = storyDate?.Trim() ?? chapter.StoryDate,
+            CreatedBy = "mcp",
+        });
+        if (saved.Content.Length == 0 && before.Length > 0)
+            try { await _vectorStore.DeleteChapterChunksAsync(bookId, chapterId); } catch { /* non-fatal */ }
+        else if (saved.Content.Length > 0 && !saved.HasEmbeddings)
+            _indexQueue.QueueIndex(bookId, chapterId, saved.Id);
         // The Telegram bot sends the chapter's file once the edits settle.
         _telegram.Post(new ABook.Api.Telegram.TgChapterEvent(bookId, chapterId));
         return JsonSerializer.Serialize(new { chapter.Id, chapter.Number, chapter.Title, Status = chapter.Status.ToString() }, JsonOptions);

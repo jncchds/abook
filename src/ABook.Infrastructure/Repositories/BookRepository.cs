@@ -658,10 +658,12 @@ public class BookRepository : IBookRepository
         // The same prose as the active version (an outline edit): its embeddings and summary move to the new version
         // instead of being made again.
         ChapterVersion? sameProse = null;
+        var amendedProse = false;
         // A manual edit on top of a manual active version amends it (see EditSources).
         if (active is not null && EditSources.IsManual(version.CreatedBy) && EditSources.IsManual(active.CreatedBy))
         {
-            if (active.Content != version.Content) active.HasEmbeddings = false;
+            amendedProse = active.Content != version.Content;
+            if (amendedProse) active.HasEmbeddings = false;
             active.Title = version.Title;
             active.Outline = version.Outline;
             active.Content = version.Content;
@@ -707,6 +709,8 @@ public class BookRepository : IBookRepository
             chapter.InnerLine = version.InnerLine;
             chapter.KeepOut = version.KeepOut;
             chapter.StoryDate = version.StoryDate;
+            // The version keeps its id, so the id alone would not tell that the summary is of the text before the edit.
+            if (amendedProse) chapter.SummaryVersionId = null;
             chapter.UpdatedAt = DateTime.UtcNow;
         }
 
@@ -749,6 +753,24 @@ public class BookRepository : IBookRepository
         _db.ChapterVersions.Update(version);
         await _db.SaveChangesAsync();
     }
+
+    public async Task<bool> MarkVersionEmbeddedAsync(ChapterVersion version)
+    {
+        // Only the flag: saving the whole row would put back the prose of before an edit made while it was embedded.
+        var marked = await _db.ChapterVersions.Where(v => v.Id == version.Id && v.Content == version.Content)
+            .ExecuteUpdateAsync(s => s.SetProperty(v => v.HasEmbeddings, true)) > 0;
+        var flag = _db.Entry(version).Property(v => v.HasEmbeddings);
+        flag.CurrentValue = flag.OriginalValue = marked;
+        return marked;
+    }
+
+    public async Task<IReadOnlyDictionary<int, int>> GetUnembeddedVersionIdsAsync(int bookId) =>
+        await (from v in _db.ChapterVersions
+               join c in _db.Chapters on v.ChapterId equals c.Id
+               where v.BookId == bookId && v.IsActive && !v.HasEmbeddings && v.Content != "" && !c.IsArchived
+               group v by v.ChapterId into g
+               select new { ChapterId = g.Key, Id = g.Max(v => v.Id) })
+            .ToDictionaryAsync(x => x.ChapterId, x => x.Id);
 
     public async Task<IEnumerable<ChapterVersion>> GetChapterVersionsAsync(int chapterId) =>
         await _db.ChapterVersions

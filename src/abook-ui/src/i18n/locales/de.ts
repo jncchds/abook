@@ -161,6 +161,7 @@ const de: Messages = {
     journey: 'Innenleben und Beziehungen, Kapitel für Kapitel',
   },
   chapterView: {
+    paragraphChanged: 'Das Kapitel wurde inzwischen geändert und dieser Absatz ist nicht mehr zu finden. Kopiere deinen Text und beginne neu.',
     activateConfirm: 'Diese Version aktivieren? Sie ersetzt den aktuellen Kapiteltext.',
     history: 'Verlauf von Kapitel {n}',
     active: 'aktiv',
@@ -597,6 +598,9 @@ const de: Messages = {
     editTextOutline: 'Text und Exposé bearbeiten',
     split: 'In zwei teilen',
     splitHint: 'Dieses Kapitel anhand seines Exposés in zwei teilen',
+    mergeWithNext: 'Mit nächstem zusammenführen',
+    mergeWithNextHint: 'Das nächste Kapitel anhängen und archivieren',
+    mergeConfirm: '"{title}" mit "{nextTitle}" zusammenführen? Das zweite Kapitel wird archiviert.',
     newSectionAfter: 'Neuer Teil danach',
     newSectionAfterHint: 'Einen neuen Teil (mit einem Kapitel) nach diesem hinzufügen',
     chapterInSection: 'Kapitel in diesem Teil',

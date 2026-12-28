@@ -107,7 +107,7 @@ public class AgentMcpTools : McpToolBase
     public async Task<string> WriteChapter(
         [Description("The book ID.")] int bookId,
         [Description("The chapter ID to write.")] int chapterId,
-        [Description("Optional instructions for the writer (Interactive books).")] string? instructions = null)
+        [Description("Optional instructions for this write or rewrite (both modes).")] string? instructions = null)
     {
         await GetOwnedBookAsync(bookId, _repo);
         ThrowUnlessStarted(await _runs.WriteChapterAsync(bookId, chapterId, instructions));
@@ -131,7 +131,7 @@ public class AgentMcpTools : McpToolBase
     public async Task<string> EditChapter(
         [Description("The book ID.")] int bookId,
         [Description("The chapter ID to edit.")] int chapterId,
-        [Description("Optional: what to change (Interactive books; default: polish the prose).")] string? instructions = null)
+        [Description("Optional: what to change (both modes; default: polish the prose).")] string? instructions = null)
     {
         await GetOwnedBookAsync(bookId, _repo);
         ThrowUnlessStarted(await _runs.EditChapterAsync(bookId, chapterId, instructions));
