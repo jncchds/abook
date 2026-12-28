@@ -81,6 +81,13 @@ public interface IBookRepository
     // Chapter versions
     Task<ChapterVersion> AddChapterVersionAsync(ChapterVersion version);
     Task UpdateChapterVersionAsync(ChapterVersion version);
+    /// <summary>
+    /// Flags a version as embedded, unless its prose changed since <paramref name="version"/> was read (a manual edit
+    /// amends the version in place). False then: the version still has to be embedded.
+    /// </summary>
+    Task<bool> MarkVersionEmbeddedAsync(ChapterVersion version);
+    /// <summary>Chapter id → id of its active version, for the book's active chapters whose prose is not embedded.</summary>
+    Task<IReadOnlyDictionary<int, int>> GetUnembeddedVersionIdsAsync(int bookId);
     Task<IEnumerable<ChapterVersion>> GetChapterVersionsAsync(int chapterId);
     Task<ChapterVersion?> GetChapterVersionAsync(int chapterId, int versionId);
     /// <summary>Chapter id → id of its active version, for the book's chapters that have one.</summary>

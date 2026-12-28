@@ -18,10 +18,11 @@ public class ContentMcpTools : McpToolBase
     private readonly ABook.Api.Telegram.TelegramEventSink _telegram;
     private readonly ABook.Agents.BookContentService _content;
     private readonly IChapterIndexQueue _indexQueue;
+    private readonly IVectorStoreService _vectorStore;
 
     public ContentMcpTools(IBookRepository repo, ABook.Api.Services.ClarificationService clarifications, IHttpContextAccessor http,
         ABook.Api.Telegram.TelegramEventSink telegram, ABook.Agents.BookContentService content,
-        IChapterIndexQueue indexQueue)
+        IChapterIndexQueue indexQueue, IVectorStoreService vectorStore)
         : base(http)
     {
         _repo = repo;
@@ -29,6 +30,7 @@ public class ContentMcpTools : McpToolBase
         _telegram = telegram;
         _content = content;
         _indexQueue = indexQueue;
+        _vectorStore = vectorStore;
     }
 
 
@@ -791,24 +793,34 @@ public class ContentMcpTools : McpToolBase
             ?? throw new McpException($"Chapter {chapterId} not found in book {bookId}.");
         if (chapter.IsArchived)
             throw new McpException($"Chapter {chapterId} is archived and cannot be modified. Restore it first.");
-        if (title != null) chapter.Title = title;
-        if (outline != null) chapter.Outline = outline;
-        if (content != null) chapter.Content = content;
-        if (povCharacter != null) chapter.PovCharacter = povCharacter;
-        if (foreshadowingNotes != null) chapter.ForeshadowingNotes = foreshadowingNotes;
-        if (payoffNotes != null) chapter.PayoffNotes = payoffNotes;
-        if (mustInclude != null) chapter.MustInclude = ChapterBrief.Clean(mustInclude);
-        if (innerLine != null) chapter.InnerLine = innerLine.Trim();
-        if (keepOut != null) chapter.KeepOut = keepOut.Trim();
-        if (storyDate != null) chapter.StoryDate = storyDate.Trim();
-        if (status != null)
+        var newStatus = chapter.Status;
+        if (status != null && (!Enum.TryParse(status, ignoreCase: true, out newStatus) || !Enum.IsDefined(newStatus)))
+            throw new McpException($"Invalid status '{status}'. Valid values: Outlined, Writing, Review, Editing, Done.");
+        // A version, like every other edit: the old text stays in the history, and the new one is embedded and (before
+        // the next chapter is written) summarized.
+        var before = chapter.Content;
+        var saved = await _repo.AddChapterVersionAsync(new ChapterVersion
         {
-            if (!Enum.TryParse<ChapterStatus>(status, ignoreCase: true, out var statusEnum))
-                throw new McpException($"Invalid status '{status}'. Valid values: Outlined, Writing, Review, Editing, Done.");
-            chapter.Status = statusEnum;
-        }
-        chapter.UpdatedAt = DateTime.UtcNow;
-        await _repo.UpdateChapterAsync(chapter);
+            ChapterId = chapterId, BookId = bookId,
+            Title = title ?? chapter.Title,
+            Outline = outline ?? chapter.Outline,
+            Content = content ?? chapter.Content,
+            Status = newStatus,
+            PovCharacter = povCharacter ?? chapter.PovCharacter,
+            CharactersInvolvedJson = chapter.CharactersInvolvedJson,
+            PlotThreadsJson = chapter.PlotThreadsJson,
+            ForeshadowingNotes = foreshadowingNotes ?? chapter.ForeshadowingNotes,
+            PayoffNotes = payoffNotes ?? chapter.PayoffNotes,
+            MustInclude = mustInclude is null ? chapter.MustInclude : ChapterBrief.Clean(mustInclude),
+            InnerLine = innerLine?.Trim() ?? chapter.InnerLine,
+            KeepOut = keepOut?.Trim() ?? chapter.KeepOut,
+            StoryDate = storyDate?.Trim() ?? chapter.StoryDate,
+            CreatedBy = "mcp",
+        });
+        if (saved.Content.Length == 0 && before.Length > 0)
+            try { await _vectorStore.DeleteChapterChunksAsync(bookId, chapterId); } catch { /* non-fatal */ }
+        else if (saved.Content.Length > 0 && !saved.HasEmbeddings)
+            _indexQueue.QueueIndex(bookId, chapterId, saved.Id);
         // The Telegram bot sends the chapter's file once the edits settle.
         _telegram.Post(new ABook.Api.Telegram.TgChapterEvent(bookId, chapterId));
         return JsonSerializer.Serialize(new { chapter.Id, chapter.Number, chapter.Title, Status = chapter.Status.ToString() }, JsonOptions);

@@ -12,6 +12,9 @@ namespace ABook.Infrastructure.VectorStore;
 /// </summary>
 public static class ChapterIndexer
 {
+    /// <summary>One at a time per chapter: an edit's background embedding and a run's would write the same rows.</summary>
+    private static readonly System.Collections.Concurrent.ConcurrentDictionary<int, SemaphoreSlim> Locks = new();
+
     /// <summary>
     /// Chunks one chapter version, embeds every chunk, replaces that version's rows in the vector
     /// store, and flags the version as embedded.
@@ -20,7 +23,10 @@ public static class ChapterIndexer
     /// Called with the number of characters embedded and — when the run stopped early — the
     /// exception that stopped it, so the caller can bill the chunks that made it through.
     /// </param>
-    /// <returns>False when the version is missing or has no content; true once indexed.</returns>
+    /// <param name="onlyIfMissing">Leaves a version that is embedded by now (the background was faster) as it is.</param>
+    /// <returns>
+    /// False when the version is missing or has no content, or was edited while it was embedded; true once indexed.
+    /// </returns>
     public static async Task<bool> IndexVersionAsync(
         IBookRepository repo,
         ILlmProviderFactory llmFactory,
@@ -28,12 +34,27 @@ public static class ChapterIndexer
         LlmConfiguration config,
         int bookId, int chapterId, int chapterVersionId,
         Func<int, Exception?, Task>? reportUsage,
-        CancellationToken ct)
+        CancellationToken ct,
+        bool onlyIfMissing = false)
+    {
+        var gate = Locks.GetOrAdd(chapterId, _ => new SemaphoreSlim(1, 1));
+        await gate.WaitAsync(ct);
+        try
+        {
+            return await IndexAsync(repo, llmFactory, vectorStore, config, bookId, chapterId, chapterVersionId, reportUsage, ct, onlyIfMissing);
+        }
+        finally { gate.Release(); }
+    }
+
+    private static async Task<bool> IndexAsync(
+        IBookRepository repo, ILlmProviderFactory llmFactory, IVectorStoreService vectorStore, LlmConfiguration config,
+        int bookId, int chapterId, int chapterVersionId, Func<int, Exception?, Task>? reportUsage, CancellationToken ct, bool onlyIfMissing)
     {
         await vectorStore.EnsureCollectionAsync(bookId, ct);
 
         var version = await repo.GetChapterVersionAsync(chapterId, chapterVersionId);
         if (version is null || string.IsNullOrEmpty(version.Content)) return false;
+        if (onlyIfMissing && version.HasEmbeddings) return true;
 
         var chapter = await repo.GetChapterAsync(bookId, chapterId);
         if (chapter is null) return false;
@@ -61,10 +82,8 @@ public static class ChapterIndexer
             throw;
         }
 
-        version.HasEmbeddings = true;
-        await repo.UpdateChapterVersionAsync(version);
-
+        var marked = await repo.MarkVersionEmbeddedAsync(version);
         if (reportUsage is not null) await reportUsage(embeddedChars, null);
-        return true;
+        return marked;
     }
 }

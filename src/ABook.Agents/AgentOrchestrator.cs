@@ -512,6 +512,8 @@ public class AgentOrchestrator : IAgentOrchestrator
         ChapterStatus? resumeFromStatus = null,
         string? authorInstructions = null)
     {
+        await _summarizer.CatchUpBeforeAsync(bookId, chapter.Id, ct, id => SummarizeAndApplyAsync(bookId, id, ct));
+
         bool needsWrite = resumeFromStatus is null
             || resumeFromStatus == ChapterStatus.Outlined
             || resumeFromStatus == ChapterStatus.Writing

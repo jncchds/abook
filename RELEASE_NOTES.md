@@ -3,6 +3,8 @@
 ## v0.8.2 — 2026-12-28
 
 - feat(chapters): **targeted edits, merge and in-place editing** — click a paragraph on the chapter page to edit it there; `patch_chapter` (MCP, REST) replaces exact pieces of the text, all or none, and says which edit did not fit; **Merge with next** (chapter menu, MCP `merge_chapters`, REST) joins two chapters' text, outline, brief and summary and archives the second. Autonomous books now follow instructions given to ✍️ Write and 🖋 Edit prose over MCP and REST. Thanks to @happydays-cop for the idea (#5) and the pull request (#6)
+- fix(chapters): **your own edits reach the next chapter** — before a chapter is written, every earlier chapter you edited is summarized and embedded as it reads now, once after the last edit, in both modes. Before, Autonomous books kept the old summary, a second edit in a row went unnoticed, and a restored chapter was missing from search
+- fix(mcp): `update_chapter` saves a chapter version (the old text stays in the history) and embeds the new text
 
 ## v0.8.1 — 2026-12-20
 

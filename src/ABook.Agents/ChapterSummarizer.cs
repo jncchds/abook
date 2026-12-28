@@ -229,6 +229,51 @@ public class ChapterSummarizer : AgentBase
     }
 
     /// <summary>
+    /// Before a chapter is written: every written chapter before it answers searches and is summarized as it reads
+    /// now. The author's edits only mark their chapter (no embeddings, a summary of another text), so however many there
+    /// were, one pass here covers them. In book order, as each state is rolled forward from the one before. Best effort:
+    /// a failure is logged and the chapter is tried again before the next one.
+    /// </summary>
+    /// <param name="summarize">Summarizes one chapter; by default <see cref="SummarizeAsync"/>.</param>
+    public async Task CatchUpBeforeAsync(int bookId, int chapterId, CancellationToken ct, Func<int, Task>? summarize = null)
+    {
+        try
+        {
+            // Edits came through other contexts: rows this run read earlier would hide them.
+            Repo.DiscardPendingChanges();
+            if (await Repo.GetChapterAsync(bookId, chapterId) is not { } target) return;
+            var active = await Repo.GetActiveChapterVersionIdsAsync(bookId);
+            var unembedded = await Repo.GetUnembeddedVersionIdsAsync(bookId);
+            var behind = ChapterOrdering.InOrder((await Repo.GetChaptersAsync(bookId)).Where(ChapterOrdering.IsWritten))
+                .Where(c => c.SortOrder < target.SortOrder)
+                .Select(c => (c.Id, c.Number, VersionId: unembedded.TryGetValue(c.Id, out var v) ? v : (int?)null, Summarize: !IsSummaryCurrent(c, active)))
+                .Where(c => c.VersionId is not null || c.Summarize)
+                .ToList();
+            foreach (var c in behind)
+            {
+                ct.ThrowIfCancellationRequested();
+                await Notifier.NotifyWorkflowProgressAsync(bookId, Texts.T("agents.catchUp", new { n = c.Number }), false, ct);
+                try
+                {
+                    if (c.VersionId is int versionId)
+                    {
+                        var (_, config) = await GetChatClientAsync(bookId);
+                        await IndexChapterAsync(bookId, c.Id, versionId, config, ct, onlyIfMissing: true);
+                    }
+                }
+                catch (OperationCanceledException) when (ct.IsCancellationRequested) { throw; }
+                catch (Exception ex) { Logger.LogWarning(ex, "[Book {BookId}] Embedding chapter {Number} failed.", bookId, c.Number); }
+                if (!c.Summarize) continue;
+                try { await (summarize?.Invoke(c.Id) ?? SummarizeAsync(bookId, c.Id, ct)); }
+                catch (OperationCanceledException) when (ct.IsCancellationRequested) { throw; }
+                catch (Exception ex) { Logger.LogWarning(ex, "[Book {BookId}] Summarizing chapter {Number} failed.", bookId, c.Number); }
+            }
+        }
+        catch (OperationCanceledException) when (ct.IsCancellationRequested) { throw; }
+        catch (Exception ex) { Logger.LogWarning(ex, "[Book {BookId}] Catching up with edited chapters failed.", bookId); }
+    }
+
+    /// <summary>
     /// Reads the summarizer's JSON. Characters already known and threads that are not are dropped — the model
     /// is only asked about the others, but small models do not always listen.
     /// </summary>
