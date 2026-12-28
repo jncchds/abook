@@ -8,7 +8,7 @@ using System.Text.Json;
 
 namespace ABook.Api.Mcp;
 
-public record ChapterPatchInput(string Old, string Replacement);
+public record ChapterPatchInput(string? Old, string? Replacement);
 
 /// <summary>MCP tools for managing book content: clarifications, story bible, characters, plot threads, and chapters.</summary>
 public class ContentMcpTools : McpToolBase
@@ -17,15 +17,18 @@ public class ContentMcpTools : McpToolBase
     private readonly ABook.Api.Services.ClarificationService _clarifications;
     private readonly ABook.Api.Telegram.TelegramEventSink _telegram;
     private readonly ABook.Agents.BookContentService _content;
+    private readonly IChapterIndexQueue _indexQueue;
 
     public ContentMcpTools(IBookRepository repo, ABook.Api.Services.ClarificationService clarifications, IHttpContextAccessor http,
-        ABook.Api.Telegram.TelegramEventSink telegram, ABook.Agents.BookContentService content)
+        ABook.Api.Telegram.TelegramEventSink telegram, ABook.Agents.BookContentService content,
+        IChapterIndexQueue indexQueue)
         : base(http)
     {
         _repo = repo;
         _clarifications = clarifications;
         _telegram = telegram;
         _content = content;
+        _indexQueue = indexQueue;
     }
 
 
@@ -723,30 +726,28 @@ public class ContentMcpTools : McpToolBase
     public async Task<string> PatchChapter(
         [Description("The book ID.")] int bookId,
         [Description("The chapter ID.")] int chapterId,
-        [Description("Exact replacements: each item has old and replacement strings.")] List<ChapterPatchInput> patches)
+        [Description("Exact replacements: each item has old and replacement strings.")] List<ChapterPatchInput?> patches)
     {
         await GetOwnedBookAsync(bookId, _repo);
-        if (patches.Count == 0)
-            throw new McpException("Provide at least one patch.");
         try
         {
-            _content.EnsureNoActiveRun(bookId);
             var result = await _content.PatchChapterAsync(bookId, chapterId,
-                patches.Select(p => new ABook.Agents.ChapterTextPatch(p.Old, p.Replacement)).ToList(),
+                patches.Select(p => new ABook.Agents.ChapterTextPatch(p?.Old, p?.Replacement)).ToList(),
                 "mcp");
+            if (result.VersionId is int versionId) _indexQueue.QueueIndex(bookId, chapterId, versionId);
             _telegram.Post(new ABook.Api.Telegram.TgChapterEvent(bookId, chapterId));
             return JsonSerializer.Serialize(new
             {
                 result.Chapter.Id,
                 result.Chapter.Number,
-                Applied = result.Applied.Count,
+                result.Applied,
             }, JsonOptions);
         }
         catch (InvalidOperationException ex) { throw new McpException(ex.Message); }
     }
 
     [McpServerTool(Name = "merge_chapters")]
-    [Description("Merge one chapter into the adjacent chapter after it: append the second chapter's prose, combine the two outlines, and archive the second chapter. The two chapters must be adjacent.")]
+    [Description("Merge one chapter into the adjacent chapter after it: append the second chapter's prose, outline, brief and summary to the first's, and archive the second chapter. The two chapters must be adjacent.")]
     public async Task<string> MergeChapters(
         [Description("The book ID.")] int bookId,
         [Description("The first chapter ID to keep.")] int firstChapterId,
@@ -755,7 +756,8 @@ public class ContentMcpTools : McpToolBase
         await GetOwnedBookAsync(bookId, _repo);
         try
         {
-            var (first, second) = await _content.MergeChapterAsync(bookId, firstChapterId, secondChapterId, "mcp");
+            var (first, second, versionId) = await _content.MergeChapterAsync(bookId, firstChapterId, secondChapterId);
+            if (versionId is int id) _indexQueue.QueueIndex(bookId, first.Id, id);
             _telegram.Post(new ABook.Api.Telegram.TgChapterEvent(bookId, first.Id));
             _telegram.Post(new ABook.Api.Telegram.TgChapterEvent(bookId, second.Id));
             return JsonSerializer.Serialize(new

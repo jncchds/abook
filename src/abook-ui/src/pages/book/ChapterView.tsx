@@ -12,7 +12,7 @@ import ChapterActions from '../../components/ChapterActions'
 import { BriefFields, BriefView, StoryPoint, StoryTime } from '../../components/ChapterBrief'
 import PlannedChaptersField from '../../components/PlannedChaptersField'
 import { useChapterStructure } from '../../hooks/useChapterStructure'
-import { splitParagraphs } from '../../utils/paragraphs'
+import { paragraphPatch, splitParagraphs } from '../../utils/paragraphs'
 import { Rich, enumLabel, formatDateTime, formatNumber, useT } from '../../i18n'
 
 const EMPTY_BRIEF: PlanBrief = { mustInclude: '', innerLine: '', keepOut: '', storyDate: '' }
@@ -48,9 +48,6 @@ export default function ChapterView() {
   const [splitSecondOutline, setSplitSecondOutline] = useState('')
   const [splitBusy, setSplitBusy] = useState(false)
   const [splitError, setSplitError] = useState<string | null>(null)
-  const [inlineParagraph, setInlineParagraph] = useState<{ index: number; text: string } | null>(null)
-  const [inlineSaving, setInlineSaving] = useState(false)
-  const [inlineError, setInlineError] = useState<string | null>(null)
 
   const chapter = book?.chapters?.find(c => c.id === Number(chapterId))
   const shownId = chapter?.id
@@ -177,22 +174,11 @@ export default function ChapterView() {
     }
   }
 
-  const saveInlineParagraph = async () => {
-    if (!inlineParagraph) return
-    setInlineSaving(true)
-    setInlineError(null)
-    const paragraphs = splitParagraphs(chapter.content)
-    const original = paragraphs[inlineParagraph.index]
-    if (original === undefined) { setInlineSaving(false); return }
-    try {
-      await patchChapter(bookId, chapter.id, [{ old: original, replacement: inlineParagraph.text }])
-      await reloadChapters()
-      setInlineParagraph(null)
-    } catch (err) {
-      setInlineError(axios.isAxiosError(err) ? (err.response?.data?.message ?? err.message) : String(err))
-    } finally {
-      setInlineSaving(false)
-    }
+  const saveParagraph = async (index: number, original: string, text: string) => {
+    const patch = paragraphPatch(chapter.content, index, original, text)
+    if (!patch) throw new Error(t('chapterView.paragraphChanged'))
+    const r = await patchChapter(bookId, chapter.id, [patch])
+    setBook(prev => prev ? { ...prev, chapters: (prev.chapters ?? []).map(c => c.id === r.data.chapter.id ? r.data.chapter : c) } : prev)
   }
 
   // A chapter alone in its section stands for the section: its planned chapter count is shown and edited here.
@@ -322,26 +308,12 @@ export default function ChapterView() {
           <div className="chapter-content">
             {streamBuffer && streamingChapterId === chapter.id ? (
               <ReactMarkdown>{streamBuffer}</ReactMarkdown>
-            ) : inlineParagraph ? (
-              <div className="chapter-edit-form">
-                <label>{t('chapterView.content')}
-                  <textarea className="chapter-content-editor" rows={8} value={inlineParagraph.text}
-                    onChange={e => setInlineParagraph(p => p ? { ...p, text: e.target.value } : p)} />
-                </label>
-                {inlineError && <p className="error-msg" role="alert">{inlineError}</p>}
-                <div className="chapter-edit-actions">
-                  <button disabled={inlineSaving || inlineParagraph.text === splitParagraphs(chapter.content)[inlineParagraph.index]}
-                    onClick={saveInlineParagraph}>{inlineSaving ? t('common.saving') : t('common.save')}</button>
-                  <button className="btn-ghost" disabled={inlineSaving}
-                    onClick={() => { setInlineParagraph(null); setInlineError(null) }}>{t('common.cancel')}</button>
-                </div>
-              </div>
             ) : chapter.content ? (
               <ChapterContent
+                key={chapter.id}
                 content={chapter.content}
                 illustrations={scenes}
-                editable={canEdit && !chapter.isArchived}
-                onParagraphEdit={(index, text) => { setInlineError(null); setInlineParagraph({ index, text }) }}
+                onParagraphSave={canEdit && !isRunning && !chapter.isArchived ? saveParagraph : undefined}
                 renderFigure={ill => (
                   <IllustrationFigure
                     bookId={bookId}

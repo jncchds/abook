@@ -186,7 +186,7 @@ public class AgentOrchestrator : IAgentOrchestrator
             async c =>
             {
                 await _editor.EditAsync(bookId, chapterId, c, humanAttentionPoints: authorInstructions);
-                await CheckRewrittenAsync(bookId, chapterId, goals: null, finalizeStatus: true, c);
+                await CheckRewrittenAsync(bookId, chapterId, goals: string.IsNullOrWhiteSpace(authorInstructions) ? null : authorInstructions.Trim(), finalizeStatus: true, c);
             });
 
     public Task StartContinuityCheckAsync(int bookId, int? chapterId = null, CancellationToken ct = default) =>

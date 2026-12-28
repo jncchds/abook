@@ -161,6 +161,7 @@ const de: Messages = {
     journey: 'Innenleben und Beziehungen, Kapitel für Kapitel',
   },
   chapterView: {
+    paragraphChanged: 'Das Kapitel wurde inzwischen geändert und dieser Absatz ist nicht mehr zu finden. Kopiere deinen Text und beginne neu.',
     activateConfirm: 'Diese Version aktivieren? Sie ersetzt den aktuellen Kapiteltext.',
     history: 'Verlauf von Kapitel {n}',
     active: 'aktiv',

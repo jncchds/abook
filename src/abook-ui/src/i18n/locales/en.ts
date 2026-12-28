@@ -164,6 +164,7 @@ const en = {
     journey: 'Inner life and relationships, chapter by chapter',
   },
   chapterView: {
+    paragraphChanged: 'The chapter changed meanwhile and this paragraph can no longer be found. Copy your text and start again.',
     activateConfirm: 'Activate this version? It will replace the current chapter content.',
     history: 'Chapter {n} History',
     active: 'active',

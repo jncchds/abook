@@ -21,6 +21,16 @@
     "rewindNothing": "The book is already as it was then — nothing to rewind.",
     "interactiveOnlyChat": "This is an Interactive book: it is planned and written in the book chat. Switch its mode in Book Settings to use the automatic pipeline.",
     "chapterOrSection": "Pass chapterId or sectionId, not both.",
+    "patch": {
+      "none": "Provide at least one edit.",
+      "incomplete": "Edit {n} needs both the old text and its replacement. Nothing was saved.",
+      "notFound": "Edit {n}: “{old}” is not in the chapter. Nothing was saved.",
+      "notUnique": "Edit {n}: “{old}” is in the chapter more than once; quote more of the text around it. Nothing was saved.",
+      "overlap": "Edits {a} and {b} overlap. Nothing was saved."
+    },
+    "merge": {
+      "adjacent": "Only a chapter and the one right after it can be merged."
+    },
     "chat": {
       "empty": "The message is empty.",
       "noOpenSuggestions": "This reply has no open suggestions to revise.",

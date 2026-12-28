@@ -165,6 +165,7 @@ const pl: Messages = {
     journey: 'Życie wewnętrzne i relacje, rozdział po rozdziale',
   },
   chapterView: {
+    paragraphChanged: 'Rozdział zmienił się w międzyczasie i nie można znaleźć tego akapitu. Skopiuj swój tekst i zacznij od nowa.',
     activateConfirm: 'Aktywować tę wersję? Zastąpi obecną treść rozdziału.',
     history: 'Historia rozdziału {n}',
     active: 'aktywna',
